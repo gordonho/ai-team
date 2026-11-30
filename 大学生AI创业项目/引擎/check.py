@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 from typing import Optional
 from decimal import Decimal
 
-可报, 不可报, 存疑 = "可报", "不可报", "存疑"
+# 第四档：未明示 = 制度确实没写（区别于「存疑＝证据不足」）
+可报, 不可报, 存疑, 未明示 = "可报", "不可报", "存疑", "未明示"
 
 
 @dataclass
@@ -43,6 +44,7 @@ class 参数表:
     伙食标准: Decimal
     市内交通标准: Decimal
     报销时限天数: Optional[int] = None
+    网约车口径: Optional[str] = None   # exclude/silent/lease_allowed
     职级映射: dict = field(default_factory=dict)  # 报销人职级 -> 档位；空则存疑
 
 
@@ -89,6 +91,19 @@ def 校验(单: 报销单, 参: 参数表) -> list:
     for t in 单.票据:
         if t.类型 == "城市间交通费" and t.座位等级:
             记("交通工具等级", 存疑, "第七条", f"座位等级「{t.座位等级}」需与本校等级表比对，参数表未含等级表")
+
+    # B5 网约车/出租车：省级口径三种（明确排除 / 未明示 / 经批准租赁）
+    for t in 单.票据:
+        if t.类型 in ("网约车", "出租车"):
+            口径 = 参.网约车口径     # exclude / silent / lease_allowed / None
+            if 口径 == "exclude":
+                记(t.类型, 不可报, "第七条", "本省交通工具等级表明确排除出租小汽车与网约车")
+            elif 口径 == "lease_allowed":
+                记(t.类型, 存疑, "补充通知", "经单位批准租用社会车辆的，费用列差旅费；需查批准手续")
+            elif 口径 == "silent":
+                记(t.类型, 未明示, "第七条", "制度只排除「出租小汽车」，未提网约车；按出租车处理或走租赁通道，均需人工确认")
+            else:
+                记(t.类型, 未明示, "第七条", "参数表未载本省网约车口径")
 
     # B3 会议主办方安排食宿
     if 单.会议主办方安排食宿:
