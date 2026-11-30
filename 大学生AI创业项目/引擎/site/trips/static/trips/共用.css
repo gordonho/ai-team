@@ -216,3 +216,39 @@ a:hover{text-decoration:underline}
   table{font-size:13px}
   thead th,tbody td{padding:10px 10px}
 }
+
+/* ── 结果弹窗 ──
+   用原生 <dialog>：焦点锁、Esc、背后滚动锁都交给浏览器。
+   宽度取 min(920px, 94vw)，保证窄屏也是一整块可读区域。 */
+.dlg{
+  width:min(920px,94vw);max-height:88vh;padding:0;border:0;border-radius:var(--r-xl);
+  box-shadow:0 24px 64px rgba(15,23,42,.24),0 4px 12px rgba(15,23,42,.10);
+  background:var(--card);color:var(--ink-800);overflow:hidden;
+  display:flex;flex-direction:column;
+}
+.dlg:not([open]){display:none}
+.dlg::backdrop{background:rgba(15,23,42,.42);backdrop-filter:blur(2px)}
+.dlg-head{display:flex;align-items:flex-start;gap:16px;padding:22px 24px 18px;
+  border-bottom:1px solid var(--line);background:#fcfdff;flex-shrink:0}
+.dlg-head h2{font-size:18px;margin:0 0 4px;color:var(--ink-900);font-weight:650}
+.dlg-sub{margin:0;color:var(--ink-500);font-size:13.5px;word-break:break-all}
+.dlg-x{margin-left:auto;background:none;border:0;font-size:16px;color:var(--ink-400);
+  cursor:pointer;padding:4px 8px;border-radius:var(--r-sm);line-height:1;transition:.15s;flex-shrink:0}
+.dlg-x:hover{background:var(--ink-100);color:var(--ink-700)}
+.dlg-body{padding:20px 24px;overflow-y:auto;overscroll-behavior:contain}
+.dlg-body .card.flush{border-radius:var(--r);border:1px solid var(--line)}
+.dlg-foot{display:flex;align-items:center;gap:10px;padding:14px 24px;
+  border-top:1px solid var(--line);background:#fcfdff;flex-shrink:0}
+.dlg-export{border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-top:16px;
+  background:var(--ink-100)}
+.dlg-export summary{cursor:pointer;font-size:13.5px;font-weight:560;color:var(--ink-700)}
+.dlg-export[open] summary{margin-bottom:2px}
+
+@media(max-width:720px){
+  .dlg{width:96vw;max-height:92vh;border-radius:var(--r-lg)}
+  .dlg-head{padding:18px 16px 14px}
+  .dlg-body{padding:16px}
+  .dlg-foot{padding:12px 16px}
+  .dlg-body table{font-size:12.5px}
+  .dlg-body thead th,.dlg-body tbody td{padding:9px 8px}
+}

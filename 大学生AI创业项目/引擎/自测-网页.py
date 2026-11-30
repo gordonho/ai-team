@@ -65,6 +65,15 @@ html = r.content.decode() if r.status_code == 200 else ""
 断言("住宿限额判了", "住宿限额" in html)
 断言("缺口如实显示", "未能判定" in html or "伙食补助" in html)
 断言("图片模式被识别", "图片" in html or "拍.jpg" in html)
+# 结果必须以弹窗呈现（而不是追加在页面底部），且是自动打开的原生 dialog
+断言("结果在弹窗里", '<dialog id="结果框"' in html, "没找到 dialog 元素")
+断言("弹窗会自动打开", "showModal()" in html, "缺 showModal 调用")
+断言("弹窗有原生 Esc 关闭", "addEventListener" in html and "close" in html, "缺 close 事件处理")
+_框 = html[html.index('<dialog id="结果框"'):html.index("</dialog>")]
+断言("结果表在弹窗内", "住宿限额" in _框 and "tag t-" in _框, "结论表没落在 dialog 内部")
+# 弹窗外面不许再有一份结论表：判据是「结论表的表头」在整页只出现一次
+断言("弹窗外的正文不再重复结论表", html.count("<th>依据</th>") == 1,
+     "结论表出现了 %d 次，会重复刷屏" % html.count("<th>依据</th>"))
 
 # 表格文件也走一遍，两条入口都不许坏
 with open("样例单/样例3-南审真实结构-合规.xls", "rb") as f:

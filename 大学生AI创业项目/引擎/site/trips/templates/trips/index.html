@@ -68,66 +68,7 @@
   </div>
   </form>
 
-  {% if 结果 %}
-  <hr class="hr" style="margin:32px 0">
-
-  <div class="pagehead" style="margin-bottom:18px">
-    <h1 style="font-size:21px">体检结果</h1>
-    <p class="lead">{{ 头部 }}</p>
-  </div>
-
-  {% for w in 警告 %}<div class="alert alert-warn">⚠ {{ w }}</div>{% endfor %}
-
-  {% if 参缺 %}
-  <div class="alert alert-warn" style="display:block">
-    <b>以下事项未能判定或需要人工确认</b>（系统不猜，缺什么说什么）：
-    {% for 名, 后果 in 参缺 %}<div style="margin-top:6px">· <strong>{{ 名 }}</strong> — {{ 后果 }}</div>{% endfor %}
-  </div>
-  {% endif %}
-
-  <div class="summary">
-    {% for k, v in 汇总.items %}
-    <span class="chip {% if k == '可报' %}ok{% elif k == '不可报' %}no{% elif k == '存疑' %}q{% endif %}">
-      {{ k }} <b>{{ v }}</b>
-    </span>
-    {% endfor %}
-  </div>
-
-  <div class="card flush">
-    <table>
-      <thead><tr><th>项目</th><th style="width:96px">判定</th><th>依据</th><th>说明</th></tr></thead>
-      <tbody>
-      {% for r in 结果 %}
-      <tr>
-        <td><strong>{{ r.item }}</strong></td>
-        <td><span class="tag {{ r.cls }}">{{ r.verdict }}</span></td>
-        <td class="muted">{{ r.basis }}</td>
-        <td class="muted">{{ r.note }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-
-  {% if 留存路径 %}
-  <div class="alert alert-ok">✓ 原件与报告已留存：<span class="mono">{{ 留存路径 }}</span></div>
-  {% endif %}
-
-  <div class="card">
-    <h2>导出</h2>
-    <p class="hint">导出的是和上面完全一致的结论，可直接粘进 OA 流程。</p>
-    <form method="post" action="/export" enctype="multipart/form-data">{% csrf_token %}
-      <input type="hidden" name="选参" value="{{ 选参 }}">
-      <input type="hidden" name="表名" value="{{ 表名 }}">
-      <input type="hidden" name="模式" value="{{ 模式 }}">
-      <textarea name="参数" style="display:none">{{ 参数 }}</textarea>
-      <label>请重新选择同一个文件 <span class="muted small">（服务无状态，不缓存上传）</span></label>
-      <input type="file" name="单子" required accept=".csv,.xlsx,.xlsm,.xls,.jpg,.jpeg,.png,.heic,.bmp,.tif,.tiff"
-             style="width:100%;padding:10px;border:1px dashed var(--line-strong);border-radius:var(--r);background:#fff">
-      <button type="submit" class="btn btn-ghost btn-sm" style="margin-top:12px">导出体检报告 xlsx</button>
-    </form>
-  </div>
-  {% endif %}
-
 </div>
+
+{% include "trips/_结果弹窗.html" %}
 </body></html>
