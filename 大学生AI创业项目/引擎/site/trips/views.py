@@ -5,7 +5,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
-from .services import 体检, 读上传
+from .services import 体检, 读上传, 体检真实, 列参数库, 取参数
 
 类映射 = {"可报": "t-ok", "不可报": "t-no", "存疑": "t-q", "未明示": "t-u"}
 
@@ -14,7 +14,7 @@ from .services import 体检, 读上传
     "地区分类": {"北京": "A"},
     "伙食标准": 100, "市内交通标准": 80,
     "报销时限天数": 90, "网约车口径": "silent",
-    "职级映射": {"正教授": "司局级", "副教授": None},
+    "职级映射": {"正教授": "司局级", "副教授": "其他人员"},
 }, ensure_ascii=False, indent=2)
 
 
@@ -24,12 +24,24 @@ def healthz(request):
 
 @require_http_methods(["GET", "POST"])
 def index(request):
-    ctx = {"参数": 示例参数, "结果": None, "错误": None, "头部": "", "警告": [], "参缺": [], "汇总": {}}
+    ctx = {"参数": 示例参数, "结果": None, "错误": None, "头部": "", "警告": [], "参缺": [],
+           "汇总": {}, "模式": "真实单", "表名": "", "代号": "", "参数库": 列参数库(),
+           "选参": ""}
 
     if request.method == "GET":
         return render(request, "trips/index.html", ctx)
 
+    # 选参数库优先于手贴 JSON：真实单据的档位口径各校不同，不能靠现场手写
+    选参 = (request.POST.get("选参") or "").strip()
+    ctx["选参"] = 选参
     参数文本 = request.POST.get("参数", "")
+    if 选参:
+        try:
+            参数文本 = json.dumps(取参数(选参), ensure_ascii=False, indent=2)
+        except Exception as e:
+            ctx["错误"] = str(e)
+            return render(request, "trips/index.html", ctx)
+        ctx["参数"] = 参数文本
     ctx["参数"] = 参数文本
     f = request.FILES.get("单子")
 
@@ -45,21 +57,39 @@ def index(request):
         ctx["错误"] = f"参数表 JSON 解析失败：{e}"
         return render(request, "trips/index.html", ctx)
 
-    try:
-        单, 告警 = 读上传(f)
-    except Exception as e:
-        ctx["错误"] = f"读取失败：{e}"
-        return render(request, "trips/index.html", ctx)
+    模式 = request.POST.get("模式", "真实单")
 
-    if 单 is None:
-        ctx["错误"] = "读取失败：" + "；".join(告警)
-        return render(request, "trips/index.html", ctx)
-
-    try:
-        结论们, 参缺 = 体检(d, 单)
-    except Exception as e:
-        ctx["错误"] = f"参数表字段不合法：{e}"
-        return render(request, "trips/index.html", ctx)
+    if 模式 == "真实单":
+        表名 = (request.POST.get("表名") or "").strip() or None
+        try:
+            包, 读错 = 体检真实(f, d, 表名)
+        except Exception as e:
+            ctx["错误"] = f"读取失败：{e}"
+            return render(request, "trips/index.html", ctx)
+        if 包 is None:
+            ctx["错误"] = "读取失败：" + "；".join(读错)
+            return render(request, "trips/index.html", ctx)
+        结论们 = 包["结论"]
+        参缺 = 包["缺口"]
+        告警 = []
+        单 = 包.get("单")
+        ctx["表名"] = 包.get("结果", {}).get("表名") or 表名 or ""
+        ctx["代号"] = 包.get("结果", {}).get("代号") or ""
+        ctx["模式"] = 模式
+    else:
+        try:
+            单, 告警 = 读上传(f)
+        except Exception as e:
+            ctx["错误"] = f"读取失败：{e}"
+            return render(request, "trips/index.html", ctx)
+        if 单 is None:
+            ctx["错误"] = "读取失败：" + "；".join(告警)
+            return render(request, "trips/index.html", ctx)
+        try:
+            结论们, 参缺 = 体检(d, 单)
+        except Exception as e:
+            ctx["错误"] = f"参数表字段不合法：{e}"
+            return render(request, "trips/index.html", ctx)
 
     结果 = [{"item": r.项, "verdict": r.判定, "basis": r.依据,
              "note": r.说明, "cls": 类映射.get(r.判定, "")} for r in 结论们]
@@ -72,7 +102,7 @@ def index(request):
         "汇总": 汇总,
         "警告": 告警,
         "参缺": 参缺,
-        "头部": (f"{单.报销人职级}　{单.目的地省份}/{单.目的地城市}　"
-                 f"{单.出发日} 至 {单.返程日}　票据 {len(单.票据)} 张"),
+        "头部": ((f"{单.报销人职级}　{单.目的地省份}/{单.目的地城市}　"
+                  f"{单.出发日} 至 {单.返程日}　票据 {len(单.票据)} 张") if 单 else "单据未填，无票据可判"),
     })
     return render(request, "trips/index.html", ctx)

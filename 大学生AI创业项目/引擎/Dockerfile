@@ -14,7 +14,9 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 
 # 收录引擎与 Django 工程（引擎是唯一判定源，不另存副本）
 COPY check.py parse.py 参数残缺.py 检查.py /app/
-COPY 参数示例.json 参数-安徽师大-v1.json /app/
+COPY 分段.py 读真实单.py 接入真实单.py /app/
+COPY 参数示例.json 参数-安徽师大-v1.json 参数-示例完整.json /app/
+COPY 参数库 /app/参数库
 COPY site /app/site
 COPY 样例单 /app/样例单
 

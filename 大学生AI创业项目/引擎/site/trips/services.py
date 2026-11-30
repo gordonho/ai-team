@@ -4,6 +4,7 @@
 引擎（check.py / parse.py / 参数残缺.py）留在上一层，不复制、不改写，
 避免两套判定逻辑漂移。此文件只做：JSON → 参数表、上传文件 → 报销单。
 """
+import json
 import os
 import sys
 import tempfile
@@ -19,13 +20,31 @@ if ENGINE_DIR not in sys.path:
 from check import 参数表, 校验                      # noqa: E402
 from parse import 读任何                             # noqa: E402
 from 参数残缺 import 参数完整性                      # noqa: E402
+import 接入真实单                                    # noqa: E402
 
-允许后缀 = (".csv", ".xlsx", ".xlsm")
+允许后缀 = (".csv", ".xlsx", ".xlsm", ".xls")
+参数目录 = Path(ENGINE_DIR) / "参数库"
 
 
 def _dec(v):
     """null 放行成 None。绝不 or 0——0 会算出「应发 0 元」再判不可报。"""
     return None if v is None else Decimal(str(v))
+
+
+def 列参数库():
+    """可选的学校参数表。真实单据靠这个决定用哪套限额，不必每次手贴 JSON。"""
+    出 = []
+    if 参数目录.is_dir():
+        for f in sorted(参数目录.glob("*.json")):
+            出.append((f.stem, f.name))
+    return 出
+
+
+def 取参数(名):
+    路径 = 参数目录 / (名 if 名.endswith(".json") else 名 + ".json")
+    if not 路径.is_file():
+        raise FileNotFoundError(f"参数库没有「{名}」")
+    return json.loads(路径.read_text(encoding="utf-8"))
 
 
 def 载参数(d: dict):
@@ -57,6 +76,25 @@ def 读上传(f):
             for chunk in f.chunks():
                 out.write(chunk)
         return 读任何(tmp)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def 体检真实(f, d: dict, 表名=None):
+    """真实单 + 参数 → 结论。参数由调用方给（各校不同）。"""
+    后缀 = os.path.splitext(getattr(f, "name", "") or "")[1].lower()
+    if 后缀 not in 允许后缀:
+        return None, [f"不支持的文件类型「{后缀 or '无后缀'}」"]
+    fd, tmp = tempfile.mkstemp(suffix=后缀)
+    os.close(fd)
+    try:
+        with open(tmp, "wb") as out:
+            for chunk in f.chunks():
+                out.write(chunk)
+        return 接入真实单.全流程(tmp, d, 表名), []
     finally:
         try:
             os.unlink(tmp)

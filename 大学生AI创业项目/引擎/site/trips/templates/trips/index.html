@@ -40,9 +40,30 @@ border-radius:0 8px 8px 0;font-size:14px;margin:8px 0}
 <form method="post" enctype="multipart/form-data">
 {% csrf_token %}
 <div class="card">
-  <label>① 报销单（CSV 或 Excel）</label>
-  <input type="file" name="单子" accept=".csv,.xlsx,.xlsm">
-  <label>② 参数表（JSON，粘进来）</label>
+  <label>① 单据结构</label>
+  <div style="display:flex;gap:20px;font-size:14px;padding:4px 0">
+    <label style="display:flex;align-items:center;gap:6px;color:var(--ink);margin:0">
+      <input type="radio" name="模式" value="真实单" {% if 模式 != '平表' %}checked{% endif %}>
+      高校真实报销单（多段表头）
+    </label>
+    <label style="display:flex;align-items:center;gap:6px;color:var(--ink);margin:0">
+      <input type="radio" name="模式" value="平表" {% if 模式 == '平表' %}checked{% endif %}>
+      平表（一行一张票）
+    </label>
+  </div>
+  <label>② 报销单（CSV / XLSX / XLS）</label>
+  <input type="file" name="单子" accept=".csv,.xlsx,.xlsm,.xls">
+  <label>③ 工作表名（真实单可留空，默认第一张）</label>
+  <input type="text" name="表名" value="{{ 表名 }}" placeholder="如 23.差旅费报销必填"
+    style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px">
+  <label>④ 学校参数库（选定后覆盖下面的 JSON）</label>
+  <select name="选参" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:14px">
+    <option value="">— 不用参数库，用下面的 JSON —</option>
+    {% for 名, 文 in 参数库 %}
+      <option value="{{ 文 }}" {% if 选参 == 文 %}selected{% endif %}>{{ 名 }}</option>
+    {% endfor %}
+  </select>
+  <label style="margin-top:16px">⑤ 或直接粘参数表 JSON</label>
   <textarea name="参数">{{ 参数 }}</textarea>
   <button type="submit">开始体检</button>
 </div>
@@ -56,7 +77,7 @@ border-radius:0 8px 8px 0;font-size:14px;margin:8px 0}
   <div class="why">{{ 头部 }}</div>
   {% for w in 警告 %}<div class="warn">⚠ {{ w }}</div>{% endfor %}
   {% if 参缺 %}
-    <div class="warn"><strong>参数表不完整</strong>，以下判定将无法成立（不是「无限制」，是「判不了」）：
+    <div class="warn"><strong>以下事项未能判定或需要人工确认</strong>（引擎不猜，缺什么说什么）：
     {% for 名, 后果 in 参缺 %}<br>· {{ 名 }} — {{ 后果 }}{% endfor %}</div>
   {% endif %}
   <table>

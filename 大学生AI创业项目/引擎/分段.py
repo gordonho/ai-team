@@ -141,6 +141,19 @@ def 抽竖向键值(二维表, 截止行):
     return 出
 
 
+def 抽行程数据(二维表, 表头行, 列):
+    """行程段表头下面第一行有值的，就是实际行程。空模板返回 {}。"""
+    出 = {}
+    for i in range(表头行 + 1, len(二维表)):
+        r = [str(x) for x in 二维表[i]]
+        if not any(_n(x) for x in r):
+            continue
+        for 键, j in 列.items():
+            出[键] = r[j].strip() if j < len(r) and r[j].strip() else None
+        return 出
+    return {}
+
+
 def 抽费用行(二维表, 表头行, 列):
     """费用段：每行首列是科目名，按列索引取值。返回 [{科目, 人数, 天数, 金额, 备注}]"""
     出 = []
