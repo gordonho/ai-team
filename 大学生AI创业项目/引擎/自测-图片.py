@@ -74,6 +74,21 @@ shutil.os.remove(歪)
 正缺口 = [g for g in OCREntry.读图(图)[0]["缺口"] if g[0] == "图像倾斜"]
 断言("正常图不报倾斜", not 正缺口, str(正缺口))
 
+# rapidocr 后端（容器/Windows 演示机的实际路径）也要能抽出同样的字段
+rapid = OCR.识别(图, 后端="rapidocr")
+断言("rapidocr 出块", len(rapid["块"]) > 10, str(len(rapid["块"])))
+if len(rapid["块"]) > 10:
+    表R, _ = OCR到表格.转表(rapid["块"])
+    hR, cR = 分段.找费用段(表R, 4)
+    if hR is not None:
+        费R = 分段.抽费用行(表R, hR, cR)
+        住R = [x for x in 费R if x["科目"] == "住宿费"]
+        断言("rapidocr 住宿费金额 300", 住R and 住R[0]["金额"] == 300,
+             str(費R if (費R := 费R) else ""))
+    断言("rapidocr 不丢住宿费",
+         any(x["科目"] == "住宿费" for x in
+             (分段.抽费用行(表R, *分段.找费用段(表R, 4)) if 分段.找费用段(表R, 4)[0] is not None else [])))
+
 共 = len(用例)
 过 = sum(1 for _, ok, _ in 用例 if ok)
 for 名, ok, 说明 in 用例:

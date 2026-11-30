@@ -37,6 +37,14 @@ def _含(cells, 词):
 
 
 def _找格(cells, 词):
+    """先找完整匹配的格子，再退回包含匹配。
+
+    OCR 会把两个表头词挤进同一格（「人数 备注说明」），
+    先认完整匹配的，才不会把「人数」认到隔壁那格里去。
+    """
+    for j, c in enumerate(cells):
+        if c.strip() == 词:
+            return j
     for j, c in enumerate(cells):
         if 词 in c:
             return j
@@ -208,9 +216,10 @@ def 抽行程数据(二维表, 表头行, 列):
 def 抽费用行(二维表, 表头行, 列):
     """费用段：每行首列是科目名，按列索引取值。返回 [{科目, 人数, 天数, 金额, 备注}]
 
-    两种现实都要扛得住：
+    三种现实都要扛得住：
     ① Excel 直读：一格一值，列位准确，空格就是没填；
-    ② OCR 读图：数字跟表头错 1–2 列，甚至科目名和数字被拆到上下两行。
+    ② OCR 读图：数字跟表头错 1–2 列，科目名和数字被拆到上下两行；
+    ③ OCR 粘连：第一个科目名直接粘进表头那格。
     策略：先按列位取，取不到只做「同一行 ±2 列的同类取值」，
     绝不跨行跳列捞——跨行抄数字会把金额抄成天数，这是实测踩过的坑。
     """
@@ -233,9 +242,11 @@ def 抽费用行(二维表, 表头行, 列):
         j0 = 列.get(k)
         if j0 is None:
             return None
+        # 科目列里那格写的是科目名，不能被当成备注/金额读走
+        保 = {项目列}
         for 偏 in (0, 1, -1, 2, -2):
             m = j0 + 偏
-            if not (0 <= m < len(cells)):
+            if not (0 <= m < len(cells)) or m in 保:
                 continue
             v = str(cells[m]).strip()
             if not v:
@@ -244,12 +255,50 @@ def 抽费用行(二维表, 表头行, 列):
                 if 数(v) is not None:
                     return v
                 continue
+            if k == "备注说明" and 数(v) is not None and 偏 != 0:
+                continue        # 备注列偏置探到的是金额，不是备注
             return v if 允许文字 else None
         return None
 
+    # OCR 常把第一个科目名粘进表头那格（「其他费用项 住宿费需体现入住人数」）。
+    # 把它拆回来补一行，否则第一个科目直接丢掉。
+    # 注意「其他费用项」是表头词，不是科目——按「整词出现且不是表头词本身」判，
+    # 否则会把表头切成「其他费用」+「项」。
+    表 = list(二维表)
+    头格 = str(表[表头行][项目列]) if 项目列 < len(表[表头行]) else ""
+    # 表头词先扣掉，剩下的才是粘进来的东西。
+    # 注意顺序：必须先扣长的「其他费用项」，否则它会被短的「其他费用」吃掉，剩个「项」。
+    纯表头 = True
+    for 表头词 in ("其他费用项", "费用项目"):
+        if 头格.strip() == 表头词:
+            头格 = ""
+        elif 头格.startswith(表头词):
+            头格 = 头格[len(表头词):].strip()
+    for 名 in sorted(费用科目名单, key=len, reverse=True):
+        if 名 not in 头格:
+            continue
+        # 「其他费用项」是表头词，不是科目：先把它扣掉再找
+  
+        if 头格.strip() == 名:
+            头格 = ""   # 整格就是表头词本身，没粘东西
+            break
+        下一行首 = ""
+        if 表头行 + 1 < len(表):
+            nxt = _行(表[表头行 + 1])
+            下一行首 = nxt[项目列] if 项目列 < len(nxt) else ""
+        if 下一行首 in 费用科目名单:
+            break   # 下一行已经是科目行，表头没粘东西
+        剩 = 头格.replace(名, "", 1).strip()
+        新行 = [""] * max(项目列 + 1, (列.get("备注说明") or 0) + 1)
+        新行[项目列] = 名
+        if 剩 and 列.get("备注说明") is not None:
+            新行[列["备注说明"]] = 剩
+        表.insert(表头行 + 1, 新行)
+        break
+
     i = 表头行 + 1
-    while i < len(二维表):
-        norm = _行(二维表[i])
+    while i < len(表):
+        norm = _行(表[i])
         首 = norm[项目列] if 项目列 < len(norm) else ""
         if 首 not in 费用科目名单:
             if 首 and ("总计" in 首 or "填报说明" in 首 or "合计" in 首):
@@ -257,7 +306,7 @@ def 抽费用行(二维表, 表头行, 列):
             i += 1
             continue
 
-        cells = [str(x) for x in 二维表[i]]
+        cells = [str(x) for x in 表[i]]
         本条 = {"科目": 首,
                 "人数": 数(同行(cells, "人数")),
                 "天数": 数(同行(cells, "天数")),
@@ -266,10 +315,9 @@ def 抽费用行(二维表, 表头行, 列):
 
         # OCR 拆行：本行金额空、下一行首列不是科目 → 数字在下行，且下行
         # 只在「同行取不到金额」时才允许看，避免把下一科目的数字抄过来。
-        有下 = i + 1 < len(二维表)
-        if 有下 and 本条["金额"] is None:
-            下 = [str(x) for x in 二维表[i + 1]]
-            下首 = _行(二维表[i + 1])[项目列] if 项目列 < len(下) else ""
+        if i + 1 < len(表) and 本条["金额"] is None:
+            下 = [str(x) for x in 表[i + 1]]
+            下首 = _行(表[i + 1])[项目列] if 项目列 < len(下) else ""
             if 下首 not in 费用科目名单:
                 下金额 = 数(同行(下, "金额"))
                 if 下金额 is not None:

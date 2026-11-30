@@ -1,11 +1,17 @@
 # -*- coding: utf-8 -*-
-"""图片 → 文字。两个后端，都本地跑，单据不出机器。
+"""图片 → 文字。三个后端，都本地跑，单据不出机器。
 
-后端一 Vision（macOS 原生）：中文识别质量最好，但只在 Mac 上有。
-后端二 tesseract：跨平台，中文要 chi_sim 语言包。
+后端一 Vision（macOS 原生）：本机实测最好，0.4 秒/张，中文无额外依赖。
+后端二 rapidocr（onnxruntime）：跨平台，Windows/Linux 演示机和容器里用这个。
+后端三 tesseract：最后兜底。实测中文只能读出表格外四行键值，表体整块丢失，
+              演示机上装了中文包也没用，不要指望它读表。
+
+选哪家由 有Vision() → 有Rapid() → 有Tesseract() 的顺序自动决定，
+容器里没有 Vision 自然落到 rapidocr。
 
 这个模块只负责「把图上的字读出来」，不猜结构。读出来的行交给 分段 或人看。
 """
+import os
 import shutil
 import subprocess
 import tempfile
@@ -81,6 +87,32 @@ def 识别Vision(路径: str):
     return 出
 
 
+def 有Rapid():
+    try:
+        import rapidocr_onnxruntime  # noqa
+        return True
+    except Exception:
+        return False
+
+
+def 识别Rapid(路径: str):
+    """rapidocr 返回 [[框, 文本, 置信度], ...]。框是四点多边形。"""
+    from rapidocr_onnxruntime import RapidOCR
+    global _RAPID
+    try:
+        _RAPID
+    except NameError:
+        _RAPID = RapidOCR()
+    结果, _ = _RAPID(路径)
+    块们 = []
+    for 框, 文, 分 in (结果 or []):
+        xs = [p[0] for p in 框]
+        ys = [p[1] for p in 框]
+        # 统一成 (文本, x, y)：下游 _行合并 和 OCR到表格 都按这个三元组走
+        块们.append((文, min(xs), min(ys)))
+    return 块们
+
+
 def 识别Tesseract(路径: str, 语言="chi_sim+eng"):
     """tesseract TSV 输出，取坐标。"""
     fd, out = tempfile.mkstemp(suffix=".tsv")
@@ -118,13 +150,26 @@ def 识别(路径: str, 后端=None):
     if 后缀 == ".pdf":
         raise RuntimeError("PDF 需先转图（sips / pdftoppm），本版未接")
     if 后端 is None:
-        后端 = "vision" if 有Vision() else ("tesseract" if 有Tesseract() else None)
+        后端 = os.environ.get("OCR_BACKEND") or None
+    if 后端 is None:
+        if 有Vision():
+            后端 = "vision"
+        elif 有Rapid():
+            后端 = "rapidocr"
+        elif 有Tesseract():
+            后端 = "tesseract"
+        else:
+            后端 = None
     if 后端 is None:
         raise RuntimeError("本机没有可用 OCR 后端")
     if 后端 == "vision":
         if not 有Vision():
             raise RuntimeError("Vision 不可用（仅 macOS 且需 pyobjc-framework-Vision）")
         块 = 识别Vision(路径)
+    elif 后端 == "rapidocr":
+        if not 有Rapid():
+            raise RuntimeError("rapidocr 未安装（pip install rapidocr_onnxruntime）")
+        块 = 识别Rapid(路径)
     else:
         if not 有Tesseract():
             raise RuntimeError("tesseract 未安装")

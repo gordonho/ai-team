@@ -181,21 +181,27 @@ def 归列(行们, 列位):
 
 
 def 估容差(块们):
-    """行距自适应：取 y 相邻间隔的中位数的一半。
+    """行距自适应。两种后端 y 尺度差三十倍（Vision 归一化×10000、rapidocr 像素）。
 
-    OCR 不同后端坐标尺度差十倍以上，硬编码容差必然出错——
-    要么每行粘成一坨，要么一行拆成好几行。用数据自己估。
+    直接对 y 间隔排序会被「同一行里几个块 y 几乎一样」污染，测得偏小、把行压扁。
+    改用「整张图的行数」定容差：先按 8 分位粗分一次，数出分成几行，
+    再用图高 ÷ 行数 × 0.45 反推。这个量级对两种坐标系都成立。
     """
     if len(块们) < 3:
         return 14
     ys = sorted(b[2] for b in 块们)
-    间 = [ys[i + 1] - ys[i] for i in range(len(ys) - 1)]
-    间 = [d for d in 间 if d > 1]
-    if not 间:
+    高 = ys[-1] - ys[0]
+    间 = sorted(d for d in (ys[i + 1] - ys[i] for i in range(len(ys) - 1)) if d > 0)
+    if not 间 or 高 <= 0:
         return 14
-    间.sort()
-    中 = 间[len(间) // 2]
-    return max(中 * 0.45, 1)
+    粗 = 间[len(间) // 12]  # 粗略的「同一行抖动」量级
+    行数 = 1
+    for k in range(len(ys) - 1):
+        if ys[k + 1] - ys[k] > 粗:
+            行数 += 1
+    if 行数 < 2:
+        return max(粗, 0.5)
+    return max(高 / 行数 * 0.45, 0.5)
 
 
 def 抬行(表, 表头词集=("其他费用项", "出发日期", "备注说明")):
