@@ -17,8 +17,8 @@ class 票据:
     天数: Optional[int] = None
     人数: Optional[int] = None
     单价: Optional[Decimal] = None
-    有发票: bool = True
-    公务卡: bool = True
+    有发票: Optional[bool] = None   # None = 单据未填
+    公务卡: Optional[bool] = None
     交通工具等级: Optional[str] = None   # 火车/轮船/飞机/其他
     座位等级: Optional[str] = None        # 一等座/二等座/经济舱/公务舱...
 
@@ -31,7 +31,7 @@ class 报销单:
     目的地城市: str
     出发日: str              # YYYY-MM-DD
     返程日: str
-    有审批单: bool = True
+    有审批单: Optional[bool] = True   # None = 单据未填，不等于没有
     会议主办方安排食宿: bool = False
     其他单位负担交通住宿: bool = False
     票据: list = field(default_factory=list)
@@ -67,15 +67,17 @@ def 校验(单: 报销单, 参: 参数表) -> list:
     def 记(项, 判定, 依据, 说明=""):
         结果.append(结论(项, 判定, 依据, 说明))
 
-    # A1 出差审批单
-    if not 单.有审批单:
-        记("出差审批单", 不可报, "第四条", "无审批单，不得报销")
+    # A1 出差审批单（未填不是「没有」，必须区分）
+    if 单.有审批单 is False:
+        记("出差审批单", 不可报, "第四条", "明确无审批单，不得报销")
+    elif 单.有审批单 is None:
+        记("出差审批单", 存疑, "第四条", "单据未填审批单状态，需人工确认")
     else:
         记("出差审批单", 可报, "第四条")
 
     # B1 无住宿发票 → 一票否决（第二十五条）
     住 = next((t for t in 单.票据 if t.类型 == "住宿费"), None)
-    if 住 and not 住.有发票:
+    if 住 and 住.有发票 is False:
         for 项 in ["住宿费", "城市间交通费", "伙食补助", "市内交通"]:
             记(项, 不可报, "第二十五条", "实际住宿无发票，住宿费及其余三费一并不得报销")
         return 结果   # 一票否决，后面的都不必算
