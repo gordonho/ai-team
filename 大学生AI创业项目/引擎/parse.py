@@ -20,6 +20,9 @@ from check import 票据, 报销单
     "座位等级": ["座位等级", "舱位", "席别", "座席等级"],
 }
 
+# 高校把「市内交通费」拆成两科，省级办法只有一科，不得合并
+交通分科 = {"交通补助": "交通补助", "市内交通费": "市内交通"}
+
 必备 = ["报销人职级", "目的地省份", "出发日", "返程日"]
 
 
@@ -114,6 +117,17 @@ def 读CSV(路径):
                 if 格 in 候选名 and i + 1 < len(r) and 规范化行[i + 1] and 规范化行[i + 1] not in 候选名:
                     单据字段[k] = r[i + 1]
                     break
+    # 特殊交通工具声明：整行写成「城市间往返选择特殊交通工具（…）的说明：自驾」，标签与值同格
+    for r in 行[:hi]:
+        合并 = "".join(_规范化(x) for x in r)
+        if "特殊交通工具" in 合并 and "：" in 合并 or ":" in 合并:
+            原文 = "".join(str(x) for x in r if _规范化(x))
+            if "说明" in 原文:
+                值 = 原文.split("说明")[-1].lstrip("：:)） ")
+                if _规范化(值):
+                    单据字段["特殊交通工具声明"] = 值
+            break
+
     # 兜底：单据字段区找不到时，看数据行里有没有
     for k in 必备:
         if k not in 单据字段:
@@ -135,8 +149,13 @@ def 读CSV(路径):
         if 金 is None:
             告警.append(f"第 {hi + 数据行.index(r) + 1} 行「{类型}」金额读不出，已跳过")
             continue
+        类型名 = _规范化(类型)
+        for 原, 归 in 交通分科.items():
+            if 类型名.startswith(原):
+                类型名 = 归
+                break
         票据列.append(票据(
-            类型=_规范化(类型),
+            类型=类型名,
             金额=金,
             天数=_整数(取("天数")),
             人数=_整数(取("人数")),
@@ -168,6 +187,7 @@ def 读CSV(路径):
         有审批单=_布尔(单据字段.get("有审批单"), 默认=None),
         会议主办方安排食宿=_布尔(单据字段.get("会议主办方安排食宿"), 默认=False),
         其他单位负担交通住宿=_布尔(单据字段.get("其他单位负担交通住宿"), 默认=False),
+        特殊交通工具声明=(_规范化(单据字段.get("特殊交通工具声明")) or None),
         票据=票据列,
     )
     return 单, 告警
@@ -193,7 +213,29 @@ def 读Excel(路径, 表名=None):
         os.unlink(tmp)
 
 
+def 读XLS(路径, 表名=None):
+    """旧版 .xls 走 xlrd（openpyxl 读不了 BIFF 格式）。高校手工单多是这一代。"""
+    import xlrd
+    wb = xlrd.open_workbook(路径)
+    sh = wb.sheet_by_name(表名) if 表名 else wb.sheet_by_index(0)
+    行 = [[sh.cell_value(r, c) for c in range(sh.ncols)] for r in range(sh.nrows)]
+    import tempfile, os
+    fd, tmp = tempfile.mkstemp(suffix=".csv")
+    os.close(fd)
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        for r in 行:
+            w.writerow(["" if c is None else c for c in r])
+    try:
+        return 读CSV(tmp)
+    finally:
+        os.unlink(tmp)
+
+
 def 读任何(路径):
-    if 路径.lower().endswith((".xlsx", ".xlsm")):
+    low = 路径.lower()
+    if low.endswith((".xlsx", ".xlsm")):
         return 读Excel(路径)
+    if low.endswith(".xls"):
+        return 读XLS(路径)
     return 读CSV(路径)
