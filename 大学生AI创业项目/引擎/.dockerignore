@@ -1,0 +1,11 @@
+.venv
+__pycache__
+*.pyc
+*.pyo
+site/db.sqlite3
+site/staticfiles
+模板样本
+规则库
+参考制度
+聊天记录
+.git

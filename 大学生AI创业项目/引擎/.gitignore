@@ -1,0 +1,8 @@
+.venv/
+.venv-*/
+__pycache__/
+*.pyc
+site/db.sqlite3
+site/staticfiles/
+.env
+.DS_Store

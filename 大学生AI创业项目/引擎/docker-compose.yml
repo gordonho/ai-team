@@ -1,0 +1,25 @@
+services:
+  web:
+    build: .
+    image: tripcheck:latest
+    container_name: tripcheck
+    ports:
+      - "8000:8000"
+    environment:
+      # 上线必须覆盖成随机串：python -c "import secrets;print(secrets.token_urlsafe(50))"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:-dev-only-insecure-key-change-me}"
+      DJANGO_DEBUG: "0"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-*}"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "${DJANGO_CSRF_TRUSTED_ORIGINS:-}"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
