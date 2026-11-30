@@ -33,9 +33,22 @@ cd site && ../.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000
 
 ```sh
 export DJANGO_SECRET_KEY=$(python3 -c "import secrets;print(secrets.token_urlsafe(50))")
-docker compose up -d --build
+./构建镜像.sh          # 自动从可用镜像源取基础镜像再 build
+docker run -d --name tripcheck -p 8000:8000 \
+  --read-only --tmpfs /tmp:size=64m \
+  --security-opt no-new-privileges \
+  -e DJANGO_SECRET_KEY="$DJANGO_SECRET_KEY" \
+  tripcheck:latest
 curl http://127.0.0.1:8000/healthz
 ```
+
+**本机 Docker Hub 不通**（daemon.json 里四个 mirror 全部失效，无代理）。
+`构建镜像.sh` 默认走 `docker.1ms.run` 拉基础镜像，可用 `MIRROR=` 覆盖。
+镜像内 gunicorn 的 control socket 指到 `/tmp`——只读根文件系统下默认的
+`~/.gunicorn` 不可写，会报 `Read-only file system`。
+
+已实测：容器 healthy，`/healthz` 200，上传样例单出「4 可报 / 2 存疑 / 1 不可报」，
+内存占用 77 MiB。
 
 非 root 运行（uid 10001）、只读根文件系统、`no-new-privileges`、64M tmpfs、
 内置 healthcheck + restart。密钥全部走环境变量，不写进镜像。
