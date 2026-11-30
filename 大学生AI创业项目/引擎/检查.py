@@ -5,6 +5,12 @@ from decimal import Decimal
 from parse import 读任何
 from check import 校验, 参数表
 
+def dec(d, k):
+    """null 放行成 None，绝不默认成 0。0 会算出「应发 0 元」再判不可报。"""
+    v = d.get(k)
+    return None if v is None else Decimal(str(v))
+
+
 def 载参数(路径):
     d = json.load(open(路径, encoding="utf-8"))
     # JSON 的 {"A|司局级": 700} 还原成元组键
@@ -15,8 +21,8 @@ def 载参数(路径):
     return 参数表(
         住宿限额=限额,
         地区分类=d.get("地区分类", {}),
-        伙食标准=Decimal(str(d.get("伙食标准", 0))),
-        市内交通标准=Decimal(str(d.get("市内交通标准", 0))),
+        伙食标准=dec(d, "伙食标准"),
+        市内交通标准=dec(d, "市内交通标准"),
         报销时限天数=d.get("报销时限天数"),
         网约车口径=d.get("网约车口径"),
         职级映射=d.get("职级映射", {}),

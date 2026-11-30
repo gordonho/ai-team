@@ -15,6 +15,11 @@ from 参数残缺 import 参数完整性
 app = Flask(__name__)
 
 
+def _dec(v):
+    """null 放行成 None。绝不 or 0——0 会算出「应发 0 元」再判不可报。"""
+    return None if v is None else Decimal(str(v))
+
+
 def 载参数(d):
     限额 = {}
     for k, v in d.get("住宿限额", {}).items():
@@ -23,8 +28,8 @@ def 载参数(d):
     return 参数表(
         住宿限额=限额,
         地区分类=d.get("地区分类", {}),
-        伙食标准=Decimal(str(d.get("伙食标准", 0) or 0)),
-        市内交通标准=Decimal(str(d.get("市内交通标准", 0) or 0)),
+        伙食标准=_dec(d.get("伙食标准")),
+        市内交通标准=_dec(d.get("市内交通标准")),
         报销时限天数=d.get("报销时限天数"),
         网约车口径=d.get("网约车口径"),
         职级映射=d.get("职级映射", {}),
