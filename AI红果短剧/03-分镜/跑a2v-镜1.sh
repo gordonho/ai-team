@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # 镜 1 五条 a2v 提交脚本 —— 写好待放行，默认不执行
 #
-# 参数口径：Owner 2026-11-30 21:08 固定 / 21:15 R2 翻案后修正
+# 参数口径：Owner 2026-11-30 21:08 固定 / 21:44 撤销 21:15 两项无效修正
 #   mode=a2v engine=ltx image=按 §4（见 case）width=576 height=1024
 #   quality=standard enhance=false upscale=fit_720p seed=1742511426
 #   a2v_scene_sound=off  —— 不带 frames（引擎按 5s 窗口固定）
-#   audio_conditioning_scale=1.5 —— 21:15 新增（默认 1.0，治嘴动浅）
-#   prompt 加明确说话动作描述 —— 21:15 新增
-#   ⚠️ R2 判不合格：嘴动比 1.03、嘴滞后 5 帧；r 降为参考值，主判据改嘴动比门槛 1.4
+#   ⚠️ 21:44 撤销：audio_conditioning_scale=1.5 与「明确说话动作」prompt 均证伪无效
+#      （R3′ 029 加了这两项仍只 1.114 <1.15）→ 本脚本恢复默认 scale、短版 prompt。
+#   ⚠️ R2/R3/R3′ 全判不合格：幅度比 1.044/1.051/1.032，不过 1.4。
+#      结论：长句 a2v 在这台机器上做不出来，参数/prompt 均调不动 → Owner 改走拆短句路线。
 #
 # 用法：
 #   bash 03-分镜/跑a2v-镜1.sh            # 只打印计划，不提交（dry-run，默认）
@@ -30,7 +31,7 @@ STILL_4A="$ROOT/03-分镜/stills/out/STILL-04A_v1.png"   # 剪辑稿 §4：句4a
 STILL_3="$ROOT/03-分镜/stills/out/STILL-03_v1.png"    # 剪辑稿 §4：句4b（Owner 点名 v1；定稿台账 03 正式版是 v2，出片前再确认）
 
 # 镜1 卧室镜前画面 prompt —— 沿用 j-1a22c8572e4-027（STILL-01，口型 r=0.913 已过）
-PROMPT='Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks, her mouth opening and closing clearly and visibly with every word, lips articulating each syllable with pronounced movement, jaw moving as she talks. She stays in place. Static camera, no camera movement.'
+PROMPT='Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.'
 
 # WAV 映射：句1/2/3 是早期校准/试音命名，时长与剪辑稿 §9 核验记录吻合
 WAV_1="$AUDIO_DIR/校准-我丈夫死了四天-13字.wav"          # 2.960s 我丈夫死了四天，警察说是意外。
@@ -65,7 +66,7 @@ case "$KEY" in
     echo
     echo "公共参数: mode=a2v engine=ltx width=576 height=1024 quality=standard"
     echo "          enhance=false upscale=fit_720p seed=1742511426 scene_sound=off"
-    echo "          audio_conditioning_scale=1.5；不带 frames；image 按 case（句1/2/3 STILL-01、4a STILL-04A_v1、4b STILL-03_v1）"
+    echo "          不带 frames；默认 scale（1.5 已撤销证伪）；短版 prompt；image 按 case（句1/2/3 STILL-01、4a STILL-04A_v1、4b STILL-03_v1）"
     echo
     echo "放行后逐条提交: bash 03-分镜/跑a2v-镜1.sh <1|2|3|4a|4b>"
     exit 0
@@ -104,7 +105,6 @@ RESP="$(curl -s -X POST $API/queue/add \
   --data-urlencode "quality=standard" \
   --data-urlencode "enhance=false" \
   --data-urlencode "upscale=fit_720p" \
-  --data-urlencode "audio_conditioning_scale=1.5" \
   --data-urlencode "label=${LABEL}")"
 
 echo ">>> queue/add 返回: $RESP"
