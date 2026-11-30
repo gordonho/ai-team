@@ -4,5 +4,7 @@ __pycache__/
 *.pyc
 site/db.sqlite3
 site/staticfiles/
+# 判据3 留存目录的默认位置；容器里走 /data/留存 卷，本机跑测试会落这里
+site/留存/
 .env
 .DS_Store
