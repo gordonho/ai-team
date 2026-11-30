@@ -3,5 +3,9 @@ gunicorn>=23.0
 whitenoise>=6.8
 openpyxl>=3.1
 xlrd>=2.0
-rapidocr_onnxruntime>=1.2
+# OCR 版本必须 pin 死：1.2.3 与 1.4.4 对同一张图的文本块数不同
+# （38 vs 41 块），「19/19 字段」这个数离开版本就没有分母。
+# 要升级必须重跑 产品/run_ocr.py 与 自测-图片.py，并更新文档里的实测数。
+rapidocr_onnxruntime==1.2.3
+onnxruntime==1.32.0
 Pillow>=10.0
