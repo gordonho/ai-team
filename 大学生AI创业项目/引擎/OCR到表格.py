@@ -204,28 +204,49 @@ def 估容差(块们):
     return max(高 / 行数 * 0.45, 0.5)
 
 
-def 抬行(表, 表头词集=("其他费用项", "出发日期", "备注说明")):
-    """OCR 把「科目名」和「它的数字」拆到上下两行时，数字行会落在科目行之后。
+def 抬行(表):
+    """OCR 把同一物理行拆成上下两行时，把下面那行并回去。
 
-    这里把紧跟表头之后、只有数字没有标签的行，按列位并到上一行的科目里。
-    Excel 直读时不存在这种行，行为不变。
+    判据只有一个：下行全是「值」——纯数字、日期、城市/工具这类短词，
+    没有任何表头词、没有科目名。这样的行一定是上面那行的续行。
+    Excel 直读不会出现，行为不变；OCR 抖动大时才起作用。
     """
+    表头词 = ("出发日期", "出发城市", "到达日期", "到达城市", "交通工具",
+              "其他费用项", "费用项目", "人数", "天数", "备注说明", "金额", "总计")
+    科目 = ("住宿费", "伙食补助", "交通补助", "市内交通费", "交通费", "旅馆费",
+            "会议费", "其它费用", "其他费用")
+    import re as _re
+
+    def 是值(c):
+        c = c.strip()
+        if not c:
+            return True
+        if _re.fullmatch(r"[\d.,:/-]+", c):
+            return True                      # 数字、日期、金额
+        if _re.search(r"\d{4}", c):
+            return True                      # 含年份的词一定不是表头
+        if any(w in c for w in 表头词 + 科目):
+            return False
+        return len(c) <= 6                   # 「南京」「高铁」这类短词
+
     出 = []
     for r in 表:
-        cs = [c for c in r if c.strip()]
-        有标签 = any(any(w in c for w in 表头词集) or not any(ch.isdigit() for ch in c)
-                    for c in cs)
-        纯数字行 = cs and not 有标签 and all(
-            sum(ch.isdigit() for ch in c) / max(len(c), 1) >= 0.5 or
-            __import__("re").search(r"\d{4}", c) for c in cs)
-        if 纯数字行 and 出:
-            # 并到上一行（上一行必须是科目行，不是表头）
+        非空 = [c.strip() for c in r if c.strip()]
+        if 非空 and all(是值(c) for c in 非空) and 出:
             上 = 出[-1]
-            if any(c.strip() for c in 上) and not any(w in "".join(上) for w in ("其他费用项", "出发日期")):
+            # 表头行绝不接收值：并进表头会把「出发日期」那行污染成数据行
+            上行是表头 = sum(1 for c in 上 if c.strip() and any(w in c for w in 表头词)) >= 2
+            if any(c.strip() for c in 上) and not 上行是表头:
+                搬了 = False
                 for j, c in enumerate(r):
-                    if c.strip() and j < len(上) and not 上[j].strip():
+                    if not c.strip():
+                        continue
+                    # 只填上面空着的格，绝不覆盖、绝不丢字
+                    if j < len(上) and not 上[j].strip():
                         上[j] = c.strip()
-                continue
+                        搬了 = True
+                if 搬了:
+                    continue
         出.append(list(r))
     return 出
 
@@ -433,6 +454,7 @@ def 转表(块们):
     表 = 拆格(表)
     表 = 续行(表)
     表 = 补全表头(表)
+    表 = 抬行(表)
     表 = 合费行(表)
     表 = 补数位(表)
     诊断 = {

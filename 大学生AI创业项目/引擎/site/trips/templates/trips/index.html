@@ -52,7 +52,7 @@ border-radius:0 8px 8px 0;font-size:14px;margin:8px 0}
     </label>
   </div>
   <label>② 报销单（CSV / XLSX / XLS）</label>
-  <input type="file" name="单子" accept=".csv,.xlsx,.xlsm,.xls">
+  <input type="file" name="单子" accept=".csv,.xlsx,.xlsm,.xls,.jpg,.jpeg,.png,.heic,.bmp,.tif,.tiff">
   <label>③ 工作表名（真实单可留空，默认第一张）</label>
   <input type="text" name="表名" value="{{ 表名 }}" placeholder="如 23.差旅费报销必填"
     style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px">
@@ -92,6 +92,16 @@ border-radius:0 8px 8px 0;font-size:14px;margin:8px 0}
     {% endfor %}
   </table>
   <div class="sum">{% for k, v in 汇总.items %}<span>{{ k }} <strong>{{ v }}</strong></span>{% endfor %}</div>
+  {% if 留存路径 %}<div class="why" style="margin-top:8px">原件与报告已留存：{{ 留存路径 }}</div>{% endif %}
+  <form method="post" action="/export" enctype="multipart/form-data" style="margin-top:12px">
+    <input type="hidden" name="选参" value="{{ 选参 }}">
+    <input type="hidden" name="表名" value="{{ 表名 }}">
+    <input type="hidden" name="模式" value="{{ 模式 }}">
+    <textarea name="参数" style="display:none">{{ 参数 }}</textarea>
+    <label>要导出请重新选择同一个文件（服务无状态，不缓存上传）</label>
+    <input type="file" name="单子" required accept=".csv,.xlsx,.xlsm,.xls,.jpg,.jpeg,.png,.heic,.bmp,.tif,.tiff">
+    <button type="submit" style="margin-top:8px">导出体检报告 xlsx</button>
+  </form>
 </div>
 {% endif %}
 </div></body></html>

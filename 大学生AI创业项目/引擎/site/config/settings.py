@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Django 配置。无状态服务：不落库、不存上传文件；密钥全部走环境变量。"""
+"""Django 配置。不落数据库；密钥全部走环境变量。
+
+上传单据按「判据 3」留存在 TRIP_RETAIN_DIR（默认 site/留存/），
+每批一个目录：原件 + 报告.json + 报告.xlsx。除此之外不保存任何上传内容。
+"""
 import os
 import sys
 from pathlib import Path
@@ -12,6 +16,9 @@ if str(ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(ENGINE_DIR))
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-insecure-key-change-me")
+
+# 判据 3：单据留存目录（每批一个子目录，见 trips/services.py 的 留存()）
+TRIP_RETAIN_DIR = Path(os.environ.get("TRIP_RETAIN_DIR") or (BASE_DIR / "留存"))
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",") if h.strip()]
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]

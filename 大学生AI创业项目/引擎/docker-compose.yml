@@ -17,6 +17,10 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m
+    # 判据 3：单据留存。根文件系统只读，必须单独挂一个可写卷。
+    # 演示时也可改挂宿主目录：./留存:/data/留存
+    volumes:
+      - tripcheck-shoudan:/data/留存
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -25,3 +29,7 @@ services:
       timeout: 3s
       retries: 3
       start_period: 10s
+
+volumes:
+  tripcheck-shoudan:
+    name: tripcheck-shoudan

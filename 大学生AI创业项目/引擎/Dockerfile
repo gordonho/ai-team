@@ -7,6 +7,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     DJANGO_SETTINGS_MODULE=config.settings
 
+# rapidocr 依赖 opencv，而 opencv 需要这几个系统库；slim 镜像里没有
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       libxcb1 libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # 先装依赖，利用层缓存
@@ -22,10 +28,15 @@ COPY 参数库 /app/参数库
 COPY site /app/site
 COPY 样例单 /app/样例单
 
-RUN useradd -m -u 10001 appuser \
+# 判据 3 的单据留存目录：容器里必须可写，且要能挂出去（匿名卷/宿主目录）
+RUN mkdir -p /data/留存 \
+    && useradd -m -u 10001 appuser \
     && cd /app/site \
     && python manage.py collectstatic --noinput \
-    && chown -R appuser:appuser /app/site
+    && chown -R appuser:appuser /app/site /data/留存
+
+ENV TRIP_RETAIN_DIR=/data/留存
+VOLUME ["/data/留存"]
 
 WORKDIR /app/site
 USER appuser

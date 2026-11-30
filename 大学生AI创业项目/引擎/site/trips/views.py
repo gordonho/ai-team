@@ -5,7 +5,8 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
-from .services import 体检, 读上传, 体检真实, 列参数库, 取参数
+from .services import (体检, 读上传, 体检真实, 体检图片, 列参数库, 取参数, 图片后缀,
+                       导出xlsx, 留存)
 
 类映射 = {"可报": "t-ok", "不可报": "t-no", "存疑": "t-q", "未明示": "t-u"}
 
@@ -59,7 +60,25 @@ def index(request):
 
     模式 = request.POST.get("模式", "真实单")
 
-    if 模式 == "真实单":
+    后缀 = ("." + f.name.rsplit(".", 1)[-1].lower()) if "." in f.name else ""
+
+    if 后缀 in 图片后缀:
+        try:
+            包, 读错 = 体检图片(f, d)
+        except Exception as e:
+            ctx["错误"] = f"读图失败：{e}"
+            return render(request, "trips/index.html", ctx)
+        if 包 is None:
+            ctx["错误"] = "读图失败：" + "；".join(读错)
+            return render(request, "trips/index.html", ctx)
+        结论们 = 包["结论"]
+        参缺 = 包["缺口"]
+        告警 = []
+        单 = 包.get("单")
+        ctx["表名"] = f.name
+        ctx["代号"] = (包.get("结果") or {}).get("代号") or "图片"
+        ctx["模式"] = "图片"
+    elif 模式 == "真实单":
         表名 = (request.POST.get("表名") or "").strip() or None
         try:
             包, 读错 = 体检真实(f, d, 表名)
@@ -97,12 +116,62 @@ def index(request):
     for r in 结果:
         汇总[r["verdict"]] = 汇总.get(r["verdict"], 0) + 1
 
+    # 判据 3：体检完成即留存原件与报告。留存失败要让人看见，不许吞掉。
+    留存路径 = ""
+    try:
+        留存路径 = 留存(f, 包, 单)
+    except Exception as e:
+        告警.append(f"单据留存失败（原件未保存）：{e}")
+
     ctx.update({
         "结果": 结果,
         "汇总": 汇总,
+        "留存路径": 留存路径,
         "警告": 告警,
         "参缺": 参缺,
         "头部": ((f"{单.报销人职级}　{单.目的地省份}/{单.目的地城市}　"
                   f"{单.出发日} 至 {单.返程日}　票据 {len(单.票据)} 张") if 单 else "单据未填，无票据可判"),
     })
     return render(request, "trips/index.html", ctx)
+
+
+@require_http_methods(["POST"])
+def 导出(request):
+    """判据 2：把体检结果导出成 xlsx。重新跑一遍判定再导出,
+    不在会话里存状态——服务是无状态的, 重算一遍比缓存更可信。"""
+    import io
+
+    from django.http import HttpResponse
+
+    选参 = (request.POST.get("选参") or "").strip()
+    文本 = request.POST.get("参数") or ""
+    if 选参:
+        try:
+            文本 = json.dumps(取参数(选参), ensure_ascii=False)
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=400)
+    try:
+        d = json.loads(文本)
+    except Exception as e:
+        return JsonResponse({"error": f"参数表 JSON 解析失败：{e}"}, status=400)
+
+    f = request.FILES.get("单子")
+    if not f:
+        return JsonResponse({"error": "没上传报销单"}, status=400)
+    后缀 = ("." + f.name.rsplit(".", 1)[-1].lower()) if "." in f.name else ""
+    try:
+        if 后缀 in 图片后缀:
+            包, 错 = 体检图片(f, d)
+        else:
+            包, 错 = 体检真实(f, d, (request.POST.get("表名") or "").strip() or None)
+    except Exception as e:
+        return JsonResponse({"error": f"读取失败：{e}"}, status=400)
+    if 包 is None:
+        return JsonResponse({"error": "；".join(错)}, status=400)
+
+    数据 = 导出xlsx(包, 包.get("单"), f.name)
+    名 = f"体检报告-{f.name.rsplit('.', 1)[0]}.xlsx"
+    r = HttpResponse(数据, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    from urllib.parse import quote
+    r["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(名)}"
+    return r
