@@ -1,0 +1,22 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · 差旅费报销体检</title>
+<link rel="stylesheet" href="{% static 'trips/共用.css' %}">
+</head><body>
+<div class="narrow">
+<h1>登录</h1>
+<div class="sub">用你注册的账号进来。看过的单子都挂在你自己名下。</div>
+<div class="card">
+<form method="post">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ 下一步 }}">
+  <label for="用户名">用户名</label>
+  <input type="text" id="用户名" name="用户名" value="{{ 用户名 }}" autocomplete="username" autofocus required>
+  <label for="密码">密码</label>
+  <input type="password" id="密码" name="密码" autocomplete="current-password" required>
+  {% if 错误 %}<div class="错">{{ 错误 }}</div>{% endif %}
+  <button type="submit" class="btn pri" style="width:100%">进去</button>
+</form>
+</div>
+<div class="why">还没有账号？<a href="/注册">注册一个</a>　<a href="/">回首页</a></div>
+</div></body></html>

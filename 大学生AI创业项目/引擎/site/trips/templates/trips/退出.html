@@ -1,0 +1,16 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>退出 · 差旅费报销体检</title>
+<link rel="stylesheet" href="{% static 'trips/共用.css' %}">
+</head><body>
+<div class="narrow">
+<h1>退出</h1>
+<div class="sub">确定要退出吗？</div>
+<div class="card">
+<form method="post" action="/退出">{% csrf_token %}
+  <button type="submit">退出</button>
+  <a href="/" style="margin-left:16px">留下</a>
+</form>
+</div>
+</div></body></html>

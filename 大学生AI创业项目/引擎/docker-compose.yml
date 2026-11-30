@@ -25,6 +25,7 @@ services:
     # 演示时也可改挂宿主目录：./留存:/data/留存
     volumes:
       - tripcheck-shoudan:/data/留存
+      - tripcheck-db:/data/db
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -37,3 +38,5 @@ services:
 volumes:
   tripcheck-shoudan:
     name: tripcheck-shoudan
+  tripcheck-db:
+    name: tripcheck-db

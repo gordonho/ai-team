@@ -8,3 +8,4 @@ site/staticfiles/
 site/留存/
 .env
 .DS_Store
+data/

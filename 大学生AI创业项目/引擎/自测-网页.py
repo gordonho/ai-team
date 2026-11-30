@@ -14,12 +14,19 @@ import tempfile
 from pathlib import Path
 
 sys.path[:0] = ["site", "."]
+os.environ["DJANGO_DB"] = os.path.join(tempfile.mkdtemp(prefix="测试库-"), "t.sqlite3")
 os.environ["TRIP_RETAIN_DIR"] = tempfile.mkdtemp(prefix="自测留存-")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+os.environ["DJANGO_DEBUG"] = "1"
 
 import django  # noqa: E402
 
 django.setup()
+
+
+# 测试库是临时新建的空库，必须先建表（账号表 + 单据记录表）
+from django.core.management import call_command  # noqa: E402
+call_command("migrate", verbosity=0, interactive=False)
 
 from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
 from django.test import Client  # noqa: E402
@@ -37,6 +44,12 @@ def 断言(名, 条件, 说明=""):
 图 = "产品/拍摄模拟-斜拍暗光.jpg"
 参数 = json.dumps(services.取参数("演示-完整参数"), ensure_ascii=False)
 c = Client()
+# 账号体系上线后，业务页要求登录；测试用固定账号登录，不依赖匿名
+from django.contrib.auth.models import User as _U  # noqa: E402
+
+_U.objects.filter(username="_自测账号").delete()
+_U.objects.create_user(username="_自测账号", password="_SelfTest12345")
+c.login(username="_自测账号", password="_SelfTest12345")
 
 
 def 上传():

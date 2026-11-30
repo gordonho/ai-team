@@ -11,6 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        libxcb1 libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
+       gosu \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -27,30 +28,26 @@ COPY 参数示例.json 参数-安徽师大-v1.json 参数-示例完整.json /app
 COPY 参数库 /app/参数库
 COPY site /app/site
 COPY 样例单 /app/样例单
+COPY --chmod=755 入口.sh /app/entrypoint.sh
 
 # 判据 3 的单据留存目录：容器里必须可写，且要能挂出去（匿名卷/宿主目录）
+# 数据库也放 /data（和留存同一个可写卷）：根文件系统只读，DB 不能落在 /app/site
 RUN mkdir -p /data/留存 \
     && useradd -m -u 10001 appuser \
     && cd /app/site \
     && python manage.py collectstatic --noinput \
     && chown -R appuser:appuser /app/site /data/留存
 
-ENV TRIP_RETAIN_DIR=/data/留存
+ENV TRIP_RETAIN_DIR=/data/留存 \
+    DJANGO_DB=/data/db/db.sqlite3
 VOLUME ["/data/留存"]
 
 WORKDIR /app/site
-USER appuser
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=2).read()" || exit 1
 
-CMD ["gunicorn", "config.wsgi:application", \
-     "--no-control-socket", \
-     "--bind", "0.0.0.0:8000", \
-     "--workers", "2", \
-     "--threads", "4", \
-     "--timeout", "60", \
-     "--access-logfile", "-", \
-     "--error-logfile", "-"]
+# 不用 USER appuser：入口脚本要以 root 起，修好卷属主后再 su-exec 降权
+ENTRYPOINT ["/app/entrypoint.sh"]

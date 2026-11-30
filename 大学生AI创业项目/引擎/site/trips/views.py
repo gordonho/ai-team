@@ -3,6 +3,7 @@ import json
 
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_http_methods
 
 from . import services
@@ -25,6 +26,32 @@ def healthz(request):
 
 
 @require_http_methods(["GET", "POST"])
+def _记归属(request, 留存路径: str, 文件名: str, 结果: list, 参缺, 模式: str):
+    """留存成功后登记「这一批属于谁」。失败不影响体检结果，但不许静默。
+
+    留存路径形如 <根>/YYYY-MM-DD/HHMMSS-原名/，取最后两段当日与批。
+    """
+    from pathlib import Path as _P
+
+    from .models import 单据记录
+
+    try:
+        段 = _P(留存路径).parts
+        日, 批 = 段[-2], 段[-1]
+    except Exception:
+        return
+    计数 = {}
+    for r in 结果:
+        计数[r["verdict"]] = 计数.get(r["verdict"], 0) + 1
+    单据记录.objects.update_or_create(
+        归属=request.user, 日=日, 批=批,
+        defaults={"文件名": 文件名, "模式": 模式,
+                  "可报": 计数.get("可报", 0), "存疑": 计数.get("存疑", 0),
+                  "不可报": 计数.get("不可报", 0), "缺口": len(参缺 or [])},
+    )
+
+
+@login_required(login_url="/登录")
 def index(request):
     ctx = {"参数": 示例参数, "结果": None, "错误": None, "头部": "", "警告": [], "参缺": [],
            "汇总": {}, "模式": "真实单", "表名": "", "代号": "", "参数库": 列参数库(),
@@ -121,6 +148,7 @@ def index(request):
     留存路径 = ""
     try:
         留存路径 = 留存(f, 包, 单)
+        _记归属(request, 留存路径, f.name, 结果, 参缺, 模式)
     except Exception as e:
         告警.append(f"单据留存失败（原件未保存）：{e}")
 
@@ -137,16 +165,27 @@ def index(request):
 
 
 @require_http_methods(["GET"])
+@login_required(login_url="/登录")
 def 历史(request):
     """判据 3 的「可查」：上传过的单子能重新打开看当时的结论。
 
-    只列不读——列表页只给日期/批次/文件名，点开才解析报告.json。
+     只列不读——列表页只给日期/批次/文件名，点开才解析报告.json。
+    只列本账号名下的：磁盘上还有别人的单据，不能靠「不知道路径」当权限。
     """
-    批 = services.留存清单(至多=50)
+    from .models import 单据记录
+
+    记录 = 单据记录.objects.filter(归属=request.user)[:50]
+    批 = [{"日": r.日, "批": r.批, "文件": [r.文件名], "记录": r} for r in 记录]
     return render(request, "trips/历史.html", {"批次": 批})
 
 
+@login_required(login_url="/登录")
 def 历史详情(request, 日, 批):
+    from .models import 单据记录
+
+    # 归属校验必须发生在读盘之前：别人的批次一律当不存在，不回「无权限」
+    if not 单据记录.objects.filter(归属=request.user, 日=日, 批=批).exists():
+        return HttpResponse("没有这条留存记录", status=404)
     具体 = services.留存结论(日, 批)
     if 具体 is None:
         return HttpResponse("没有这条留存记录", status=404)
@@ -159,14 +198,20 @@ def 历史详情(request, 日, 批):
     })
 
 
+@login_required(login_url="/登录")
 def 历史原件(request, 日, 批):
     """下载留存的原件。必须防目录穿越：日/批 只允许本地名。"""
+    from .models import 单据记录
+
+    if not 单据记录.objects.filter(归属=request.user, 日=日, 批=批).exists():
+        return HttpResponse("没有这条留存记录", status=404)
     原 = services.留存原件(日, 批)
     if 原 is None:
         return HttpResponse("没有这条留存记录", status=404)
     return FileResponse(open(原, "rb"), as_attachment=True, filename=原.name)
 
 
+@login_required(login_url="/登录")
 def 导出(request):
     """判据 2：把体检结果导出成 xlsx。重新跑一遍判定再导出,
     不在会话里存状态——服务是无状态的, 重算一遍比缓存更可信。"""
