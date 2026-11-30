@@ -5,12 +5,16 @@
 <link rel="stylesheet" href="{% static 'trips/共用.css' %}">
 </head><body>
 <div class="narrow">
-<h1>退出</h1>
-<div class="sub">确定要退出吗？</div>
-<div class="card">
-<form method="post" action="/退出">{% csrf_token %}
-  <button type="submit">退出</button>
-  <a href="/" style="margin-left:16px">留下</a>
-</form>
+  <div class="auth-brand">
+    <div class="mark">体</div>
+    <h1>要退出吗？</h1>
+    <p>退出后需要重新输入密码才能查看单据</p>
+  </div>
+  <div class="card" style="box-shadow:var(--sh-lg)">
+    <form method="post" action="/退出">{% csrf_token %}
+      <button type="submit" class="btn btn-ghost btn-block">退出登录</button>
+    </form>
+    <a href="/" class="btn btn-pri btn-block" style="margin-top:10px">留在这里</a>
+  </div>
 </div>
-</div></body></html>
+</body></html>

@@ -2,27 +2,45 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>历史记录 · 差旅费报销体检</title>
-<link rel="stylesheet" href="{% static 'trips/共用.css' %}"></head><body>
-{% include "trips/_导航.html" %}
+<link rel="stylesheet" href="{% static 'trips/共用.css' %}">
+</head><body>
+{% with 当前="历史" %}{% include "trips/_导航.html" %}{% endwith %}
 <div class="wrap">
-<h1>历史记录</h1>
-<div class="sub">上传过的单子都在这里，点开能看当时的结论。原件不出这台机器。</div>
 
-<div class="card">
-{% if 批次 %}
-  <table>
-    <tr><th>日期</th><th>批次</th><th>文件</th></tr>
-    {% for b in 批次 %}
-    <tr>
-      <td class="why">{{ b.日 }}</td>
-      <td><a href="/历史/{{ b.日 }}/{{ b.批 }}">{{ b.批 }}</a></td>
-      <td class="why">{{ b.文件|join:"、" }}{% if b.记录 %} · {{ b.记录.不可报 }}不可报/{{ b.记录.存疑 }}存疑{% endif %}</td>
-    </tr>
-    {% endfor %}
-  </table>
-{% else %}
-  <div class="empty">还没有留存过单子。回<a href="/">首页</a>传一张试试。</div>
-{% endif %}
+  <div class="pagehead">
+    <h1>历史记录</h1>
+    <p class="lead">上传过的单子都在这里，点开能看当时的结论。原件不出这台机器。</p>
+  </div>
+
+  <div class="card flush">
+    {% if 批次 %}
+    <table>
+      <thead><tr>
+        <th style="width:130px">日期</th><th>批次</th><th>文件</th><th style="width:80px">结论</th>
+      </tr></thead>
+      <tbody>
+      {% for b in 批次 %}
+      <tr>
+        <td class="muted num">{{ b.日 }}</td>
+        <td><a href="/历史/{{ b.日 }}/{{ b.批 }}">{{ b.批 }}</a></td>
+        <td class="muted">{{ b.文件|join:"、" }}</td>
+        <td>
+          {% if b.记录.不可报 %}<span class="tag t-no">{{ b.记录.不可报 }}</span>{% endif %}
+          {% if b.记录.存疑 %}<span class="tag t-q">{{ b.记录.存疑 }}</span>{% endif %}
+          {% if b.记录.可报 %}<span class="tag t-ok">{{ b.记录.可报 }}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+      <div class="icon">🗂</div>
+      <p>还没有留存过单子</p>
+      <a class="btn btn-pri" href="/">传一张试试</a>
+    </div>
+    {% endif %}
+  </div>
+
 </div>
-
-</div></body></html>
+</body></html>

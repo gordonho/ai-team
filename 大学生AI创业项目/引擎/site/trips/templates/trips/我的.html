@@ -4,45 +4,63 @@
 <title>我的单据 · 差旅费报销体检</title>
 <link rel="stylesheet" href="{% static 'trips/共用.css' %}">
 </head><body>
-{% include "trips/_导航.html" %}
+{% with 当前="我的" %}{% include "trips/_导航.html" %}{% endwith %}
 <div class="wrap">
-<h1>{{ 名字 }}，你好</h1>
-<div class="sub">传一张单子，30 秒知道能不能报、差哪张附件。</div>
 
-<div class="概览">
-  <div><b>{{ 计数.总 }}</b><span>传过的单子</span></div>
-  <div><b style="color:var(--ok)">{{ 计数.可报 }}</b><span>可报条目</span></div>
-  <div><b style="color:var(--q)">{{ 计数.存疑 }}</b><span>存疑条目</span></div>
-  <div><b style="color:var(--no)">{{ 计数.不可报 }}</b><span>不可报条目</span></div>
-</div>
+  <div class="row" style="align-items:flex-end;margin-bottom:24px">
+    <div class="grow">
+      <div class="pagehead" style="margin-bottom:0">
+        <h1>{{ 名字 }}，你好</h1>
+        <p class="lead">传一张报销单，30 秒知道能不能报、差哪张附件。</p>
+      </div>
+    </div>
+    <a class="btn btn-pri" href="/">＋ 新建体检</a>
+  </div>
 
-<div class="card" style="margin-top:16px">
-  <h2>传一张新单子</h2>
-  <div class="why" style="margin-bottom:12px">手机拍的图、扫描件、Excel 都行。单子不会传出这台机器。</div>
-  <a class="btn pri" href="/?进场=传单">开始体检 →</a>
-</div>
+  <div class="stats">
+    <div class="stat"><div class="k">传过的单子</div><div class="v">{{ 计数.总 }}</div></div>
+    <div class="stat ok"><div class="k">可报条目</div><div class="v">{{ 计数.可报 }}</div></div>
+    <div class="stat q"><div class="k">存疑条目</div><div class="v">{{ 计数.存疑 }}</div></div>
+    <div class="stat no"><div class="k">不可报条目</div><div class="v">{{ 计数.不可报 }}</div></div>
+  </div>
 
-<div class="card">
-  <h2>最近传过的</h2>
-  {% if 最近 %}
-  <table>
-    <tr><th>时间</th><th>文件</th><th>结论</th><th></th></tr>
-    {% for r in 最近 %}
-    <tr>
-      <td class="why">{{ r.创建|date:"m-d H:i" }}</td>
-      <td>{{ r.文件名 }}</td>
-      <td>
-        {% if r.不可报 %}<span class="tag t-no">不可报 {{ r.不可报 }}</span>{% endif %}
-        {% if r.存疑 %}<span class="tag t-q">存疑 {{ r.存疑 }}</span>{% endif %}
-        {% if r.可报 %}<span class="tag t-ok">可报 {{ r.可报 }}</span>{% endif %}
-      </td>
-      <td><a href="/历史/{{ r.日 }}/{{ r.批 }}">打开</a></td>
-    </tr>
-    {% endfor %}
-  </table>
-  <div class="why" style="margin-top:12px"><a href="/历史">看全部 →</a></div>
-  {% else %}
-  <div class="空">还没传过单子。上面点「开始体检」试第一张。</div>
-  {% endif %}
+  <div class="card flush">
+    <div style="padding:20px 24px;border-bottom:1px solid var(--line)" class="row">
+      <div class="grow">
+        <h2 style="margin:0">最近传过的</h2>
+        <div class="muted small" style="margin-top:2px">点「查看」能看到当时的完整结论与依据</div>
+      </div>
+      {% if 最近 %}<a href="/历史" class="btn btn-ghost btn-sm">全部记录 →</a>{% endif %}
+    </div>
+
+    {% if 最近 %}
+    <table>
+      <thead><tr>
+        <th style="width:110px">时间</th><th>文件</th><th>结论</th><th style="width:70px"></th>
+      </tr></thead>
+      <tbody>
+      {% for r in 最近 %}
+      <tr>
+        <td class="muted num">{{ r.创建|date:"m-d H:i" }}</td>
+        <td>{{ r.文件名 }}</td>
+        <td>
+          {% if r.不可报 %}<span class="tag t-no">不可报 {{ r.不可报 }}</span>{% endif %}
+          {% if r.存疑 %}<span class="tag t-q">存疑 {{ r.存疑 }}</span>{% endif %}
+          {% if r.可报 %}<span class="tag t-ok">可报 {{ r.可报 }}</span>{% endif %}
+        </td>
+        <td><a href="/历史/{{ r.日 }}/{{ r.批 }}">查看</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+      <div class="icon">📄</div>
+      <p>还没有传过单子</p>
+      <a class="btn btn-pri" href="/">传第一张试试</a>
+    </div>
+    {% endif %}
+  </div>
+
 </div>
-</div></body></html>
+</body></html>

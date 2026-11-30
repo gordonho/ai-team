@@ -61,11 +61,17 @@ for r in 数据:
 h = c.post("/", {"单子": up(), "参数": 参数, "模式": "真实单"})
 print("页面 status:", h.status_code)
 页 = h.content.decode()
-# 页面是 HTML 表格，「项名」和「判定」在不同 <td> 里，不能拿「项名 判定」连写去匹配
+# 页面是 HTML 表格：项目名和判定在不同的 <td> / <span> 里。
+# 用「找到含该项目名的 <tr>，再取这一行里第一个 tag 标签的文字」——
+# 不依赖 tag 的具体 class 名，样式改了也不会假通过或假失败。
 import re as _re
 def 页面判定(名):
-    m = _re.search(r"<td>" + _re.escape(名) + r"</td>\s*<td><span[^>]*>([^<]+)</span>", 页)
-    return m.group(1).strip() if m else "?"
+    for 行 in _re.findall(r"<tr>(.*?)</tr>", 页, _re.S):
+        if ">" + 名 + "<" in 行:
+            m = _re.search(r'class="tag[^"]*"[^>]*>([^<]+)<', 行)
+            if m:
+                return m.group(1).strip()
+    return "?"
 导出表 = {r[0]: r[1] for r in 数据 if r[0]}
 for k in ("出差审批单", "住宿发票要素", "出差天数口径", "住宿限额"):
     页v, 导v = 页面判定(k), 导出表.get(k)

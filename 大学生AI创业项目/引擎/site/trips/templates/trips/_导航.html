@@ -1,15 +1,24 @@
-{% load static %}{% comment %}顶部导航：登录后才显示业务入口{% endcomment %}
-<div class="nav">
-  <b><a href="/" class="plain">报销体检</a></b>
+{% comment %}顶部导航：深色条，登录后显示业务入口，当前页高亮{% endcomment %}
+<div class="topbar"><div class="inner">
+  <a class="brand" href="{{ 首页链接|default:'/' }}">
+    <span class="mark">体</span><span>差旅费报销体检</span>
+  </a>
   {% if user.is_authenticated %}
-    <a href="/我的">我的单据</a>
-    <a href="/历史">历史记录</a>
-    <span class="spacer"></span>
-    <span class="why">{{ user.first_name|default:user.username }}</span>
-    <form method="post" action="/退出">{% csrf_token %}<button type="submit">退出</button></form>
+  <nav>
+    <a href="/我的" class="{% if 当前 == '我的' %}on{% endif %}">我的单据</a>
+    <a href="/历史" class="{% if 当前 == '历史' %}on{% endif %}">历史记录</a>
+    <a href="/" class="{% if 当前 == '体检' %}on{% endif %}">新建体检</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="who">
+    <span class="avatar">{{ user.first_name|default:user.username|slice:":1" }}</span>
+    <span>{{ user.first_name|default:user.username }}</span>
+  </span>
+  <form method="post" action="/退出" style="margin:0">{% csrf_token %}
+    <button type="submit" class="linkbtn">退出</button>
+  </form>
   {% else %}
-    <span class="spacer"></span>
-    <a href="/登录">登录</a>
-    <a href="/注册">注册</a>
+  <span class="spacer"></span>
+  <nav><a href="/登录">登录</a><a href="/注册">注册</a></nav>
   {% endif %}
-</div>
+</div></div>

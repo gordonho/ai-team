@@ -128,7 +128,7 @@ def 试登录(next值):
 
 # ── ⑥ 退出必须 POST
 r = c3.get("/退出")
-断言("GET /退出 不直接退", r.status_code == 200 and "确定要退出" in r.content.decode(), str(r.status_code))
+断言("GET /退出 不直接退", r.status_code == 200 and "退出登录" in r.content.decode(), str(r.status_code))
 c3.post("/退出")
 断言("POST /退出 生效", c3.get("/我的").status_code == 302)
 

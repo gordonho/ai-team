@@ -1,35 +1,53 @@
 {% load static %}<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ 批 }} · 历史记录</title>
-<link rel="stylesheet" href="{% static 'trips/共用.css' %}"></head><body>
-{% include "trips/_导航.html" %}
+<title>{{ 批 }} · 差旅费报销体检</title>
+<link rel="stylesheet" href="{% static 'trips/共用.css' %}">
+</head><body>
+{% with 当前="历史" %}{% include "trips/_导航.html" %}{% endwith %}
 <div class="wrap">
-<h1>{{ 批 }}</h1>
-<div class="sub">{{ 日 }} · 原件 {{ 原件 }}{% if 原件 %} · <a href="/历史/{{ 日 }}/{{ 批 }}/原件">下载原件</a>{% endif %}</div>
 
-<div class="card">
-  <h2>结论</h2>
-  <table>
-    <tr><th>项目</th><th>判定</th><th>依据</th><th>说明</th></tr>
-    {% for r in 报告.结论 %}
-    <tr>
-      <td>{{ r.项 }}</td>
-      <td><span class="tag {% if r.判定 == '可报' %}t-ok{% elif r.判定 == '不可报' %}t-no{% elif r.判定 == '存疑' %}t-q{% else %}t-u{% endif %}">{{ r.判定 }}</span></td>
-      <td class="why">{{ r.依据 }}</td>
-      <td class="why">{{ r.说明 }}</td>
-    </tr>
-    {% empty %}
-    <tr><td colspan="4" class="why">这份报告里没有结论条目。</td></tr>
-    {% endfor %}
-  </table>
+  <div class="pagehead">
+    <div class="muted small" style="margin-bottom:8px">
+      <a href="/历史">← 历史记录</a>
+    </div>
+    <h1>{{ 批 }}</h1>
+    <p class="lead">{{ 日 }}{% if 原件 %} · 原件 {{ 原件 }}{% endif %}</p>
+  </div>
+
+  <div class="row" style="margin-bottom:20px">
+    {% if 原件 %}<a class="btn btn-ghost btn-sm" href="/历史/{{ 日 }}/{{ 批 }}/原件">下载原件</a>{% endif %}
+  </div>
+
+  <div class="card flush">
+    <div style="padding:20px 24px;border-bottom:1px solid var(--line)">
+      <h2 style="margin:0">结论</h2>
+    </div>
+    <table>
+      <thead><tr><th>项目</th><th style="width:96px">判定</th><th>依据</th><th>说明</th></tr></thead>
+      <tbody>
+      {% for r in 报告.结论 %}
+      <tr>
+        <td><strong>{{ r.项 }}</strong></td>
+        <td><span class="tag {% if r.判定 == '不可报' %}t-no{% elif r.判定 == '存疑' %}t-q{% elif r.判定 == '可报' %}t-ok{% else %}t-u{% endif %}">{{ r.判定 }}</span></td>
+        <td class="muted">{{ r.依据 }}</td>
+        <td class="muted">{{ r.说明 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="muted" style="text-align:center;padding:32px">这份报告里没有结论条目。</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
   {% if 报告.缺口 %}
-  <h2>缺口（判不了的地方，不猜）</h2>
-  <div class="warn">
-    {% for g in 报告.缺口 %}· {{ g.项 }} — {{ g.说明 }}<br>{% endfor %}
+  <div class="card">
+    <h2>缺口 <span class="muted small" style="font-weight:400">判不了的地方，不猜</span></h2>
+    <div class="alert alert-warn" style="display:block">
+      {% for g in 报告.缺口 %}<div style="margin:4px 0">· <strong>{{ g.项 }}</strong> — {{ g.说明 }}</div>{% endfor %}
+    </div>
   </div>
   {% endif %}
+
 </div>
-<div class="why"><a href="/历史">← 回历史列表</a>　<a href="/">回首页</a></div>
-</div></body></html>
+</body></html>

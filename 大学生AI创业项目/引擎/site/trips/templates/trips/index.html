@@ -1,79 +1,133 @@
 {% load static %}<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>差旅费报销体检</title>
-<link rel="stylesheet" href="{% static 'trips/共用.css' %}"></head><body>
-{% include "trips/_导航.html" %}
+<title>新建体检 · 差旅费报销体检</title>
+<link rel="stylesheet" href="{% static 'trips/共用.css' %}">
+</head><body>
+{% with 当前="体检" %}{% include "trips/_导航.html" %}{% endwith %}
 <div class="wrap">
-<h1>差旅费报销体检</h1>
-<div class="sub">上传报销单 + 粘贴参数表，出四档结论。判不了的会明说，不猜。</div>
 
-<form method="post" enctype="multipart/form-data">
-{% csrf_token %}
-<div class="card">
-  <label>① 单据结构</label>
-  <div style="display:flex;gap:20px;font-size:14px;padding:4px 0">
-    <label style="display:flex;align-items:center;gap:6px;color:var(--ink);margin:0">
-      <input type="radio" name="模式" value="真实单" {% if 模式 != '平表' %}checked{% endif %}>
-      高校真实报销单（多段表头）
-    </label>
-    <label style="display:flex;align-items:center;gap:6px;color:var(--ink);margin:0">
-      <input type="radio" name="模式" value="平表" {% if 模式 == '平表' %}checked{% endif %}>
-      平表（一行一张票）
-    </label>
+  <div class="pagehead">
+    <h1>新建体检</h1>
+    <p class="lead">上传报销单，系统读结构、比对制度、给出四档结论。判不了的会明说，不猜。</p>
   </div>
-  <label>② 报销单（CSV / XLSX / XLS）</label>
-  <input type="file" name="单子" accept=".csv,.xlsx,.xlsm,.xls,.jpg,.jpeg,.png,.heic,.bmp,.tif,.tiff">
-  <label>③ 工作表名（真实单可留空，默认第一张）</label>
-  <input type="text" name="表名" value="{{ 表名 }}" placeholder="如 23.差旅费报销必填"
-    style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px">
-  <label>④ 学校参数库（选定后覆盖下面的 JSON）</label>
-  <select name="选参" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:14px">
-    <option value="">— 不用参数库，用下面的 JSON —</option>
-    {% for 名, 文 in 参数库 %}
-      <option value="{{ 文 }}" {% if 选参 == 文 %}selected{% endif %}>{{ 名 }}</option>
-    {% endfor %}
-  </select>
-  <label style="margin-top:16px">⑤ 或直接粘参数表 JSON</label>
-  <textarea name="参数">{{ 参数 }}</textarea>
-  <button type="submit">开始体检</button>
-  <a href="/我的" style="margin-left:16px;font-size:14px;color:var(--mute)">← 我的单据</a>
-</div>
-</form>
 
-{% if 错误 %}<div class="err">{{ 错误 }}</div>{% endif %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
 
-{% if 结果 %}
-<div class="card">
-  <h2 style="font-size:16px;margin:0 0 8px">体检结果</h2>
-  <div class="why">{{ 头部 }}</div>
-  {% for w in 警告 %}<div class="warn">⚠ {{ w }}</div>{% endfor %}
-  {% if 参缺 %}
-    <div class="warn"><strong>以下事项未能判定或需要人工确认</strong>（引擎不猜，缺什么说什么）：
-    {% for 名, 后果 in 参缺 %}<br>· {{ 名 }} — {{ 后果 }}{% endfor %}</div>
-  {% endif %}
-  <table>
-    <tr><th>项目</th><th>结论</th><th>依据</th><th>说明</th></tr>
-    {% for r in 结果 %}
-    <tr>
-      <td>{{ r.item }}</td>
-      <td><span class="tag {{ r.cls }}">{{ r.verdict }}</span></td>
-      <td class="why">{{ r.basis }}</td>
-      <td class="why">{{ r.note }}</td>
-    </tr>
-    {% endfor %}
-  </table>
-  <div class="sum">{% for k, v in 汇总.items %}<span>{{ k }} <strong>{{ v }}</strong></span>{% endfor %}</div>
-  {% if 留存路径 %}<div class="why" style="margin-top:8px">原件与报告已留存：{{ 留存路径 }}</div>{% endif %}
-  <form method="post" action="/export" enctype="multipart/form-data" style="margin-top:12px">
-    <input type="hidden" name="选参" value="{{ 选参 }}">
-    <input type="hidden" name="表名" value="{{ 表名 }}">
-    <input type="hidden" name="模式" value="{{ 模式 }}">
-    <textarea name="参数" style="display:none">{{ 参数 }}</textarea>
-    <label>要导出请重新选择同一个文件（服务无状态，不缓存上传）</label>
-    <input type="file" name="单子" required accept=".csv,.xlsx,.xlsm,.xls,.jpg,.jpeg,.png,.heic,.bmp,.tif,.tiff">
-    <button type="submit" style="margin-top:8px">导出体检报告 xlsx</button>
+  <div class="card">
+    <h2>① 单子长什么样</h2>
+    <p class="hint">选错了不会崩，只会说「格式没见过」。拿不准就选第一个。</p>
+    <div class="seg">
+      <label><input type="radio" name="模式" value="真实单" {% if 模式 != '平表' %}checked{% endif %}>
+        标准差旅费报销单</label>
+      <label><input type="radio" name="模式" value="平表" {% if 模式 == '平表' %}checked{% endif %}>
+        平表 / 简单表格</label>
+    </div>
+    <div class="field" style="margin-top:16px">
+      <label for="表名">表名 <span class="muted small">（可留空，留空则自动判断）</span></label>
+      <input type="text" id="表名" name="表名" value="{{ 表名 }}" placeholder="如 23.差旅费报销必填">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② 上传单子</h2>
+    <p class="hint">手机拍的照片、扫描件、Excel 都行。单子只在这台机器上处理。</p>
+    <div class="dropzone">
+      <input type="file" name="单子" accept=".csv,.xlsx,.xlsm,.xls,.jpg,.jpeg,.png,.heic,.bmp,.tif,.tiff">
+      <div class="big">点击选择文件，或把文件拖到这里</div>
+      <div class="small">支持 jpg / png / heic / pdf 扫描图 / xls(x) / csv</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 用哪套报销标准</h2>
+    <p class="hint">不同学校的住宿限额、伙食标准不同。选一套，或者自己贴参数。</p>
+    <div class="field">
+      <label for="选参">参数库</label>
+      <select id="选参" name="选参">
+        <option value="">— 不用参数库，用下面手贴的 —</option>
+        {% for 名, 文件 in 参数库 %}
+        <option value="{{ 名 }}" {% if 选参 == 名 %}selected{% endif %}>{{ 名 }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <details {% if not 选参 %}open{% endif %}>
+      <summary class="muted" style="cursor:pointer;font-size:13.5px;margin-bottom:10px">
+        手动填写参数（JSON）
+      </summary>
+      <label for="参数">参数表</label>
+      <textarea id="参数" name="参数">{{ 参数 }}</textarea>
+    </details>
+  </div>
+
+  {% if 错误 %}<div class="alert alert-err">{{ 错误 }}</div>{% endif %}
+
+  <div class="row">
+    <button type="submit" class="btn btn-pri">开始体检</button>
+    <a href="/我的" class="btn btn-ghost">取消</a>
+  </div>
   </form>
+
+  {% if 结果 %}
+  <hr class="hr" style="margin:32px 0">
+
+  <div class="pagehead" style="margin-bottom:18px">
+    <h1 style="font-size:21px">体检结果</h1>
+    <p class="lead">{{ 头部 }}</p>
+  </div>
+
+  {% for w in 警告 %}<div class="alert alert-warn">⚠ {{ w }}</div>{% endfor %}
+
+  {% if 参缺 %}
+  <div class="alert alert-warn" style="display:block">
+    <b>以下事项未能判定或需要人工确认</b>（系统不猜，缺什么说什么）：
+    {% for 名, 后果 in 参缺 %}<div style="margin-top:6px">· <strong>{{ 名 }}</strong> — {{ 后果 }}</div>{% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="summary">
+    {% for k, v in 汇总.items %}
+    <span class="chip {% if k == '可报' %}ok{% elif k == '不可报' %}no{% elif k == '存疑' %}q{% endif %}">
+      {{ k }} <b>{{ v }}</b>
+    </span>
+    {% endfor %}
+  </div>
+
+  <div class="card flush">
+    <table>
+      <thead><tr><th>项目</th><th style="width:96px">判定</th><th>依据</th><th>说明</th></tr></thead>
+      <tbody>
+      {% for r in 结果 %}
+      <tr>
+        <td><strong>{{ r.item }}</strong></td>
+        <td><span class="tag {{ r.cls }}">{{ r.verdict }}</span></td>
+        <td class="muted">{{ r.basis }}</td>
+        <td class="muted">{{ r.note }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if 留存路径 %}
+  <div class="alert alert-ok">✓ 原件与报告已留存：<span class="mono">{{ 留存路径 }}</span></div>
+  {% endif %}
+
+  <div class="card">
+    <h2>导出</h2>
+    <p class="hint">导出的是和上面完全一致的结论，可直接粘进 OA 流程。</p>
+    <form method="post" action="/export" enctype="multipart/form-data">{% csrf_token %}
+      <input type="hidden" name="选参" value="{{ 选参 }}">
+      <input type="hidden" name="表名" value="{{ 表名 }}">
+      <input type="hidden" name="模式" value="{{ 模式 }}">
+      <textarea name="参数" style="display:none">{{ 参数 }}</textarea>
+      <label>请重新选择同一个文件 <span class="muted small">（服务无状态，不缓存上传）</span></label>
+      <input type="file" name="单子" required accept=".csv,.xlsx,.xlsm,.xls,.jpg,.jpeg,.png,.heic,.bmp,.tif,.tiff"
+             style="width:100%;padding:10px;border:1px dashed var(--line-strong);border-radius:var(--r);background:#fff">
+      <button type="submit" class="btn btn-ghost btn-sm" style="margin-top:12px">导出体检报告 xlsx</button>
+    </form>
+  </div>
+  {% endif %}
+
 </div>
-{% endif %}
-</div></body></html>
+</body></html>
