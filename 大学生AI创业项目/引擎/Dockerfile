@@ -32,11 +32,10 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=2).read()" || exit 1
 
 CMD ["gunicorn", "config.wsgi:application", \
-     "--control-socket", "/tmp/gunicorn.ctl", \
+     "--no-control-socket", \
      "--bind", "0.0.0.0:8000", \
      "--workers", "2", \
      "--threads", "4", \
      "--timeout", "60", \
-     "--no-control-socket", \
      "--access-logfile", "-", \
      "--error-logfile", "-"]
