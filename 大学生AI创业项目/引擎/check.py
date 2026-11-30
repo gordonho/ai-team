@@ -31,7 +31,7 @@ class 报销单:
     目的地城市: str
     出发日: str              # YYYY-MM-DD
     返程日: str
-    有审批单: Optional[bool] = True   # None = 单据未填，不等于没有
+    有审批单: Optional[bool] = None   # None = 单据未填。默认 True 会让全空单据直接过闸门
     会议主办方安排食宿: bool = False
     其他单位负担交通住宿: bool = False
     特殊交通工具声明: Optional[str] = None   # 单据原文，如「自驾」「租车」「搭便车」
@@ -57,10 +57,28 @@ class 结论:
     说明: str = ""
 
 
-def 自然日(出发日: str, 返程日: str) -> int:
+def 自然日(出发日: str, 返程日: str):
+    """自然日历天数。返回 None 表示「算不出」，绝不返回 0 或负数。
+
+    这两个坑是测试岗抓出来的（产品/测试-A.md FP2 / FP3）：
+    ① 空单据把日期兜成 1970-01-01，天数是 1 天，然后无条件记「可报」——
+       一张白纸过了闸门，演示现场直接翻车；
+    ② 返程早于出发，天数是 -3，照样记「可报」——负数天数判可报，
+       客户只会认为系统不懂业务。
+    所以这里给不出正确天数就返回 None，由调用方判「存疑」并说明原因。
+    """
     from datetime import date
-    a = date.fromisoformat(出发日); b = date.fromisoformat(返程日)
-    return (b - a).days + 1
+    if not 出发日 or not 返程日:
+        return None
+    try:
+        a = date.fromisoformat(str(出发日))
+        b = date.fromisoformat(str(返程日))
+    except (ValueError, TypeError):
+        return None
+    if a.year == 1970 or b.year == 1970:   # 解析层兜底值，不是真日期
+        return None
+    天 = (b - a).days + 1
+    return 天 if 天 > 0 else None
 
 
 def 参数缺失(参: 参数表, 单: 报销单) -> list:
@@ -147,9 +165,14 @@ def 校验(单: 报销单, 参: 参数表) -> list:
     # 占位：结构性否决已记录的项，后续金额判定不再重复输出
     已否决 = {r.项 for r in 结果 if r.判定 == 不可报}
 
-    # C1 天数口径
+    # C1 天数口径：算不出就明说不算，绝不记「可报」
     天 = 自然日(单.出发日, 单.返程日)
-    记("出差天数口径", 可报, "第十六条", f"按自然日历天数 = {天} 天")
+    if 天 is None:
+        记("出差天数口径", 存疑, "第十六条",
+           f"出发日「{单.出发日}」/ 返程日「{单.返程日}」无法算出有效天数"
+           "（单据未填或返程早于出发），天数口径判定不成立")
+    else:
+        记("出差天数口径", 可报, "第十六条", f"按自然日历天数 = {天} 天")
 
     # C0 参数缺失闸门：缺标准 ≠ 无限制。缺了就直接判不了，不进金额计算。
     缺 = 参数缺失(参, 单)
@@ -181,7 +204,7 @@ def 校验(单: 报销单, 参: 参数表) -> list:
 
     # D2 伙食补助
     伙 = next((t for t in 单.票据 if t.类型 == "伙食补助"), None)
-    if 伙 and 伙.金额 is not None and "伙食补助" not in 已否决 and "伙食标准" not in 缺项:
+    if 伙 and 伙.金额 is not None and "伙食补助" not in 已否决 and "伙食标准" not in 缺项 and 天 is not None:
         应发 = 参.伙食标准 * 天 * (伙.人数 or 1)
         if 伙.金额 > 应发:
             记("伙食补助", 不可报, "第十七条", f"{伙.金额} 超应发 {应发}")
@@ -190,12 +213,16 @@ def 校验(单: 报销单, 参: 参数表) -> list:
 
     # D3 市内交通（中央定额 80，无需省表）
     交 = next((t for t in 单.票据 if t.类型 == "市内交通"), None)
-    if 交 and 交.金额 is not None and "市内交通" not in 已否决 and "市内交通标准" not in 缺项:
+    if 交 and 交.金额 is not None and "市内交通" not in 已否决 and "市内交通标准" not in 缺项 and 天 is not None:
         应发 = 参.市内交通标准 * 天 * (交.人数 or 1)
         if 交.金额 > 应发:
             记("市内交通", 不可报, "第二十条", f"{交.金额} 超应发 {应发}")
         else:
             记("市内交通", 可报, "第二十条", f"{交.金额} ≤ {应发}")
+
+    if 天 is None and (伙 or 交):
+        记("按天数计算的费用", 存疑, "第十七/二十条",
+           "天数算不出，伙食补助/市内交通的应发额无法核对——不按 0 天放行")
 
     # 报销时限
     if 参.报销时限天数:
