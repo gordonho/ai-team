@@ -266,13 +266,19 @@ def 合费行(表, 科目=("住宿费", "伙食补助", "交通补助", "市内�
         是数字行 = bool(cs) and not 是科目行 and all(
             (sum(ch.isdigit() for ch in c) / max(len(c), 1) >= 0.5) or "元/人" in c
             for c in cs) and any(ch.isdigit() for ch in "".join(cs))
+        # 数字行只并给「科目行」，绝不并给表头行：表头下面那行数字是表头自己的
+        # 示例（「人数 1 天数 2」），并进科目行会把住宿费人数写成 1，把真值 3 挤掉。
         if 是数字行 and 待并 is not None:
             上 = 出[待并]
-            for j, c in enumerate(r):
-                if c.strip() and j < len(上) and not 上[j].strip():
-                    上[j] = c.strip()
-            待并 = None
-            continue
+            上行是表头 = sum(1 for c in 上 if c.strip() and any(
+                w in c for w in ("其他费用项", "费用项目", "备注说明", "人数", "天数", "金额"))) >= 2
+            if not 上行是表头:
+                for j, c in enumerate(r):
+                    if c.strip() and j < len(上) and not 上[j].strip():
+                        上[j] = c.strip()
+                待并 = None
+                continue
+            # 落到表头行下面的数字，说明表头行有残留，把它并回表头行以外的那一行
         出.append([c.strip() for c in r])
         待并 = len(出) - 1 if 是科目行 else None
         # 备注行（纯文字、无数字）若紧跟科目行且该行备注列为空，收进备注

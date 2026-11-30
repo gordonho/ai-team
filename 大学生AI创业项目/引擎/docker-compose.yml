@@ -13,6 +13,10 @@ services:
       DJANGO_DEBUG: "0"
       DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-*}"
       DJANGO_CSRF_TRUSTED_ORIGINS: "${DJANGO_CSRF_TRUSTED_ORIGINS:-}"
+      # 演示环境必须与验收环境同源：宿主机走 macOS Vision、容器走 rapidocr，
+      # 同一张图会因为「Vision 能把拆行的人数/天数并回住宿费，rapidocr 不能」
+      # 给出不同结论。客户看到两个结果就是事故，所以这里钉死 rapidocr。
+      OCR_BACKEND: "${OCR_BACKEND:-rapidocr}"
     restart: unless-stopped
     read_only: true
     tmpfs:
