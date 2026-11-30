@@ -92,6 +92,24 @@ if 批次:
     断言("留存报告有结论", len(报.get("结论") or []) >= 3, str(len(报.get("结论") or [])))
 断言("留存清单可列", len(services.留存清单()) >= 1, str(services.留存清单()))
 
+# ── 判据 3 的「可查」：历史页能点开看当时的结论（列表 → 详情 → 原件）
+r6 = c.get("/历史")
+断言("历史列表 200", r6.status_code == 200, str(r6.status_code))
+if 批次:
+    日, 批名 = 批.parent.name, 批.name
+    页 = r6.content.decode()
+    断言("历史列表列出该批次", 批名 in 页, 批名)
+    r7 = c.get(f"/历史/{日}/{批名}")
+    断言("历史详情 200", r7.status_code == 200, str(r7.status_code))
+    详情 = r7.content.decode()
+    断言("详情带结论条目", "住宿发票要素" in 详情 or "住宿限额" in 详情, "详情缺结论")
+    断言("详情带下载原件入口", "/原件" in 详情, "无原件链接")
+    r8 = c.get(f"/历史/{日}/{批名}/原件")
+    断言("原件可下载", r8.status_code == 200, str(r8.status_code))
+    断言("原件是附件", "attachment" in r8.get("Content-Disposition", ""), r8.get("Content-Disposition", ""))
+断言("不存在的批次 404", c.get("/历史/2000-01-01/没有").status_code == 404)
+断言("路径穿越被挡", c.get("/历史/2026-11-30/..").status_code in (404, 400))
+
 共 = len(用例)
 过 = sum(1 for _, ok, _ in 用例 if ok)
 for 名, ok, 说明 in 用例:

@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 import json
 
-from django.http import JsonResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from . import services
 from .services import (体检, 读上传, 体检真实, 体检图片, 列参数库, 取参数, 图片后缀,
                        导出xlsx, 留存)
 
@@ -135,7 +136,37 @@ def index(request):
     return render(request, "trips/index.html", ctx)
 
 
-@require_http_methods(["POST"])
+@require_http_methods(["GET"])
+def 历史(request):
+    """判据 3 的「可查」：上传过的单子能重新打开看当时的结论。
+
+    只列不读——列表页只给日期/批次/文件名，点开才解析报告.json。
+    """
+    批 = services.留存清单(至多=50)
+    return render(request, "trips/历史.html", {"批次": 批})
+
+
+def 历史详情(request, 日, 批):
+    具体 = services.留存结论(日, 批)
+    if 具体 is None:
+        return HttpResponse("没有这条留存记录", status=404)
+    原件 = services.留存原件(日, 批)
+    return render(request, "trips/历史详情.html", {
+        "日": 日, "批": 批,
+        "报告": 具体,
+        "原件": 原件.name if 原件 else None,
+        "报错": [],
+    })
+
+
+def 历史原件(request, 日, 批):
+    """下载留存的原件。必须防目录穿越：日/批 只允许本地名。"""
+    原 = services.留存原件(日, 批)
+    if 原 is None:
+        return HttpResponse("没有这条留存记录", status=404)
+    return FileResponse(open(原, "rb"), as_attachment=True, filename=原.name)
+
+
 def 导出(request):
     """判据 2：把体检结果导出成 xlsx。重新跑一遍判定再导出,
     不在会话里存状态——服务是无状态的, 重算一遍比缓存更可信。"""

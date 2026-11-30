@@ -249,3 +249,30 @@ def 留存清单(至多=50):
                 if len(出) >= 至多:
                     return 出
     return 出
+
+def _本地名(名: str) -> bool:
+    """留存目录只接受本地名，挡住 ``..`` 和路径分隔符。"""
+    return bool(名) and 名 not in (".", "..") and "/" not in 名 and "\\" not in 名
+
+
+def 留存结论(日: str, 批: str):
+    """取一条留存的报告.json，给「历史记录」页回看。"""
+    if not (_本地名(日) and _本地名(批)):
+        return None
+    路径 = 留存目录() / 日 / 批 / "报告.json"
+    if not 路径.is_file():
+        return None
+    return json.loads(路径.read_text(encoding="utf-8"))
+
+
+def 留存原件(日: str, 批: str):
+    """历史页点开原件用。只返回路径与文件名，不读进内存。"""
+    if not (_本地名(日) and _本地名(批)):
+        return None
+    目录 = 留存目录() / 日 / 批
+    if not 目录.is_dir():
+        return None
+    for p in 目录.iterdir():
+        if p.name not in ("报告.json", "报告.xlsx"):
+            return p
+    return None
