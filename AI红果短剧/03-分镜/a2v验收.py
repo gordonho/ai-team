@@ -5,11 +5,11 @@
   = 嘴部运动能量幅度比 = 有声帧均值 / 同区间静默帧均值，门槛 **≥1.4**
     幅度比 1.0 = 嘴完全不动；Owner 口径的暗像素比同步记录，但不作判据。
 
-  **必须带颊 ROI 对照**：嘴部 ROI 的运动能量会吃到整张脸的运动（头部晃动、整体推近），
-  所以同时量一块**不该随声动**的颊部。
-  **嘴比/颊比**才是「嘴在独立说话」的判据：>1.5 才算真口型；≈1 说明嘴和脸同步动，
-  也就是嘴没在说话。只有幅度比、没有对照列会骗人 —— 0.96s 探针片幅度比 1.71，
-  但嘴比/颊比只有 1.08。
+  **双条件放行（Owner 22:0x 采纳）**：幅度比 ≥1.4 **且** 嘴比/颊比 >1.5，两个都满足才算过。
+  第二条是必须带的**颊 ROI 对照**：嘴部 ROI 的运动能量会吃到整张脸的运动（头部晃动、整体推近），
+  所以同时量一块**不该随声动**的颊部。**嘴比/颊比**才是「嘴在独立说话」的判据：
+  ≈1 说明嘴和脸同步动，也就是嘴没在说话。只有幅度比、没有对照列会骗人 ——
+  0.96s 探针片幅度比 1.71，但嘴比/颊比只有 1.08（假通过）。
 
   r 与 lag **一律不作结论**（Owner 撤回）：R2 的 lag p=0.553 不显著，R3 两套脚本一个 −8
   一个 +10，方向相反，这个量在这里没有分辨力。脚本仍输出 r/lag 供追溯。
@@ -146,13 +146,24 @@ def check(path):
     amp_c = cheek[voice].mean()/max(cheek[quiet].mean(), 1e-9)
     amp_d = dark[voice].mean()/max(dark[quiet].mean(), 1e-9)
     oc = amp/max(amp_c, 1e-9)
+    # 双条件放行（Owner 22:0x 采纳）：幅度比 ≥1.4 且 嘴比/颊比 >1.5
+    pass_amp = amp >= AMP_GATE
+    pass_oc = oc > MOUTH_OVER_CHEEK_GATE
+    ok = pass_amp and pass_oc
+    if ok:
+        verdict = '过'
+    elif not pass_amp and not pass_oc:
+        verdict = '不过(两个条件都不满足)'
+    elif not pass_amp:
+        verdict = '不过(幅度比不足)'
+    else:
+        verdict = '不过(嘴与颊同步幅度相同=嘴没独立动)'
     rng = np.random.default_rng(5); ia = np.arange(n)[voice]
     null = np.array([abs(pearson(sd[ia][rng.permutation(len(ia))], sr[ia])) for _ in range(2000)])
     p = float((null >= abs(r)).mean())
-    v1 = '过' if amp >= AMP_GATE else '不过'
-    v2 = '真口型' if oc >= MOUTH_OVER_CHEEK_GATE else '嘴未独立动'
-    print('%-46s 幅度比 %.3f [1.4→%s] | 颊对照 %.3f | 嘴比/颊比 %.2f [%s] | 暗像素 %.3f(参考) | r=%+.3f@lag%+d p=%.3f(不作结论) | 有声%d/静默%d 脸%dpx ROI=%s' % (
-        path.split('/')[-1], amp, v1, amp_c, oc, v2, amp_d, r, lag, p,
+    print('%-46s 【%s】 幅度比 %.3f[≥1.4:%s] | 嘴比/颊比 %.2f[>1.5:%s] | 颊对照 %.3f | 暗像素 %.3f(参考) | r=%+.3f@lag%+d p=%.3f(不作结论) | 有声%d/静默%d 脸%dpx ROI=%s' % (
+        path.split('/')[-1], verdict, amp, 'Y' if pass_amp else 'N', oc, 'Y' if pass_oc else 'N',
+        amp_c, amp_d, r, lag, p,
         int(voice.sum()), int(quiet.sum()), bw, '服务端固定框' if fixed else 'Haar跟踪'))
 
 if __name__ == '__main__':
