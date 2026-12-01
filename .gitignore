@@ -19,3 +19,7 @@ AI红果短剧/03-分镜/流水线日志/submitted*.txt
 #   AI红果短剧/05-成片 -> ~/.artifacts/ai-team/05-成片
 # 实体在 ~/.artifacts/ai-team/，仓库里只留软链，git 侧完全忽略。
 AI红果短剧/05-成片
+
+# venv 移出仓库后原位留的是软链（文件形态），.venv/ 规则只匹配目录，需单列
+大学生AI创业项目/引擎/.venv
+大学生AI创业项目/引擎/.venv-site
