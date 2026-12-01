@@ -3,3 +3,11 @@
 10|镜3句2|j-1a22f573da9-005|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_2_v720p.mp4
 3|镜1句3|j-1a22f79db27-007|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_4_v720p.mp4
 4a|镜1句4a|j-1a22f842a4d-008|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_5_v720p.mp4
+4b|镜1句4b|j-1a22f9242a8-009|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_6_v720p.mp4
+6|镜2句2|j-1a22f9eb1f9-010|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_7_v720p.mp4
+8|镜2句4|j-1a22fa7bb6b-011|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_8_v720p.mp4
+9|镜3句1|j-1a22fadb3e9-012|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_9_v720p.mp4
+11|镜3句3|j-1a22fb6be0e-013|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_10_v720p.mp4
+12|镜3句4|j-1a22fbfc7dd-014|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_11_v720p.mp4
+13|镜3句5|j-1a22fc8d24b-015|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_12_v720p.mp4
+14|镜3句6|j-1a22fdc1d1a-016|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_13_v720p.mp4
