@@ -1,0 +1,560 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://team.local/ai-team/episode.schema.json",
+ "title": "短剧单集（Episode）单一事实源",
+ "description": "整个制作平台的输入。所有下游环节（配音/渲染/剪辑/验收/交付）只读这一份文件，不各自硬编码镜头清单。",
+ "type": "object",
+ "required": [
+  "episode",
+  "spec",
+  "shots"
+ ],
+ "properties": {
+  "episode": {
+   "type": "object",
+   "required": [
+    "id",
+    "title"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "集号，如 EP01"
+    },
+    "title": {
+     "type": "string"
+    },
+    "platform": {
+     "type": "string",
+     "enum": [
+      "红果短剧"
+     ],
+     "description": "目标平台。红果 AI 漫剧必须标注 AI 生成、做权属备案。"
+    },
+    "total_episodes": {
+     "type": "integer",
+     "minimum": 30,
+     "description": "总集数，红果主流建议 ≥30"
+    },
+    "paywall_episode": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "付费锁集卡点，常见 10 或 15"
+    },
+    "ai_disclosure": {
+     "type": "boolean",
+     "default": true,
+     "description": "是否已标注 AI 生成"
+    }
+   }
+  },
+  "spec": {
+   "type": "object",
+   "required": [
+    "fps",
+    "width",
+    "height"
+   ],
+   "properties": {
+    "fps": {
+     "type": "integer",
+     "default": 25,
+     "description": "红果交付要求 25fps；我们内部渲用 24，交付时转 25"
+    },
+    "width": {
+     "type": "integer",
+     "default": 1080
+    },
+    "height": {
+     "type": "integer",
+     "default": 1920
+    },
+    "render_fps": {
+     "type": "integer",
+     "default": 24,
+     "description": "H3 原生 24fps，渲染用"
+    },
+    "duration_sec": {
+     "type": "number",
+     "description": "目标时长，单集一般 60–90 秒"
+    },
+    "hook_3s": {
+     "type": "string",
+     "description": "开篇 3 秒钩子文案"
+    },
+    "cliffhanger": {
+     "type": "string",
+     "description": "末尾悬念卡点"
+    }
+   }
+  },
+  "assets": {
+   "type": "object",
+   "description": "角色与场景资产锁定（解决 H3 跳脸）",
+   "properties": {
+    "characters": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "name",
+       "reference_image"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "reference_image": {
+        "type": "string",
+        "description": "定妆照路径，固定五官/服装/光影"
+       },
+       "voice_id": {
+        "type": "string",
+        "description": "TTS 音色 ID，每角色固定"
+       },
+       "voice_emotions": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "可用情绪标注：委屈/愤怒/冰冷…"
+       }
+      }
+     }
+    },
+    "scenes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "reference_image"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "reference_image": {
+        "type": "string",
+        "description": "主场景固定参考图，统一色调光线"
+       },
+       "prompt": {
+        "type": "string",
+        "description": "该场景的 H3 prompt 模板"
+       }
+      }
+     }
+    }
+   }
+  },
+  "shots": {
+   "type": "array",
+   "description": "镜头表 —— 句级记录 + 挂在 scene_id 上的画面段（39 段，来自 03-分镜/EP01-镜头表.json）",
+   "items": {
+    "type": "object",
+    "required": [
+     "key",
+     "scene_id",
+     "type",
+     "text",
+     "duration_sec"
+    ],
+    "properties": {
+     "key": {
+      "type": "string",
+      "description": "镜头唯一键，如 1 / 4a / 12"
+     },
+     "scene_id": {
+      "type": "string"
+     },
+     "character_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "dialogue",
+       "vo",
+       "empty",
+       "atmosphere"
+      ],
+      "description": "dialogue=对口型(a2v)；vo=画外音(静帧，嘴必须闭合)；empty=空镜(T2V)；atmosphere=氛围镜头"
+     },
+     "text": {
+      "type": "string",
+      "description": "台词全文。估算规则：≈5 字/秒"
+     },
+     "duration_sec": {
+      "type": "number",
+      "description": "预估时长，8–12s 优先，不要拉满 15s"
+     },
+     "start_frame": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "在完整音轨上的绝对起始帧（由配音环节回填）"
+     },
+     "end_frame": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "voice": {
+      "type": "object",
+      "properties": {
+       "character_id": {
+        "type": "string"
+       },
+       "emotion": {
+        "type": "string"
+       },
+       "tts_file": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "逐句 TTS 产出"
+       },
+       "audio_duration_sec": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      }
+     },
+     "video": {
+      "type": "object",
+      "description": "渲染环节回填",
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "a2v",
+         "t2v",
+         "still"
+        ]
+       },
+       "engine": {
+        "type": "string",
+        "enum": [
+         "h3",
+         "ltx",
+         "none"
+        ]
+       },
+       "tier": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "h3_tier，如 draft_10s / standard_10s"
+       },
+       "first_frame": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "首帧参考图"
+       },
+       "prompt": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "H3 prompt"
+       },
+       "clip_file": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "渲出的片段"
+       },
+       "job_id": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "引擎任务 ID，用于幂等续跑"
+       },
+       "status": {
+        "type": "string",
+        "enum": [
+         "pending",
+         "submitted",
+         "done",
+         "failed",
+         "skipped"
+        ],
+        "default": "pending"
+       }
+      }
+     },
+     "transition": {
+      "type": "object",
+      "description": "与下一镜的转场。注意：转场只作用于画面，不切音频。",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "cut",
+         "dissolve",
+         "fade"
+        ],
+        "default": "cut"
+       },
+       "duration_sec": {
+        "type": "number",
+        "default": 0,
+        "description": "叠化时长，0.2–0.4s"
+       },
+       "note": {
+        "type": "string"
+       }
+      }
+     },
+     "notes": {
+      "type": "string"
+     },
+     "segments": {
+      "type": "array",
+      "description": "该镜（scene_id）下的画面段，按 start_frame 升序。段 id（s01…s39）是执行视角的绝对帧位，不从任何标签反查。start_frame/end_frame 为含首含末的闭区间，下一段 start = 上一段 end + 1。",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "shot",
+        "src",
+        "start_frame",
+        "frames",
+        "end_frame",
+        "accept_ref"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "description": "段 id，s01…s39"
+        },
+        "shot": {
+         "type": "integer",
+         "description": "镜号 1/2/3"
+        },
+        "src": {
+         "type": "string",
+         "enum": [
+          "a2v",
+          "i2v",
+          "vo",
+          "still",
+          "black"
+         ],
+         "description": "a2v=口型驱动；i2v=图生视频；vo=画外音（嘴闭合）；still=静帧+推镜；black=黑场"
+        },
+        "start_frame": {
+         "type": "integer",
+         "description": "含首帧的 0-based 绝对帧号"
+        },
+        "frames": {
+         "type": "integer",
+         "description": "段长，整数帧。禁止用 duration 秒"
+        },
+        "end_frame": {
+         "type": "integer",
+         "description": "含末帧的 0-based 绝对帧号 = start_frame + frames - 1"
+        },
+        "accept_ref": {
+         "type": "string",
+         "description": "引用顶层 accept_profiles 里的档位名，不在段内复制阈值"
+        },
+        "content": {
+         "type": "string"
+        },
+        "motion": {
+         "type": "string"
+        },
+        "transition": {
+         "type": "object"
+        },
+        "notes": {
+         "type": "string"
+        },
+        "first_frame": {
+         "type": "object",
+         "properties": {
+          "file": {
+           "type": "string"
+          },
+          "md5": {
+           "type": "string"
+          }
+         }
+        },
+        "audio": {
+         "type": "object",
+         "properties": {
+          "wav": {
+           "type": "string"
+          },
+          "md5": {
+           "type": "string"
+          },
+          "line": {
+           "type": "string"
+          },
+          "wav_frames": {
+           "type": "integer"
+          },
+          "slot_frames": {
+           "type": "integer"
+          },
+          "tail_pad_frames": {
+           "type": "integer",
+           "description": "音频短于槽位时需补的静音帧数"
+          }
+         }
+        },
+        "asset": {
+         "type": "object",
+         "properties": {
+          "status": {
+           "type": "string",
+           "enum": [
+            "rendered",
+            "composed",
+            "pending",
+            "missing"
+           ]
+          },
+          "job_id": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "output": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "rendered_frames": {
+           "type": [
+            "integer",
+            "null"
+           ]
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "audio_master": {
+   "type": "object",
+   "description": "完整音轨（先做一条完整音轨，再把画面贴上去）",
+   "properties": {
+    "file": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "frames": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "seconds": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "max_offset_ms": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "每句音轨对位误差，应为 0"
+    }
+   }
+  },
+  "delivery": {
+   "type": "object",
+   "properties": {
+    "container": {
+     "type": "string",
+     "default": "mp4"
+    },
+    "video_codec": {
+     "type": "string",
+     "default": "h264"
+    },
+    "audio_codec": {
+     "type": "string",
+     "default": "aac"
+    },
+    "bgm_lufs": {
+     "type": "number",
+     "default": -24,
+     "description": "BGM 音量上限，不能盖过人声"
+    },
+    "cover_image": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "subtitle_file": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "accept_profiles": {
+   "type": "object",
+   "description": "段级验收阈值唯一来源，段内只写 accept_ref"
+  },
+  "gaps": {
+   "type": "object",
+   "description": "缺口清单：该渲哪些段"
+  },
+  "accept_thresholds": {
+   "type": "object",
+   "description": "各项判据的阈值+计算方式+实测依据"
+  },
+  "index_convention": {
+   "type": "object",
+   "description": "索引语义：含首含末闭区间"
+  },
+  "stills_registry": {
+   "type": "object"
+  },
+  "wav_registry": {
+   "type": "object"
+  },
+  "segments_source": {
+   "type": "string"
+  },
+  "segments_note": {
+   "type": "string"
+  }
+ }
+}
