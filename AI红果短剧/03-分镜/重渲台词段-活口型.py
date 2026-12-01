@@ -236,6 +236,45 @@ def wait_done(jid, limit=5400):
     return None
 
 
+def own():
+    """认领引擎里「现在正在跑的那一个」job，等到出片再落台账。
+
+    场景：提交方进程被容器回收，但 GPU 上的 job 还在跑（实测 19:29 提交的
+    j-1a2315d8619-030 一直跑到 70%+）。不能重新提交（白烧 GPU），也不能
+    不管（台账会缺一段）。这里直接把在跑的那个接过来。
+    """
+    d = status()
+    c = d.get("current") or {}
+    jid = c.get("id")
+    if not jid:
+        log("没有在跑的 job")
+        return 1
+    p = c.get("params") or {}
+    label = p.get("label") or ""
+    key = (label.split("-")[0] if label else "?")
+    log(f"认领在跑 job {jid} label={label!r} key={key} "
+        f"tier={p.get('h3_tier')} pct={(c.get('progress') or {}).get('pct')}")
+    with open(LEDGER, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"key": key, "name": label or jid, "jid": jid,
+                            "state": "submitted", "tier": p.get("h3_tier"),
+                            "adopted_running": True}, ensure_ascii=False) + "\n")
+    t0 = time.time()
+    res = wait_done(jid)
+    el = time.time() - t0
+    if not res:
+        log("✗ 等超时")
+        return 1
+    out = res.get("output") or res.get("output_path") or ""
+    size = os.path.getsize(out) if out and os.path.exists(out) else 0
+    log(f"✓ 完成 {el:.0f}s size={size} {out}")
+    with open(LEDGER, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"key": key, "name": label, "jid": jid, "elapsed": round(el, 1),
+                            "output": out, "output_real": os.path.realpath(out) if out else "",
+                            "size": size, "state": res.get("status") or res.get("state"),
+                            "adopted_running": True}, ensure_ascii=False) + "\n")
+    return 0
+
+
 def adopt(picks):
     """认领模式：账本里已 submitted/未落成果的 job，回查引擎当前状态并补齐记录。
 
@@ -281,6 +320,8 @@ def main():
 
     if mode == "adopt":
         return adopt(picks)
+    if mode == "own":          # 认领当前正在跑的 job（进程被杀后的恢复入口）
+        return own()
 
     items = [it for it in ITEMS if (not picks or it[0] in picks)]
     log(f"=== 重渲台词段 {len(items)} 段  mode={mode}  tier={PARAMS['h3_tier']} ===")
