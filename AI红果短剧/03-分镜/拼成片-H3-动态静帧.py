@@ -119,7 +119,7 @@ def build_plan(clips):
     i2v(I2V["01"], 1.60, "镜1 开场整理领口（i2v draft3s，源 0.90s 起取 38 帧）", 0.90)
     a2v("1");   still(f"{STILLS}/STILL-01_v1.png", 0.80, "停 0.80")
     a2v("2");   still(f"{STILLS}/STILL-01_v1.png", 1.20, "停 1.20")
-    a2v("3");   i2v(I2V["02"], 2.00, "倒影晚半拍抬头（i2v draft3s，源 0.90s 起取 48 帧）", 0.90)
+    a2v("3");   i2v(I2V["02"], 2.00, "倒影晚半拍抬头（i2v draft3s，源 1.05s 起取 48 帧）", 1.05)
     a2v("4a");  still(f"{STILLS}/STILL-04A_v1.png", 0.60, "气口 0.60")
     a2v("4b");  still(f"{STILLS}/STILL-04A_v1.png", 0.26, "切点 0.26")
 
@@ -146,7 +146,7 @@ def build_plan(clips):
     a2v("10");  still(f"{STILLS}/STILL-09_v1.png", 1.00, "停 1.00")
     a2v("11");  still(f"{STILLS}/STILL-09_v1.png", 1.10, "停 1.10")
     a2v("12");  i2v(I2V["11"], 1.50, "笑僵在脸上（i2v draft3s，源 0.90s 起取 36 帧）", 0.90)
-    a2v("13");  i2v(I2V["09"], 1.50, "抬手，掌心贴镜面内侧（i2v draft3s，源 0.40s 起取 36 帧，§3.4 15.76-17.26）", 0.40)
+    a2v("13");  i2v(I2V["09"], 1.50, "抬手，掌心贴镜面内侧（i2v draft3s，源 0.10s 起取 36 帧，§3.4 15.76-17.26）", 0.10)
     i2v(I2V["10a"], 1.50, "掌穿出，越过镜框边缘（i2v draft3s，源 0.55s 起取 36 帧，§3.4 17.26-19.26）", 0.55)
     still(f"{STILLS}/STILL-10_v2.png", 1.80, "手停在脸侧 3cm")
     a2v("14");  black(0.50, "说完同帧黑")
