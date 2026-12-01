@@ -1,1 +1,3 @@
 1|镜1句1|j-1a22f3957fe-053|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_v720p.mp4
+2|镜1句2|j-1a22f6cf288-006|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_3_v720p.mp4
+10|镜3句2|j-1a22f573da9-005|done|/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_2_v720p.mp4

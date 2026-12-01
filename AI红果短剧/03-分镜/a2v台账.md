@@ -33,10 +33,27 @@ R2→R3→R3′ 试过 `audio_conditioning_scale=1.5`、加说话动作 prompt�
 Phosphene 自带 `minimax-h3-mlx`（H3 的 MLX 端口），`--audio-drive` 就是 R2V 音频参考对口型。
 参数：`mode=a2v engine=h3 h3_tier=draft_5s h3_orientation=portrait a2v_scene_sound=off seed=1742511426`
 
-**三个坑（照抄会白跑）：**
+**四个坑（照抄会白跑）：**
 1. **端口**：Phosphene 升到 v5.0.98 后从 8930 挪到 **8931**。
 2. **`/queue/add` 必须 urlencoded**：multipart/JSON 会被**静默丢弃并回落 LTX**。
 3. **提交后必须回读校验** `engine/mode/h3_tier`，回落就立刻 stop 重提。
+4. **后台进程会被 Hermes session 回收**：渲染脚本被 SIGTERM 过（引擎侧 job 还在跑，
+   但后续条目没人提交了）。解法：**launchctl 常驻**（`com.h3.ep01.pipeline`），
+   脚本自身要有「台账去重 + 认领引擎侧已提交 job」，否则重入会重复提交。
+   认领靠音频名匹配 —— 引擎给上传文件加时间戳前缀（`1796091998822_试音_林晚_...`），
+   所以要**后缀包含**而非全等。
+
+### 渲染速度（H3 draft_5s，384×640 → fit_720p）
+
+耗时跟**帧数**走（帧数 = 音频长度×24），不是跟音频秒数本身：
+
+| 帧数 | 耗时 | 对应 |
+|---|---|---|
+| 36 | 8.6 分钟 | 镜3句2（1.52s） |
+| 48 | 11.4 分钟 | 镜1句2（2.00s） |
+| 71 | 17.7 分钟 | 镜1句1（2.96s） |
+
+单条平均约 13.8 分钟，13 条 ≈ 3 小时。
 
 ---
 

@@ -151,6 +151,50 @@ def wait_idle(limit=1800):
     return False
 
 
+def _norm(s):
+    """把音频路径归一化成可比较的名字：去目录、去扩展名、'-' 与 '_' 统一。
+
+    引擎给上传文件加时间戳前缀（1796091998822_试音_林晚_...），所以归一化后
+    要用「后缀包含」而不是全等来匹配。
+    """
+    b = os.path.basename(s or "").rsplit(".", 1)[0]
+    return b.replace("-", "_").replace(" ", "_")
+
+
+def _same_audio(engine_audio, wav_path):
+    a = _norm(engine_audio)
+    w = _norm(wav_path)
+    return bool(w) and (a == w or a.endswith(w))
+
+
+def adopt_existing(done_keys):
+    """扫描引擎 history/queue/current，把属于本脚本条目的 job 认领下来。
+
+    返回 {key: job} —— done 的直接进台账，running/queued 的由主循环等它。
+    """
+    out = {}
+    d = status()
+    jobs = ([d.get("current")] or []) + (d.get("queue") or []) + (d.get("history") or [])
+    for k, lb, st, wv, pg in ITEMS:
+        if k in done_keys:
+            continue
+        for j in jobs:
+            if not j:
+                continue
+            p = j.get("params") or {}
+            if p.get("engine") != "h3" or p.get("mode") != "a2v":
+                continue
+            if not _same_audio(p.get("audio"), wv):
+                continue
+            out[k] = j
+            if j.get("status") == "done" and j.get("output_path"):
+                with open(LEDGER, "a", encoding="utf-8") as f:
+                    f.write(f"{k}|{lb}|{j.get('id')}|done|{j.get('output_path')}\n")
+                done_keys.add(k)
+            break
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     if len(sys.argv) < 2 or sys.argv[1] != "go":
@@ -180,12 +224,36 @@ def main():
                 done_keys.add(pp[0])
         if done_keys:
             log(f"台账已有成品，跳过: {','.join(sorted(done_keys))}")
+    # 认领引擎侧已提交但还没记账的 job —— 脚本被回收后重启靠这个避免重复提交。
+    # 引擎 history 里的 params.audio 是 uploads 路径，文件名把原名的 '-' 换成了 '_'，
+    # 所以按归一化后的音频名匹配。
+    adopted = adopt_existing(done_keys)
+    if adopted:
+        log(f"认领引擎侧已有 job: {adopted}")
     prompts = {"1": PROMPT_1, "2": PROMPT_2, "3": PROMPT_3}
     for k, lb, st, wv, pg in ITEMS:
         if want and k not in want:
             continue
         if k in done_keys:
             log(f"⤼ {k} {lb} 已有成品，跳过")
+            continue
+        if k in adopted:
+            j = adopted[k]
+            jid = j.get("id")
+            log(f"{lb} → 认领引擎侧 job {jid}（{j.get('status')}），等它渲完")
+            t0 = time.time()
+            stt = j.get("status")
+            while time.time() - t0 < 3600:
+                job = find_job(jid) or {}
+                stt = job.get("status") or "unknown"
+                if stt in ("done", "failed", "error", "cancelled"):
+                    break
+                time.sleep(20)
+            outp = (job.get("output_path") or "")
+            log(f"{lb} → {stt}  {jid}  {os.path.basename(outp) if outp else ''}")
+            if stt == "done" and outp:
+                with open(LEDGER, "a", encoding="utf-8") as f:
+                    f.write(f"{k}|{lb}|{jid}|done|{outp}\n")
             continue
         if not (os.path.exists(st) and os.path.exists(wv)):
             log(f"✗ {k} {lb} 素材缺失，跳过")
