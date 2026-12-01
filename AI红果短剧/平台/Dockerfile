@@ -1,0 +1,56 @@
+# 短剧制作平台 · 单容器
+#
+# 设计约束（任务书「四、硬约束」）：
+#   · 不装 GPU 依赖 —— 渲染走宿主机的 Phosphene（host.docker.internal:8931）
+#   · 零非必要依赖 —— 只用 Python 标准库
+#   · 非 root 用户
+#   · HEALTHCHECK
+#   · LANG=C.UTF-8 —— 中文路径与中文文件名
+#   · episode.json 是唯一事实源，容器不生成新的事实
+#
+# 构建上下文设为 AI红果短剧/ 目录（compose 里 context: ..），
+# 所以这里用相对路径 COPY。
+
+FROM python:3.12-slim
+
+LABEL org.opencontainers.image.title="ai-team-platform" \
+      org.opencontainers.image.description="短剧制作平台（六模块）"
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    EP_NAME=EP01 \
+    PLATFORM_HOST=0.0.0.0 \
+    PLATFORM_PORT=8080 \
+    PHOSPHENE_API=http://host.docker.internal:8931 \
+    COMFY_API=http://host.docker.internal:8188
+
+# 非 root 用户
+RUN groupadd -r app && useradd -r -g app -d /app -s /sbin/nologin app
+
+WORKDIR /app
+
+# 先 COPY 代码（小层，缓存友好），再 COPY 数据（挂载卷会覆盖）
+COPY 平台/ /app/平台/
+COPY 03-分镜/ /app/03-分镜/
+COPY 04-音频/ /app/04-音频/
+
+# 注意：不 COPY 05-成片/。
+#   1) 宿主机上 05-成片 是软链（指向 ~/.artifacts/ai-team/05-成片，在仓库外），
+#      docker build context 不跟随软链，会报 "not found"；
+#   2) 成片走 compose 的 volume 挂载，不需要进镜像层。
+
+# 数据目录属主交给非 root
+RUN mkdir -p /app/03-分镜 /app/04-音频 /app/05-成片 /app/平台 \
+    && chown -R app:app /app
+
+USER app
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=8s --start-period=10s --retries=3 \
+  CMD python3 -c "import urllib.request,sys; \
+sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/state',timeout=5).status==200 else 1)"
+
+CMD ["python3", "平台/服务端.py", "--host", "0.0.0.0", "--port", "8080"]

@@ -17,8 +17,100 @@
   "cliffhanger": ""
  },
  "assets": {
-  "characters": [],
-  "scenes": []
+  "characters": [
+   {
+    "id": "林晚",
+    "name": "林晚",
+    "reference_image": "03-分镜/stills/out/STILL-01_v1.png",
+    "reference_images": [
+     "03-分镜/stills/out/STILL-01_v1.png"
+    ],
+    "voice_id": "serena/vivian",
+    "voice_emotions": [],
+    "lines": 7,
+    "shots": [
+     "1",
+     "12",
+     "2",
+     "3",
+     "4a",
+     "4b",
+     "9"
+    ]
+   },
+   {
+    "id": "同事",
+    "name": "同事",
+    "reference_image": "",
+    "reference_images": [],
+    "voice_id": "vivian",
+    "voice_emotions": [],
+    "lines": 2,
+    "shots": [
+     "5",
+     "7"
+    ]
+   },
+   {
+    "id": "镜中人",
+    "name": "镜中人",
+    "reference_image": "",
+    "reference_images": [],
+    "voice_id": "serena/vivian",
+    "voice_emotions": [],
+    "lines": 6,
+    "shots": [
+     "10",
+     "11",
+     "13",
+     "14",
+     "6",
+     "8"
+    ]
+   }
+  ],
+  "scenes": [
+   {
+    "id": "1",
+    "title": "卧室镜前（林晚）",
+    "duration_sec": 18.0,
+    "reference_image": "03-分镜/stills/out/STILL-01_v1.png",
+    "reference_images": [
+     "03-分镜/stills/out/STILL-01_v1.png",
+     "03-分镜/stills/out/STILL-02_v2.png",
+     "03-分镜/stills/out/STILL-04A_v1.png",
+     "03-分镜/stills/out/STILL-03_v2.png"
+    ],
+    "prompt": "",
+    "segments": 11
+   },
+   {
+    "id": "2",
+    "title": "公司（镜中人上岗）",
+    "duration_sec": 16.0,
+    "reference_image": "03-分镜/stills/out/STILL-05.png",
+    "reference_images": [
+     "03-分镜/stills/out/STILL-05.png"
+    ],
+    "prompt": "",
+    "segments": 11
+   },
+   {
+    "id": "3",
+    "title": "卧室镜前（正反打 + 手穿镜面）",
+    "duration_sec": 26.0,
+    "reference_image": "03-分镜/stills/out/STILL-08_v2.png",
+    "reference_images": [
+     "03-分镜/stills/out/STILL-08_v2.png",
+     "03-分镜/stills/out/STILL-09_v1.png",
+     "03-分镜/stills/out/STILL-11.png",
+     "03-分镜/stills/out/STILL-10_v2.png",
+     "03-分镜/stills/out/STILL-05.png"
+    ],
+    "prompt": "",
+    "segments": 17
+   }
+  ]
  },
  "shots": [
   {
@@ -42,7 +134,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-01_v1.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22f3957fe-053",
     "status": "done"
    },
@@ -386,7 +478,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-01_v1.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_3_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22f6cf288-006",
     "status": "done"
    },
@@ -422,7 +514,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-01_v1.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_4_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22f79db27-007",
     "status": "done"
    },
@@ -458,7 +550,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-04A_v1.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_5_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22f842a4d-008",
     "status": "done"
    },
@@ -494,7 +586,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-03_v2.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_6_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22f9242a8-009",
     "status": "done"
    },
@@ -825,7 +917,7 @@
   {
    "key": "6",
    "scene_id": "2",
-   "character_id": "林晚",
+   "character_id": "镜中人",
    "type": "dialogue",
    "text": "",
    "duration_sec": 1.36,
@@ -843,7 +935,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-05.png",
     "prompt": "Live-action, vertical 9:16, a corporate office lobby, the camera inside the lobby facing the entrance. Behind her a glass entrance door set in a dark metal frame boxes her in; empty desks and office chairs sit further back on the right. Flat cold white ceiling light spread evenly overhead, plain pale grey floor. A young Chinese woman in her late twenties, near full-body shot, small in frame with generous headroom above her head, standing still and centred in the doorway: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, deep dark red lips, level shoulders, both arms hanging straight down at her sides, eyes half-lowered. She speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_14_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22ff7f262-017",
     "status": "done"
    },
@@ -897,7 +989,7 @@
   {
    "key": "8",
    "scene_id": "2",
-   "character_id": "林晚",
+   "character_id": "镜中人",
    "type": "dialogue",
    "text": "",
    "duration_sec": 0.64,
@@ -915,7 +1007,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-05.png",
     "prompt": "Live-action, vertical 9:16, a corporate office lobby, the camera inside the lobby facing the entrance. Behind her a glass entrance door set in a dark metal frame boxes her in; empty desks and office chairs sit further back on the right. Flat cold white ceiling light spread evenly overhead, plain pale grey floor. A young Chinese woman in her late twenties, near full-body shot, small in frame with generous headroom above her head, standing still and centred in the doorway: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, deep dark red lips, level shoulders, both arms hanging straight down at her sides, eyes half-lowered. She speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_15_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22ff80383-018",
     "status": "done"
    },
@@ -951,7 +1043,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-08_v2.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_9_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22fadb3e9-012",
     "status": "done"
    },
@@ -1414,7 +1506,7 @@
   {
    "key": "10",
    "scene_id": "3",
-   "character_id": "林晚",
+   "character_id": "镜中人",
    "type": "dialogue",
    "text": "",
    "duration_sec": 1.52,
@@ -1432,7 +1524,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-09_v1.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_2_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22f573da9-005",
     "status": "done"
    },
@@ -1450,7 +1542,7 @@
   {
    "key": "11",
    "scene_id": "3",
-   "character_id": "林晚",
+   "character_id": "镜中人",
    "type": "dialogue",
    "text": "",
    "duration_sec": 1.48,
@@ -1468,7 +1560,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-09_v1.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_10_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22fb6be0e-013",
     "status": "done"
    },
@@ -1504,7 +1596,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-08_v2.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_11_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22fbfc7dd-014",
     "status": "done"
    },
@@ -1522,7 +1614,7 @@
   {
    "key": "13",
    "scene_id": "3",
-   "character_id": "林晚",
+   "character_id": "镜中人",
    "type": "dialogue",
    "text": "",
    "duration_sec": 3.6,
@@ -1540,7 +1632,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-09_v1.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_12_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22fc8d24b-015",
     "status": "done"
    },
@@ -1558,7 +1650,7 @@
   {
    "key": "14",
    "scene_id": "3",
-   "character_id": "林晚",
+   "character_id": "镜中人",
    "type": "dialogue",
    "text": "",
    "duration_sec": 3.52,
@@ -1576,7 +1668,7 @@
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-09_v1.png",
     "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
-    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_13_v720p.mp4",
+    "clip_file": null,
     "job_id": "j-1a22fdc1d1a-016",
     "status": "done"
    },

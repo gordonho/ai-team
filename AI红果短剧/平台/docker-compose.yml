@@ -1,0 +1,52 @@
+# 短剧制作平台 · 单容器单入口 8080
+#
+# 一条命令起：docker compose up -d --build
+# 入口：http://127.0.0.1:8080/
+#
+# 硬约束：
+#   · 渲染不装在容器里 —— Phosphene 跑在宿主机，容器用 host.docker.internal 访问
+#   · 数据卷用宿主机路径，中文路径不许改名
+#   · 只挂数据目录，代码在镜像里
+
+# 项目名：目录名是中文，compose 会算出空的项目名而报错，必须显式指定
+name: ai-team-platform
+
+services:
+  platform:
+    build:
+      context: ..
+      dockerfile: 平台/Dockerfile
+    image: ai-team-platform:latest
+    container_name: ai-team-platform
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      EP_NAME: "${EP_NAME:-EP01}"
+      PLATFORM_HOST: "0.0.0.0"
+      PLATFORM_PORT: "8080"
+      PHOSPHENE_API: "${PHOSPHENE_API:-http://host.docker.internal:8932}"
+      COMFY_API: "${COMFY_API:-http://host.docker.internal:8188}"
+    volumes:
+      # 事实源与派生产物
+      # 注意：本 compose 文件在 平台/ 下，相对路径以 平台/ 为基准。
+      # 真实布局：episode.json 在 平台/01-剧本/；镜头表在 03-分镜/（仓库根下）。
+      - ./01-剧本:/app/平台/01-剧本
+      - ../03-分镜:/app/03-分镜
+      # 素材
+      - ../04-音频:/app/04-音频
+      # 成片（宿主机是软链 → 指向 .artifacts/ai-team/05-成片）
+      # 直接挂真实路径：软链目录作为 bind mount 源时，Docker 挂的是链接本身，
+      # 容器里会看到一个空目录。
+      - /Users/gordon/.artifacts/ai-team/05-成片:/app/05-成片
+    extra_hosts:
+      # 容器内访问宿主机引擎
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/state',timeout=5).status==200 else 1)"]
+      interval: 30s
+      timeout: 8s
+      start_period: 10s
+      retries: 3

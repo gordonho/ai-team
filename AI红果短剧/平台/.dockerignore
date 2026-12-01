@@ -1,0 +1,31 @@
+# 构建上下文 = AI红果短剧/ ；这些不进镜像
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 版本控制与编辑器
+.git/
+.gitignore
+.DS_Store
+.vscode/
+.idea/
+
+# 缓存与日志
+*.log
+.cache/
+平台/logs/
+
+# 成片与素材二进制：走卷挂载，不进镜像层
+05-成片/
+*.mp4
+*.mov
+*.m4a
+*.wav
+
+# 大图
+03-分镜/stills/out/
+07-参考/

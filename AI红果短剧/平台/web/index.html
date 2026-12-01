@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>短剧制作平台</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- 顶栏 -->
+<header class="top">
+  <div class="top-l">
+    <div class="ep-badge" id="epBadge">EP01</div>
+    <div class="ep-meta">
+      <div class="ep-title" id="epTitle">第一集</div>
+      <div class="ep-sub" id="epSub">—</div>
+    </div>
+    <div class="card-badge" title="要素卡">要素卡 <b id="cardVer">v0.72</b></div>
+  </div>
+  <div class="top-r">
+    <span class="eng" id="engPhos"><i></i>Phosphene</span>
+    <span class="eng" id="engComfy"><i></i>ComfyUI</span>
+    <span class="clock" id="clock"></span>
+  </div>
+</header>
+
+<!-- 一级导航（照 ref2/ref3） -->
+<nav class="nav1" id="nav1">
+  <button class="n1 active" data-p="script">剧本</button>
+  <button class="n1" data-p="storyboard">分镜</button>
+  <button class="n1" data-p="assets">出图</button>
+  <button class="n1" data-p="segments">段落</button>
+  <button class="n1" data-p="voice">配音</button>
+  <button class="n1" data-p="characters">角色</button>
+  <button class="n1" data-p="art">美术</button>
+  <button class="n1" data-p="acceptance">验收</button>
+  <button class="n1" data-p="delivery">发布</button>
+</nav>
+
+<!-- 二级导航（照 ref3：家谱/大纲/角色/美术/分集） -->
+<nav class="nav2" id="nav2">
+  <button class="n2 active" data-s="outline">大纲</button>
+  <button class="n2" data-s="roles">角色</button>
+  <button class="n2" data-s="art">美术</button>
+  <button class="n2" data-s="episodes">分集</button>
+</nav>
+
+<main>
+  <!-- ========== 剧本页 ========== -->
+  <section class="page active" id="p-script">
+    <div class="toolbar">
+      <label class="fld">
+        <span>写作模型</span>
+        <select id="modelSel"></select>
+      </label>
+      <label class="fld">
+        <span>时长版本</span>
+        <select id="durSel"></select>
+      </label>
+      <button class="btn primary" id="btnGenScript">生成这集台词</button>
+      <button class="btn ghost" id="btnSync">同步事实源</button>
+      <div class="spacer"></div>
+      <span class="stat-ok" id="scriptStat">完成</span>
+      <span class="stat-warn" id="scriptWarn"></span>
+    </div>
+
+    <div class="progress-strip" id="scriptProgress"></div>
+
+    <div id="scriptBody"></div>
+  </section>
+
+  <!-- ========== 分镜页 ========== -->
+  <section class="page" id="p-storyboard">
+    <div class="toolbar">
+      <div class="progress-strip inline" id="sbProgress"></div>
+      <div class="spacer"></div>
+      <button class="btn primary" id="btnPipeline">生成流水线</button>
+      <button class="btn ghost" id="btnRender">渲染未完成段</button>
+      <button class="btn ghost" id="btnConcat">拼接成片</button>
+    </div>
+    <div class="param-row" id="sbParams"></div>
+    <div class="grid" id="sbGrid"></div>
+  </section>
+
+  <!-- ========== 出图页 ========== -->
+  <section class="page" id="p-assets">
+    <div class="toolbar">
+      <h2 class="tb-title">出图资产</h2>
+      <span class="stat" id="assetStat"></span>
+    </div>
+    <div class="grid stills" id="stillGrid"></div>
+    <h2 class="sec">音频资产</h2>
+    <div id="wavTable"></div>
+  </section>
+
+  <!-- ========== 段落页 ========== -->
+  <section class="page" id="p-segments">
+    <div class="toolbar">
+      <h2 class="tb-title">执行段落（帧级）</h2>
+      <div class="spacer"></div>
+      <span class="stat" id="segStat"></span>
+    </div>
+    <div class="timeline" id="tl"></div>
+    <div class="legend" id="tlLegend"></div>
+    <div id="segTable"></div>
+  </section>
+
+  <!-- ========== 配音页 ========== -->
+  <section class="page" id="p-voice">
+    <div class="toolbar">
+      <h2 class="tb-title">配音 · 台词音频台账</h2>
+      <div class="spacer"></div>
+      <span class="stat" id="voiceStat"></span>
+    </div>
+    <div class="panel"><h3>TTS 引擎</h3><div class="kv" id="ttsBox"></div></div>
+    <div id="voiceTable"></div>
+  </section>
+
+  <!-- ========== 角色页 ========== -->
+  <section class="page" id="p-characters">
+    <div class="toolbar"><h2 class="tb-title">角色</h2></div>
+    <div id="charBox"></div>
+  </section>
+
+  <!-- ========== 美术页 ========== -->
+  <section class="page" id="p-art">
+    <div class="toolbar"><h2 class="tb-title">美术 · 场景与风格</h2></div>
+    <div id="artBox"></div>
+  </section>
+
+  <!-- ========== 验收页 ========== -->
+  <section class="page" id="p-acceptance">
+    <div class="toolbar">
+      <h2 class="tb-title">验收 · 交付硬校验</h2>
+      <div class="spacer"></div>
+      <span class="stat" id="accStat"></span>
+    </div>
+    <div class="panel"><h3>验收项</h3><div id="accChecks"></div></div>
+    <div class="panel"><h3>成片版本</h3><div id="accFilms"></div></div>
+  </section>
+
+  <!-- ========== 发布页 ========== -->
+  <section class="page" id="p-delivery">
+    <div class="toolbar">
+      <h2 class="tb-title">发布 · 成片与交付</h2>
+      <div class="spacer"></div>
+      <button class="btn primary" id="btnVerify">自动验收</button>
+    </div>
+    <div class="two">
+      <div class="panel"><h3>成片版本</h3><div id="filmList"></div></div>
+      <div class="panel"><h3>交付规格</h3><div class="kv" id="delivBox"></div></div>
+    </div>
+    <div class="panel"><h3>缺口清单</h3><div id="delivGaps"></div></div>
+  </section>
+</main>
+
+<!-- 动作日志抽屉 -->
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <span id="drawerTitle">执行中</span>
+    <button class="x" onclick="closeDrawer()">×</button>
+  </div>
+  <pre id="drawerLog"></pre>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

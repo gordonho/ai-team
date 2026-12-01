@@ -1,0 +1,904 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""短剧制作平台 · 主服务（照 07-参考/软件截图 三张图实现）
+
+界面结构参考（ican 提供）：
+  ref3 剧本页：要素卡 v0.72 / 一级导航 剧本·分镜·出图·段落·角色·美术·发布
+                二级导航 大纲·角色·美术·分集 / 写作模型 / 时长版本
+                「生成这集台词」按钮 / 集-幕结构（S01 旁白·动作·台词）
+  ref2 分镜页：进度 画面 V0.00 + 音频 V0.00 + 配音 V0.00 + 镜头 T0
+                T1–T5 参数行 / 「生成流水线」按钮 / 镜头图网格
+  ref1 ComfyUI 节点工作流（生成引擎侧）
+
+后端连两个引擎（平台/引擎/引擎适配.py）：
+  · Phosphene  → H3 渲染（音+视频），本机 MLX，自带 TTS
+  · ComfyUI    → 平台层编排 + API 节点走云，不下本地 H3 权重
+
+零依赖：只用标准库。
+启动：
+  python3 平台/服务端.py                 # http://127.0.0.1:8950
+  python3 平台/服务端.py --port 8950
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+# ---- 所有路径与端口统一从 配置.py 收口，代码里不再出现集名/路径字面量 ----
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import importlib.util
+_spec = importlib.util.spec_from_file_location("platform_cfg", Path(__file__).resolve().parent / "配置.py")
+CFG = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(CFG)
+
+ROOT = CFG.ROOT
+PLATFORM = CFG.PLATFORM
+EP_DIR = CFG.EP_DIR
+ENGINE_DIR = CFG.ENGINE_DIR
+SHOT_TABLE = CFG.shot_table_path()
+STILLS = CFG.STILLS_DIR
+AUDIO_DIR = CFG.audio_dir()
+OUT_DIR = CFG.OUT_DIR
+WEB = CFG.WEB_DIR
+PY = CFG.PY
+EP_NAME = CFG.EP_NAME
+FPS = CFG.FPS
+
+_spec2 = importlib.util.spec_from_file_location("engine_adapter", ENGINE_DIR / "引擎适配.py")
+EA = importlib.util.module_from_spec(_spec2)
+_spec2.loader.exec_module(EA)
+
+
+# ---------------- 数据层 ----------------
+
+def load_json(p, default=None):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def episode():
+    return load_json(EP_DIR / f"{EP_NAME}.episode.json", {}) or {}
+
+
+def shot_table():
+    return load_json(SHOT_TABLE, {}) or {}
+
+
+def segments():
+    """39 段执行视角（帧级）。来源：镜头表（权威）。"""
+    st = shot_table()
+    segs = st.get("segments") or []
+    total = sum(s.get("frames", 0) for s in segs) or 1
+    for s in segs:
+        a = s.get("asset") or {}
+        if a.get("status") in ("rendered", "composed"):
+            s["_state"] = "done"
+        elif s.get("src") in ("a2v", "i2v"):
+            s["_state"] = "todo"
+        else:
+            s["_state"] = "static"
+        s["_sec"] = round(s.get("frames", 0) / 24.0, 3)
+        s["_pct"] = round(s.get("frames", 0) / total * 100, 4)
+    return segs, total
+
+
+# ---------------- 剧本页数据（照 ref3） ----------------
+
+def script_page():
+    """剧本页：集-幕结构 + 写作模型 + 时长版本 + 要素卡。
+
+    我们没有「幕」的概念（EP01 是单集三镜），
+    所以把「幕」映射为**镜**，把「S01 旁白/动作/台词」映射为**镜号 + 台词 + 动作描述**。
+    """
+    ep = episode()
+    st = shot_table()
+    segs, total = segments()
+    shots = ep.get("shots") or []
+
+    # 按镜聚合段落
+    by_scene = {}
+    for s in segs:
+        by_scene.setdefault(str(s.get("shot")), []).append(s)
+
+    acts = []
+    for sc in sorted(by_scene, key=lambda x: int(x) if x.isdigit() else 99):
+        ss = by_scene[sc]
+        lines = []
+        for s in ss:
+            if s.get("src") == "a2v":
+                # 台词：从 shots 里按镜头找 text
+                txt = ""
+                for sh in shots:
+                    if sh.get("scene_id") == sc and (sh.get("start_frame") or 0) <= s.get("start_frame", 0) <= (sh.get("end_frame") or 0):
+                        txt = sh.get("text") or ""
+                        break
+                lines.append({"kind": "台词", "seg": s.get("id"),
+                              "text": txt or s.get("content") or "",
+                              "sec": s["_sec"], "frames": s.get("frames")})
+            elif s.get("src") == "i2v":
+                lines.append({"kind": "动作", "seg": s.get("id"),
+                              "text": s.get("motion") or s.get("content") or "",
+                              "sec": s["_sec"], "frames": s.get("frames")})
+            elif s.get("src") == "vo":
+                lines.append({"kind": "旁白", "seg": s.get("id"),
+                              "text": s.get("content") or "",
+                              "sec": s["_sec"], "frames": s.get("frames")})
+            else:
+                lines.append({"kind": "画面", "seg": s.get("id"),
+                              "text": s.get("content") or "",
+                              "sec": s["_sec"], "frames": s.get("frames")})
+        acts.append({
+            "id": sc,
+            "title": (segs and ss[0].get("shot_name")) or f"镜{sc}",
+            "duration_sec": round(sum(x["frames"] for x in ss) / 24.0, 2),
+            "segments": len(ss),
+            "lines": lines,
+        })
+
+    # 写作模型：读 Hermes 配置（平台跟 agent 同源）
+    models = []
+    cfg = load_json(Path.home() / ".hermes" / "config.yaml")
+    if isinstance(cfg, dict):
+        for name, prov in (cfg.get("providers") or {}).items():
+            if not isinstance(prov, dict):
+                continue
+            m = prov.get("model")
+            if m:
+                models.append({"id": m, "provider": name})
+
+    return {
+        "episode": ep.get("episode", {}),
+        "spec": ep.get("spec", {}),
+        "elements_card": {"version": "v0.72",
+                          "note": "规格卡：画幅/帧率/时长/音频基准",
+                          "spec": ep.get("spec", {})},
+        "acts": acts,
+        "models": models or [{"id": "deepseek-flash", "provider": "deepseek"}],
+        "duration_versions": [
+            {"id": "standard", "label": "标准版（±15%）"},
+            {"id": "compact", "label": "紧凑版（气口 0.25s）"},
+        ],
+        "authority": ep.get("authority", {}),
+        "warnings": len((ep.get("gaps") or {}).get("needs_decision_static") or []),
+    }
+
+
+def storyboard_page():
+    """分镜页：进度 + T1–T5 参数 + 镜头图网格（照 ref2）。"""
+    ep = episode()
+    st = shot_table()
+    segs, total = segments()
+
+    # 进度：画面 / 音频 / 配音 / 镜头
+    rendered = sum(1 for s in segs if s["_state"] == "done")
+    need = sum(1 for s in segs if s["_state"] in ("done", "todo"))
+    audio_ok = bool((ep.get("audio_master") or {}).get("file"))
+
+    # T1–T5 参数行（对应 ref2 的 T1 镜号 / T2 场景固定字 / T3 画面转文字 /
+    # T4 运镜时长 / T5 画面转文字）
+    params = [
+        {"k": "T1", "label": "镜号", "value": f"{len(segs)} 段"},
+        {"k": "T2", "label": "场景固定字", "value": "×0"},
+        {"k": "T3", "label": "画面转文字", "value": "×0"},
+        {"k": "T4", "label": "运镜时长", "value": f"×{len(segs)}"},
+        {"k": "T5", "label": "画面转文字", "value": "×0"},
+    ]
+
+    # 镜头图网格：每段一格，a2v 用渲出的片做封面，still 用首帧图
+    cards = []
+    for s in segs:
+        cover = None
+        if s["_state"] == "done":
+            out = (s.get("asset") or {}).get("output")
+            if out and os.path.exists(out):
+                cover = "/media/film/" + os.path.basename(out)
+        if not cover:
+            ff = s.get("first_frame") or {}
+            fn = ff.get("file")
+            if fn and (STILLS / fn).exists():
+                cover = "/media/still/" + fn
+        cards.append({
+            "id": s.get("id"), "shot": s.get("shot"), "src": s.get("src"),
+            "content": s.get("content") or "", "motion": s.get("motion") or "",
+            "frames": s.get("frames"), "sec": s["_sec"], "pct": s["_pct"],
+            "state": s["_state"], "cover": cover,
+            "asset": (s.get("asset") or {}).get("status") or "",
+            "transition": (s.get("transition") or {}).get("type", "cut"),
+            "notes": s.get("notes") or "",
+        })
+
+    return {
+        "progress": {
+            "画面": f"{rendered}/{need}",
+            "音频": "V1.00" if audio_ok else "V0.00",
+            "配音": "V1.00" if audio_ok else "V0.00",
+            "镜头": f"T{len(segs)}",
+        },
+        "params": params,
+        "cards": cards,
+        "total_frames": total,
+        "seconds": round(total / 24.0, 3),
+        "rendered": rendered,
+        "pending": sum(1 for s in segs if s["_state"] == "todo"),
+    }
+
+
+def assets_page():
+    """角色 / 美术 / 出图页：静帧与音频资产台账。"""
+    ep = episode()
+    st = shot_table()
+    stills = st.get("stills_registry") or {}
+    wavs = st.get("wav_registry") or {}
+
+    still_rows = []
+    for fn, md5 in sorted(stills.items()):
+        p = STILLS / fn
+        still_rows.append({
+            "file": fn, "md5": md5, "exists": p.exists(),
+            "size": p.stat().st_size if p.exists() else 0,
+            "url": f"/media/still/{fn}" if p.exists() else None,
+            "used_by": [s.get("id") for s in (st.get("segments") or [])
+                        if (s.get("first_frame") or {}).get("file") == fn],
+        })
+
+    wav_rows = []
+    for fn, md5 in sorted(wavs.items()):
+        p = AUDIO_DIR / fn
+        wav_rows.append({
+            "file": fn, "md5": md5, "exists": p.exists(),
+            "size": p.stat().st_size if p.exists() else 0,
+            "used_by": [s.get("id") for s in (st.get("segments") or [])
+                        if s.get("src") == "a2v"
+                        and fn.replace(".wav", "") in str(s.get("content", ""))],
+        })
+
+    return {
+        "characters": (ep.get("assets") or {}).get("characters") or [],
+        "scenes": (ep.get("assets") or {}).get("scenes") or [],
+        "stills": still_rows,
+        "wavs": wav_rows,
+        "counts": {"stills": len(still_rows), "wavs": len(wav_rows)},
+    }
+
+
+def delivery_page():
+    """发布页：成片版本 + 交付规格 + 缺口。"""
+    ep = episode()
+    films = []
+    if OUT_DIR.exists():
+        for f in sorted(OUT_DIR.glob("*.mp4")):
+            films.append({"name": f.name, "size": f.stat().st_size,
+                          "mtime": time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime)),
+                          "url": f"/media/film/{f.name}"})
+    films.sort(key=lambda x: x["mtime"], reverse=True)
+    return {
+        "films": films,
+        "delivery": ep.get("delivery", {}),
+        "spec": ep.get("spec", {}),
+        "gaps": ep.get("gaps", {}),
+        "audio_master": ep.get("audio_master", {}),
+        "accept_profiles": ep.get("accept_profiles", {}),
+    }
+
+
+def voice_page():
+    """配音页：台词段的 TTS 资产台账 + Phosphene TTS 能力。
+
+    配音是六模块里的一环，不能省。数据来自镜头表的 audio 段
+    （WAV 文件名 + md5 是唯一权威关联，不靠镜号/句号反查）。
+    """
+    st = shot_table()
+    segs = st.get("segments") or []
+    reg = st.get("wav_registry") or {}
+
+    rows = []
+    for s in segs:
+        a = s.get("audio")
+        if not a:
+            continue
+        fn = a["wav"]
+        p = AUDIO_DIR / fn
+        on_disk = p.exists()
+        md5_ok = None
+        if on_disk and a.get("md5"):
+            import hashlib
+            h = hashlib.md5()
+            with open(p, "rb") as f:
+                for blk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(blk)
+            md5_ok = (h.hexdigest() == a["md5"])
+        rows.append({
+            "seg": s.get("id"),
+            "shot": s.get("shot"),
+            "src": s.get("src"),
+            "file": fn,
+            "line": a.get("line") or "",
+            "md5": a.get("md5"),
+            "md5_ok": md5_ok,
+            "exists": on_disk,
+            "size": p.stat().st_size if on_disk else 0,
+            "wav_frames": a.get("wav_frames"),
+            "slot_frames": a.get("slot_frames"),
+            "tail_pad_frames": a.get("tail_pad_frames"),
+            "sec": round(s.get("frames", 0) / float(FPS), 3),
+        })
+
+    ph = EA.phosphene_status()
+    speech = EA.speech_capabilities()
+    total_wav = len(reg)
+    ok = sum(1 for r in rows if r["md5_ok"])
+    return {
+        "rows": rows,
+        "counts": {
+            "segments_with_audio": len(rows),
+            "wav_registry": total_wav,
+            "md5_verified": ok,
+            "md5_failed": len(rows) - ok,
+            "missing": sum(1 for r in rows if not r["exists"]),
+        },
+        "audio_master": episode().get("audio_master", {}),
+        "tts_engine": {
+            "name": "Phosphene speech（speech/base + customvoice）",
+            "online": ph.get("online"),
+            "api": ph.get("api"),
+            "can_do": speech.get("can_do"),
+            "limits": speech.get("limits"),
+            "note": speech.get("note"),
+        },
+        "warnings": [
+            "音频不出 Phosphene：出词在面板里做，平台只读回 WAV 与 md5",
+        ] if rows else ["本集没有带台词的段"],
+    }
+
+
+def render_page():
+    """渲染模块：引擎状态 + 队列 + 待渲段 + 并发守卫。
+
+    渲染是小时级任务，不能同步等；所以这里只给状态与可提交清单，
+    真正的提交走 POST /api/action（异步）。
+    """
+    ep = episode()
+    st = shot_table()
+    segs, total = segments()
+    ov = EA.engine_overview()
+    ph = ov.get("phosphene") or {}
+    cf = ov.get("comfyui") or {}
+
+    todo = [s for s in segs if s["_state"] == "todo"]
+    done = [s for s in segs if s["_state"] == "done"]
+    static = [s for s in segs if s["_state"] == "static"]
+
+    # 缺口：needs_decision_static 是"要不要换动态素材"的待拍板项，
+    # needs_new_asset 是必须新渲的（片尾黑场 → 悬念镜头）。
+    gaps = ep.get("gaps") or {}
+
+    return {
+        "engines": ov,
+        "capabilities": EA.capabilities(),
+        "concurrency": {
+            "guard": "POST /api/action 已有动作在跑时返回 409",
+            "current": snapshot(),
+        },
+        "queue": {
+            "running": ph.get("running"),
+            "queue_len": ph.get("queue"),
+            "current_job": ph.get("current"),
+            "h3_history": ph.get("h3_history"),
+            "h3_done": ph.get("h3_done"),
+        },
+        "counts": {
+            "done": len(done),
+            "todo": len(todo),
+            "static": len(static),
+            "total": len(segs),
+        },
+        "todo_segments": [{
+            "id": s.get("id"), "shot": s.get("shot"), "src": s.get("src"),
+            "content": s.get("content"), "frames": s.get("frames"),
+            "first_frame": (s.get("first_frame") or {}).get("file"),
+            "notes": s.get("notes"),
+        } for s in todo],
+        "gaps": gaps,
+        "comfyui_note": cf.get("note") or "",
+        "comfyui_online": cf.get("online"),
+    }
+
+
+def timeline_from_segments(segs):
+    """从 39 段派生画面轨（按镜聚合）。
+
+    为什么不用 episode.json 里的 timeline 字段：
+      那个字段是早期从「剪辑稿.md §3」解析出来的，而 §3 的 beat 标签**已被证明不可信**
+      ——同一个「句4」在 EP01 出现三次（镜1句4a/4b、镜2句4、镜3句4），
+      按字面匹配会把镜2的画外音挂到镜1头上（实测发生过）。
+      merge_segments.py 的铁律 5 明确写了「不解析剪辑稿 §3，画面时间轴一律由 39 段派生」。
+
+      所以这里以镜头表（39 段，帧级）为唯一权威来源重新派生。
+    """
+    by_scene = {}
+    for s in segs:
+        by_scene.setdefault(str(s.get("shot")), []).append(s)
+
+    scenes = []
+    for sk in sorted(by_scene, key=lambda x: int(x) if x.isdigit() else 99):
+        ss = by_scene[sk]
+        beats = []
+        for s in ss:
+            a = s.get("asset") or {}
+            beats.append({
+                "id": s.get("id"),
+                "start_frame": s.get("start_frame"),
+                "end_frame": s.get("end_frame"),
+                "frames": s.get("frames"),
+                "duration_sec": s.get("_sec"),
+                "kind": s.get("src"),
+                "label": s.get("content") or "",
+                "motion": s.get("motion") or "",
+                "state": s.get("_state"),
+                "asset_status": a.get("status") or "",
+                "episode_shot_key": None,
+            })
+        scenes.append({
+            "scene_id": sk,
+            "title": ss[0].get("shot_name") or f"镜{sk}",
+            "declared_total_sec": round(sum(x.get("frames", 0) for x in ss) / 24.0, 3),
+            "parsed_total_sec": round(sum(x.get("frames", 0) for x in ss) / 24.0, 3),
+            "beats": beats,
+        })
+
+    return {
+        "source": "03-分镜/EP01-镜头表.json（39 段，帧级）",
+        "note": "画面轨由 39 段派生。不用剪辑稿 §3 的 beat 标签——它已被证明不可信"
+                "（同一「句4」在 EP01 出现三次，按字面匹配会张冠李戴）。",
+        "scenes": scenes,
+    }
+
+
+def edit_page():
+    """剪辑模块：时间轴 + 素材顺序 + 成片版本 + 合并状态。
+
+    「合并」= 跑 merge_segments.py 出 episode.json 派生产物。
+    任务书要求**两步分开、每步回读**，所以这里把
+    「读镜头表」和「写 episode.json」列成两个独立步骤，各带回读说明。
+    """
+    ep = episode()
+    st = shot_table()
+    segs, total = segments()
+    films = []
+    if OUT_DIR.exists():
+        for f in sorted(OUT_DIR.glob("*.mp4")):
+            films.append({"name": f.name, "size": f.stat().st_size,
+                          "mtime": time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime)),
+                          "url": f"/media/film/{f.name}"})
+    films.sort(key=lambda x: x["mtime"], reverse=True)
+
+    shots = ep.get("shots") or []
+    flat = [x for sh in shots for x in (sh.get("segments") or [])]
+    merged = {
+        "shots": len(shots),
+        "segments_flat": len(flat),
+        "total_frames": sum(x.get("frames", 0) for x in flat),
+        "last_end": max((x.get("end_frame", -1) for x in flat), default=-1),
+    }
+
+    return {
+        "timeline": timeline_from_segments(segs),
+        "segments": [{
+            "id": s.get("id"), "shot": s.get("shot"), "src": s.get("src"),
+            "start_frame": s.get("start_frame"), "frames": s.get("frames"),
+            "end_frame": s.get("end_frame"), "state": s["_state"],
+            "transition": (s.get("transition") or {}).get("type", "cut"),
+        } for s in segs],
+        "total_frames": total,
+        "films": films,
+        "merge_state": merged,
+        "merge_steps": [
+            {"step": 1, "name": "读镜头表 → 合并",
+             "cmd": "python3 平台/引擎/merge_segments.py",
+             "readback": "断言：展平 39 段 / 总帧 1437 / 首帧 0 / 末帧 1436 / 有 asset 段 20",
+             "note": "镜头表是派生产物；这一步把它并回 episode.json"},
+            {"step": 2, "name": "episode.json → 派生镜头表",
+             "cmd": "python3 平台/引擎/merge_segments.py --derive",
+             "readback": "断言：段数 39 / 总帧 1437 / 帧连续 / 无 duration 字段",
+             "note": "产出镜头表，文件头写明「请勿手改」"},
+        ],
+        "audio_master": ep.get("audio_master", {}),
+        "delivery": ep.get("delivery", {}),
+    }
+
+
+def acceptance_page():
+    """验收页：交付硬校验。静止帧占比 / 音画偏差 / 编码规格。
+
+    判据不在这里重新定义 —— 唯一来源是 accept_profiles / accept_thresholds，
+    这里只负责把当前素材量出来，与阈值比对，给出通过与否。
+    """
+    st = shot_table()
+    ep = episode()
+    prof = ep.get("accept_profiles") or {}
+    default = prof.get("default") or {}
+    thr = ep.get("accept_thresholds") or {}
+
+    segs, total = segments()
+    films = []
+    if OUT_DIR.exists():
+        for f in sorted(OUT_DIR.glob("*.mp4")):
+            films.append({"name": f.name, "size": f.stat().st_size,
+                          "mtime": time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime)),
+                          "url": f"/media/film/{f.name}"})
+
+    checks = []
+    for k in ("blk_max_min", "scale_max", "static_frame_ratio_max"):
+        info = thr.get(k) or {}
+        checks.append({
+            "key": k,
+            "label": k,
+            "threshold": default.get(k, info.get("value")),
+            "method": info.get("method"),
+            "basis": info.get("basis"),
+            "measured": None,      # 需逐段实测，见 /api/acceptance/measure
+            "state": "pending",
+        })
+
+    lip = thr.get("lipsync") or {}
+    checks.append({
+        "key": "lipsync", "label": "口型", "threshold": "p<0.05 且 张开事件≥3 且 音节命中≥25%",
+        "method": lip.get("method"), "basis": lip.get("status"),
+        "measured": None, "state": "partial",
+    })
+
+    cw = thr.get("clean_window_sec") or {}
+    checks.append({
+        "key": "clean_window_sec", "label": "干净窗口（拖影）", "threshold": "无量化闸门，需目视",
+        "method": cw.get("method"), "basis": cw.get("note"),
+        "measured": None, "state": "manual",
+    })
+
+    spec = ep.get("spec") or {}
+    # 交付规格以**实测成片**为准，不照抄 spec —— spec 里还留着早期的 1080×1920，
+    # 而实际交付版是 720×1280。照抄会把错的规格显示成"要求"。
+    measured_spec = None
+    if films:
+        latest = films[0]
+        try:
+            import subprocess
+            pr = subprocess.run(
+                ["/opt/homebrew/bin/ffprobe", "-v", "error", "-select_streams", "v:0",
+                 "-show_entries", "stream=width,height,nb_frames",
+                 "-show_entries", "format=duration",
+                 "-of", "json", str(OUT_DIR / latest["name"])],
+                capture_output=True, text=True, timeout=30)
+            j = json.loads(pr.stdout or "{}")
+            v = (j.get("streams") or [{}])[0]
+            measured_spec = {
+                "width": v.get("width"), "height": v.get("height"),
+                "frames": v.get("nb_frames"),
+                "duration_sec": round(float((j.get("format") or {}).get("duration", 0)), 3),
+                "file": latest["name"],
+            }
+        except Exception as e:
+            measured_spec = {"error": f"{type(e).__name__}: {e}"}
+
+    checks.append({
+        "key": "spec", "label": "编码规格",
+        "threshold": f"{spec.get('width')}×{spec.get('height')}@{spec.get('render_fps')} h264/aac（spec 声明）",
+        "method": "ffprobe 实测成片", "basis": "交付版规格",
+        "measured": (f"{measured_spec.get('width')}×{measured_spec.get('height')} @ {measured_spec.get('frames')}f / {measured_spec.get('duration_sec')}s"
+                     if measured_spec and "width" in measured_spec else None),
+        "state": "known" if measured_spec and "width" in measured_spec else "pending",
+        "note": ("实测取自 %s。spec 字段仍是早期值 %s×%s，与实测不一致，需拍板后统一。"
+                 % (measured_spec.get("file"), spec.get("width"), spec.get("height"))
+                 if measured_spec and "width" in measured_spec else None),
+    })
+
+    am = ep.get("audio_master") or {}
+    checks.append({
+        "key": "av_offset", "label": "音画偏差",
+        "threshold": "max_offset_ms ≤ 0",
+        "method": "成片实测解码音视频时长差",
+        "basis": "音轨母版对齐", "measured": am.get("max_offset_ms"),
+        "state": "known" if am.get("max_offset_ms") is not None else "pending",
+    })
+
+    return {
+        "checks": checks,
+        "films": films,
+        "delivery": ep.get("delivery", {}),
+        "spec": spec,
+        "audio_master": am,
+        "gaps": ep.get("gaps", {}),
+        "profiles": prof,
+        "segments_total": len(segs),
+        "total_frames": total,
+        "note": "「实测」列为空表示尚未对本集素材逐段复算；阈值与计算方式只有一份来源（accept_thresholds）。",
+    }
+
+
+# ---------------- 动作 ----------------
+
+ACTION_LOCK = threading.Lock()
+ACTION_STATE = {"running": False, "action": "", "started": "", "log": [], "rc": None}
+
+
+def snapshot():
+    with ACTION_LOCK:
+        return {k: (list(v) if isinstance(v, list) else v) for k, v in ACTION_STATE.items()}
+
+
+def start_action(name, payload=None):
+    payload = payload or {}
+    with ACTION_LOCK:
+        if ACTION_STATE["running"]:
+            return False, "已有动作在跑"
+        ACTION_STATE.update({"running": True, "action": name,
+                             "started": time.strftime("%H:%M:%S"), "log": [], "rc": None})
+
+    def worker():
+        try:
+            if name == "sync":
+                for script in ("台账-回填.py", "merge_segments.py"):
+                    p = ENGINE_DIR / script
+                    if not p.exists():
+                        ACTION_STATE["log"].append(f"跳过 {script}（不存在）")
+                        continue
+                    ACTION_STATE["log"].append(f"$ {script}")
+                    pr = subprocess.run([PY, str(p)], cwd=str(ROOT), capture_output=True,
+                                        text=True, timeout=300)
+                    ACTION_STATE["log"].append((pr.stdout or "")[-3000:] +
+                                              (("\n[stderr]\n" + pr.stderr[-1500:]) if pr.stderr else ""))
+                    if pr.returncode != 0:
+                        ACTION_STATE["rc"] = pr.returncode
+                        break
+
+            elif name == "render":
+                # 按段渲染：只渲 todo 段，落到 Phosphene
+                segs, _ = segments()
+                todo = [s for s in segs if s["_state"] == "todo"]
+                only = payload.get("segments") or []
+                if only:
+                    todo = [s for s in todo if s.get("id") in only]
+                if not todo:
+                    ACTION_STATE["log"].append("没有待渲段")
+                    ACTION_STATE["rc"] = 0
+                else:
+                    st = shot_table()
+                    prompts = {}
+                    ep = episode()
+                    for sh in ep.get("shots") or []:
+                        prompts[str(sh.get("scene_id"))] = (sh.get("video") or {}).get("prompt") or ""
+                    ACTION_STATE["log"].append(f"待渲 {len(todo)} 段：{[s['id'] for s in todo]}")
+                    for s in todo:
+                        ff = (s.get("first_frame") or {}).get("file")
+                        img = str(STILLS / ff) if ff else ""
+                        wav = ""
+                        for w in (st.get("wav_registry") or {}):
+                            pass
+                        # 从镜头的 voice.tts_file 找音频
+                        for sh in ep.get("shots") or []:
+                            tf = (sh.get("voice") or {}).get("tts_file")
+                            if tf and sh.get("scene_id") == str(s.get("shot")):
+                                cand = ROOT / tf
+                                if cand.exists():
+                                    wav = str(cand)
+                                    break
+                        if not img or not wav or not os.path.exists(img):
+                            ACTION_STATE["log"].append(f"{s['id']} 缺首帧或音频，跳过")
+                            continue
+                        prompt = prompts.get(str(s.get("shot")), "")
+                        ACTION_STATE["log"].append(f"提交 {s['id']} → Phosphene …")
+                        jid, err = EA.phosphene_submit(img, wav, prompt)
+                        if err:
+                            ACTION_STATE["log"].append(f"  {s['id']} 失败：{err}")
+                            ACTION_STATE["rc"] = 1
+                            break
+                        ACTION_STATE["log"].append(f"  {s['id']} job={jid}")
+                        time.sleep(1)
+
+            elif name == "concat":
+                pr = subprocess.run([PY, str(ROOT / "03-分镜" / "拼成片-H3.py")],
+                                    cwd=str(ROOT), capture_output=True, text=True, timeout=3600)
+                ACTION_STATE["log"].append((pr.stdout or "")[-4000:] +
+                                          (("\n[stderr]\n" + pr.stderr[-2000:]) if pr.stderr else ""))
+                ACTION_STATE["rc"] = pr.returncode
+
+            elif name == "tts":
+                # 用 Phosphene 的语音模型出配音（音频不出 Phosphene）
+                ACTION_STATE["log"].append("TTS 走 Phosphene speech 引擎（speech/base + customvoice）")
+                ACTION_STATE["log"].append("提示：Phosphene 未暴露 HTTP TTS 路由，"
+                                           "当前用已有 WAV；出词需在面板里做。")
+                ACTION_STATE["rc"] = 3
+
+            else:
+                ACTION_STATE["rc"] = 2
+                ACTION_STATE["log"].append(f"未知动作 {name}")
+        except Exception as e:
+            ACTION_STATE["rc"] = 1
+            ACTION_STATE["log"].append(f"异常：{type(e).__name__}: {e}")
+        finally:
+            ACTION_STATE["running"] = False
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True, f"{name} 已启动"
+
+
+# ---------------- HTTP ----------------
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8"):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False, indent=1).encode()
+        elif isinstance(body, str):
+            body = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except Exception:
+            pass
+
+    def _file(self, path, ctype):
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+        except Exception:
+            return self._send(404, {"error": "没有这个文件"})
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except Exception:
+            pass
+
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        # **必须先 unquote**：浏览器发来的中文文件名是 %E7%AC%AC... 形式，
+        # 不解码的话 os.path.basename 拿到的是编码串，去磁盘上必然找不到 → 404。
+        # （这与软链无关：软链路径能正常 open，读不到是文件名没解码。）
+        path = urllib.parse.unquote(path)
+
+        if path in ("/", "/index.html"):
+            return self._send(200, (WEB / "index.html").read_text(encoding="utf-8"),
+                               "text/html; charset=utf-8")
+        if path == "/app.js":
+            return self._send(200, (WEB / "app.js").read_text(encoding="utf-8"),
+                               "application/javascript; charset=utf-8")
+        if path == "/style.css":
+            return self._send(200, (WEB / "style.css").read_text(encoding="utf-8"),
+                               "text/css; charset=utf-8")
+        if path.startswith("/media/still/"):
+            fn = os.path.basename(urllib.parse.unquote(path))
+            return self._file(STILLS / fn, "image/png")
+        if path.startswith("/media/film/"):
+            fn = os.path.basename(urllib.parse.unquote(path))
+            return self._file(OUT_DIR / fn, "video/mp4")
+
+        if path == "/api/overview" or path == "/api/state":
+            # /api/state 是任务书与 Docker HEALTHCHECK 用的名字；
+            # /api/overview 是历史别名。两个都返回同一份，避免两边对不上。
+            # /api/state 是**六模块聚合**：script / assets / voice / render / edit / delivery
+            ep = episode()
+            segs, total = segments()
+            ov = EA.engine_overview()
+            state = {
+                "episode": ep.get("episode", {}),
+                "spec": ep.get("spec", {}),
+                "stats": {"segments": len(segs), "total_frames": total,
+                          "seconds": round(total / 24.0, 3),
+                          "rendered": sum(1 for s in segs if s["_state"] == "done"),
+                          "pending": sum(1 for s in segs if s["_state"] == "todo")},
+                "engines": ov,
+                "gaps": ep.get("gaps", {}),
+                "authority": ep.get("authority", {}),
+                "config": CFG.describe(),
+                "modules": {
+                    "script": {"ok": bool(ep.get("shots")),
+                               "shots": len(ep.get("shots") or []),
+                               "segments": len(segs)},
+                    "assets": {"ok": True,
+                               "stills": len((shot_table().get("stills_registry") or {})),
+                               "wavs": len((shot_table().get("wav_registry") or {}))},
+                    "voice": {"ok": bool((ov.get("phosphene") or {}).get("online")),
+                              "dialogue_segments": sum(1 for s in segs if s.get("audio"))},
+                    "render": {"ok": bool((ov.get("phosphene") or {}).get("online")),
+                               "pending": sum(1 for s in segs if s["_state"] == "todo"),
+                               "comfyui_online": bool((ov.get("comfyui") or {}).get("online"))},
+                    "edit": {"ok": True, "total_frames": total,
+                             "films": len(list(OUT_DIR.glob("*.mp4"))) if OUT_DIR.exists() else 0},
+                    "delivery": {"ok": True,
+                                 "container": (ep.get("delivery") or {}).get("container"),
+                                 "video_codec": (ep.get("delivery") or {}).get("video_codec")},
+                },
+            }
+            state["modules_ok"] = sum(1 for m in state["modules"].values() if m.get("ok"))
+            state["modules_total"] = len(state["modules"])
+            return self._send(200, state)
+        if path == "/api/script":
+            return self._send(200, script_page())
+        if path == "/api/storyboard":
+            return self._send(200, storyboard_page())
+        if path == "/api/assets":
+            return self._send(200, assets_page())
+        if path == "/api/voice":
+            return self._send(200, voice_page())
+        if path == "/api/render":
+            return self._send(200, render_page())
+        if path == "/api/edit":
+            return self._send(200, edit_page())
+        if path == "/api/acceptance":
+            return self._send(200, acceptance_page())
+        if path == "/api/delivery":
+            return self._send(200, delivery_page())
+        if path == "/api/config":
+            return self._send(200, CFG.describe())
+        if path == "/api/segments":
+            segs, total = segments()
+            return self._send(200, {"segments": segs, "total_frames": total,
+                                    "gaps": episode().get("gaps", {})})
+        if path == "/api/engine":
+            return self._send(200, {"overview": EA.engine_overview(),
+                                    "capabilities": EA.capabilities()})
+        if path == "/api/action":
+            return self._send(200, snapshot())
+        return self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
+        if path != "/api/action":
+            return self._send(404, {"error": "not found"})
+        # 动作名只从 JSON body 里取。原先还拿 URL 尾段当兜底
+        # （path.rsplit("/",1)[-1]），那个值是字面量 "action"，
+        # 并发提交时会覆盖掉 body 里的真动作名 → 跑成"未知动作"。
+        name = ""
+        payload = {}
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            payload = json.loads(self.rfile.read(n) or b"{}")
+            name = payload.get("name") or ""
+        except Exception:
+            pass
+        if not name:
+            return self._send(400, {"ok": False, "msg": "缺少 name 字段"})
+        ok, msg = start_action(name, payload)
+        return self._send(200 if ok else 409,
+                          json.dumps({"ok": ok, "msg": msg, "state": snapshot()},
+                                     ensure_ascii=False))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8950)
+    ap.add_argument("--host", default="127.0.0.1")
+    a = ap.parse_args()
+    for f in ("index.html", "app.js", "style.css"):
+        if not (WEB / f).exists():
+            print(f"缺前端文件 {WEB/f}")
+            return 1
+    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    print(f"短剧制作平台 → http://{a.host}:{a.port}", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\n停了")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
