@@ -27,6 +27,15 @@ OUTDIR = os.path.join(ROOT, "05-成片")
 STILLS = os.path.join(ROOT, "03-分镜", "stills", "out")
 AUDIO = os.path.join(ROOT, "04-音频", "EP01")
 LEDGER = os.path.join(ROOT, "03-分镜", "流水线日志", "h3-台账-Hermes.txt")
+OUT_I2V = "/Users/gordon/clawd/media/out"
+# i2v 动态段交付副本（720x1280 原生、无音轨）
+I2V = {
+    "01":  os.path.join(OUT_I2V, "段01_开场整理领口_i2v_draft3s.mp4"),
+    "02":  os.path.join(OUT_I2V, "段02_镜1倒影抬头_i2v_draft3s.mp4"),
+    "11":  os.path.join(OUT_I2V, "段11_镜3笑僵_i2v_draft3s.mp4"),
+    "09":  os.path.join(OUT_I2V, "段09_镜3抬手贴镜_i2v_draft3s.mp4"),
+    "10a": os.path.join(OUT_I2V, "段10a_镜3掌穿出_i2v_draft3s.mp4"),
+}
 FF = "/opt/homebrew/bin/ffmpeg"
 
 # 台账里 job → 产物路径
@@ -91,6 +100,11 @@ def build_plan(clips):
         P.append(("a2v", c, d, key))
         return True
 
+    def i2v(path, dur, note):
+        """i2v 动态段：H3 产物 720x1280 原生、无音轨，靠 anullsrc 垫静音。
+        时长按 nf/24 整帧算，不拿源片 3.0417s 直接用 —— 时间轴是算的，不是量的。"""
+        P.append(("i2v", path, dur, note))
+
     def still(png, dur, note):
         P.append(("still", png, dur, note))
 
@@ -99,10 +113,10 @@ def build_plan(clips):
 
     # ---------- 镜 1 · 18.00s ----------
     # 0.00-1.60 i2v 整理领口（无台词）→ 暂无 i2v 素材，用 STILL-01 静帧顶
-    still(f"{STILLS}/STILL-01_v1.png", 1.60, "镜1 开场（整理领口，静帧顶）")
+    i2v(I2V["01"], 1.60, "镜1 开场整理领口（i2v draft3s，取前 38 帧）")
     a2v("1");   still(f"{STILLS}/STILL-01_v1.png", 0.80, "停 0.80")
     a2v("2");   still(f"{STILLS}/STILL-01_v1.png", 1.20, "停 1.20")
-    a2v("3");   still(f"{STILLS}/STILL-02_v2.png", 2.00, "倒影晚半拍抬头（STILL-02 推镜）")
+    a2v("3");   i2v(I2V["02"], 2.00, "倒影晚半拍抬头（i2v draft3s，取前 48 帧）")
     a2v("4a");  still(f"{STILLS}/STILL-04A_v1.png", 0.60, "气口 0.60")
     a2v("4b");  still(f"{STILLS}/STILL-04A_v1.png", 0.26, "切点 0.26")
 
@@ -128,9 +142,9 @@ def build_plan(clips):
     a2v("9");   still(f"{STILLS}/STILL-08_v2.png", 1.00, "停 1.00")
     a2v("10");  still(f"{STILLS}/STILL-09_v1.png", 1.00, "停 1.00")
     a2v("11");  still(f"{STILLS}/STILL-09_v1.png", 1.10, "停 1.10")
-    a2v("12");  still(f"{STILLS}/STILL-11.png", 1.70, "笑僵在脸上（STILL-11 正式版）")
-    a2v("13");  still(f"{STILLS}/STILL-10_v2.png", 1.50, "抬手贴镜面（无 i2v 素材，静帧顶，§3.4 15.76-17.26）")
-    still(f"{STILLS}/STILL-10_v2.png", 2.00, "掌穿出，越过镜框边缘（无 i2v 素材，静帧顶，§3.4 17.26-19.26）")
+    a2v("12");  i2v(I2V["11"], 1.50, "笑僵在脸上（i2v draft3s，取前 36 帧）")
+    a2v("13");  i2v(I2V["09"], 1.50, "抬手，掌心贴镜面内侧（i2v draft3s，取前 36 帧，§3.4 15.76-17.26）")
+    i2v(I2V["10a"], 1.50, "掌穿出，越过镜框边缘（i2v draft3s，取前 36 帧，§3.4 17.26-19.26）")
     still(f"{STILLS}/STILL-10_v2.png", 1.80, "手停在脸侧 3cm")
     a2v("14");  black(0.50, "说完同帧黑")
     black(0.92, "黑场静默")
@@ -181,7 +195,7 @@ def main():
             if not (vpng and os.path.exists(vpng) and vwav and os.path.exists(vwav)):
                 mark = "  ⚠ 缺素材"
                 miss.append((i, kind, path))
-        elif kind == "a2v":
+        elif kind in ("a2v", "i2v"):
             if not path or not os.path.exists(path):
                 mark = "  ⚠ 缺文件"
                 miss.append((i, kind, path))
@@ -277,6 +291,16 @@ def render(plan, out_path):
             cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{d:.6f}", "-i", vpng,
                    "-i", vwav,
                    "-vf", still_vf(nf, d), "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-af", af,
+                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                   "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
+        elif kind == "i2v":
+            # 源片 73 帧/3.0417s，目标 nf 帧。短则 tpad 克隆末帧，长则 trim。
+            # i2v 没有音轨，用 anullsrc 垫，保证每段「帧数=样本数」不变式。
+            cmd = [FF, "-y", "-v", "error", "-i", path,
+                   "-f", "lavfi", "-t", f"{d:.6f}", "-i", "anullsrc=r=48000:cl=stereo",
+                   "-vf", f"{vs},tpad=stop_mode=clone:stop_duration={d:.3f}",
+                   "-frames:v", str(nf),
                    "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
