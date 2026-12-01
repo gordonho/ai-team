@@ -8,7 +8,8 @@
 #   ⚠️ 21:44 撤销：audio_conditioning_scale=1.5 与「明确说话动作」prompt 均证伪无效
 #      （R3′ 029 加了这两项仍只 1.114 <1.15）→ 本脚本恢复默认 scale、短版 prompt。
 #   ⚠️ R2/R3/R3′ 全判不合格：幅度比 1.044/1.051/1.032，不过 1.4。
-#      结论：长句 a2v 在这台机器上做不出来，参数/prompt 均调不动 → Owner 改走拆短句路线。
+#      结论：长句 a2v 在这台机器上做不出来，参数/prompt 均调不动。
+#      Owner 21:45「别拆短」→ 21:52 定「先出片、后对口型」：口型不合格的片仍作底片采用。
 #
 # 用法：
 #   bash 03-分镜/跑a2v-镜1.sh            # 只打印计划，不提交（dry-run，默认）
@@ -28,7 +29,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 AUDIO_DIR="$ROOT/04-音频/EP01"
 STILL="$ROOT/03-分镜/stills/out/STILL-01_v1.png"
 STILL_4A="$ROOT/03-分镜/stills/out/STILL-04A_v1.png"   # 剪辑稿 §4：句4a
-STILL_3="$ROOT/03-分镜/stills/out/STILL-03_v1.png"    # 剪辑稿 §4：句4b（Owner 点名 v1；定稿台账 03 正式版是 v2，出片前再确认）
+STILL_3="$ROOT/03-分镜/stills/out/STILL-03_v2.png"    # 剪辑稿 §4：句4b（v2 定版；v1 眉毛未压住弃用）
 
 # 镜1 卧室镜前画面 prompt —— 沿用 j-1a22c8572e4-027（STILL-01，口型 r=0.913 已过）
 PROMPT='Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.'
@@ -42,7 +43,7 @@ WAV_4B="$AUDIO_DIR/speech_20261130_171343_实测-镜1句4b.wav"  # 1.860s 我去
 # 注意：speech_20261130_171358_实测-镜3句4.wav (0.96s) 是镜3句4，禁止用在这里。
 
 # 首帧按剪辑稿 §4（Owner 21:14 定，21:15 未撤销）：
-#   句1/2/3→STILL-01_v1.png、句4a→STILL-04A_v1.png、句4b→STILL-03_v1.png。
+#   句1/2/3→STILL-01_v1.png、句4a→STILL-04A_v1.png、句4b→STILL-03_v2.png。
 # 口型验证阶段「五条统一 STILL-01」只适用于验证，正片按分镜各配各的。
 
 KEY="${1:-}"
@@ -52,7 +53,7 @@ case "$KEY" in
   2)  WAV="$WAV_2";  IMG="$STILL"; LABEL='镜1句2 STILL-01' ;;
   3)  WAV="$WAV_3";  IMG="$STILL"; LABEL='镜1句3 STILL-01' ;;
   4a) WAV="$WAV_4A"; IMG="$STILL_4A"; LABEL='镜1句4a STILL-04A' ;;  # 剪辑稿 §4: STILL-04A_v1
-  4b) WAV="$WAV_4B"; IMG="$STILL_3";  LABEL='镜1句4b STILL-03' ;;   # 剪辑稿 §4: STILL-03_v1
+  4b) WAV="$WAV_4B"; IMG="$STILL_3";  LABEL='镜1句4b STILL-03' ;;   # 剪辑稿 §4: STILL-03_v2
   *)
     echo "=== 镜1 五条 a2v 计划（dry-run，未提交）==="
     for line in \
@@ -60,13 +61,13 @@ case "$KEY" in
       "2   2.000s  $WAV_2  <- STILL-01" \
       "3   1.840s  $WAV_3  <- STILL-01" \
       "4a  2.880s  $WAV_4A <- STILL-04A_v1" \
-      "4b  1.860s  $WAV_4B <- STILL-03_v1"; do
+      "4b  1.860s  $WAV_4B <- STILL-03_v2"; do
       echo "  $line"
     done
     echo
     echo "公共参数: mode=a2v engine=ltx width=576 height=1024 quality=standard"
     echo "          enhance=false upscale=fit_720p seed=1742511426 scene_sound=off"
-    echo "          不带 frames；默认 scale（1.5 已撤销证伪）；短版 prompt；image 按 case（句1/2/3 STILL-01、4a STILL-04A_v1、4b STILL-03_v1）"
+    echo "          不带 frames；默认 scale（1.5 已撤销证伪）；短版 prompt；image 按 case（句1/2/3 STILL-01、4a STILL-04A_v1、4b STILL-03_v2）"
     echo
     echo "放行后逐条提交: bash 03-分镜/跑a2v-镜1.sh <1|2|3|4a|4b>"
     exit 0

@@ -1,0 +1,11 @@
+=== Phosphene v5.0.98 面板接口坑（2026-12-01 实测）===
+1. 端口从 8930 变成 8931（v5.0.98 升级后重启）。
+2. /queue/add 用 parse_qs 读 body，只认 application/x-www-form-urlencoded。
+   JSON body 和 multipart/form-data 都会被静默丢弃，任务回落成
+   mode=t2v engine=ltx draft_3s 768x448，不报错，白跑 17 分钟。
+3. /upload 字段名必须是 image 或 audio（不是 file），
+   返回 {"ok":true,"path":"/Users/.../uploads/..."}。
+4. /stop 只接受 POST（GET 返回 404 HTML），参数 ?id=<job_id>。
+5. /speech/generate 是 TTS 专用入口，字段 text/language/voice/speed/seed/wait，
+   不走 /queue/add（走 /queue/add 会回落成 LTX 文生视频）。
+6. 提交任何任务后必须回读 /status 核对 engine/mode，这是唯一的失败可见点。
