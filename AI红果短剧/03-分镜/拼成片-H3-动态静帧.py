@@ -255,7 +255,10 @@ def render(plan, out_path):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     tmp = os.path.join("/Users/gordon/.hermes/cache/scratch", "ep01_v2_parts_oa")
     os.makedirs(tmp, exist_ok=True)
-    TRANS = 0.333
+    # 全局叠化时长：ican 2026-12-01 19:15 拍板「按建议走应急版」——
+    # 每个衔接点 0.4s 交叉淡化，代价是总长缩短约 31×0.4/2≈6s。
+    # 环境变量 XFADE 可覆盖（0 表示硬切）。
+    TRANS = float(os.environ.get("XFADE", "0.333"))
     # 转场会让总长缩短：每个 xfade 吃掉 TRANS/2 的重叠，两端各半。
     # 所以每段（除最后一段）多渲 TRANS/2 的余量，拼接后总长仍等于剪辑稿。
     no_trans = os.environ.get("NO_TRANS") == "1"
