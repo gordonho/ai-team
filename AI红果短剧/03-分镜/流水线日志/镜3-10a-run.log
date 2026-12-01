@@ -1,0 +1,21 @@
+=== 镜3 三段 · 参数（锁定）===
+  engine                 h3
+  mode                   i2v
+  h3_quality             draft
+  h3_tier                draft_3s
+  h3_length              3s
+  h3_upscale             fit_720p
+  h3_orientation         portrait
+  i2v_reference_mode     anchor
+  seed                   -1
+
+=== 待提交 3 段 ===
+  [09] 镜3抬手贴镜       首帧 STILL-09_v1.png    存在
+       剪辑稿 §3.4「STILL-09，动作=抬手」；成片取前 ~1.2s（尺度比≤1.05）
+  [10a] 镜3掌穿出        首帧 STILL-10_v2.png    存在
+       剪辑稿 §3.4「STILL-10，动作=掌穿出」；成片取前 ~1.2s
+  [10b] 镜3手停脸侧[剪辑稿=静帧,不跑] 首帧 STILL-10_v2.png    存在
+       同一首帧的后续手势：手从镜外收回到脸侧停住
+
+=== 等 GPU 空闲 ===
+  GPU 忙：j-1a2310a5292-026 Denoising video + audio elapsed=36s —— 等待
