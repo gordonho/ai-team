@@ -222,6 +222,42 @@ def resolve_output(path):
     return rp, None
 
 
+def running_peers(script_name):
+    """找出正在跑本脚本的其它进程（排除自己与自己的祖先进程链）。
+
+    macOS 的 pgrep -a 不打印命令行（那是 Linux 的行为），而且 pgrep 会匹配到
+    调用它的那条 shell 命令自身 → 假阳性。这里用 ps 自己解析。
+    """
+    out = subprocess.run(["ps", "-eo", "pid=,ppid=,command="],
+                         capture_output=True, text=True).stdout
+    rows = []
+    for line in out.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) < 3:
+            continue
+        pid, ppid, cmd = parts[0], parts[1], parts[2]
+        if script_name in cmd and "python" in cmd and "ps -eo" not in cmd:
+            rows.append({"pid": pid, "ppid": ppid, "cmd": cmd})
+    # 排除自己这条链：把自己和所有祖先的 pid 收掉
+    tree = {str(os.getpid())}
+    by_pid = {r["pid"]: r for r in rows}
+    cur = str(os.getpid())
+    for _ in range(12):
+        line = [l for l in out.splitlines() if l.strip().split(None, 2)[:2] == [cur, None][:1] or
+                (len(l.strip().split(None, 2)) >= 2 and l.strip().split(None, 2)[0] == cur)]
+        if not line:
+            break
+        parts = line[0].strip().split(None, 2)
+        if len(parts) < 3:
+            break
+        cur = parts[1]
+        if cur in tree:
+            break
+        tree.add(cur)
+    # 兜底：命令行里含本脚本路径但其实是本进程/祖先进程的，一律排除
+    return [r for r in rows if r["pid"] not in tree and r["cmd"] != sys.argv[0]]
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "dry"
     os.makedirs(OUT, exist_ok=True)
@@ -267,6 +303,21 @@ def main():
 
     if mode != "go":
         print("未知模式 %r（用 dry / smoke / go）" % mode); return 1
+
+    # 契约②之一：静默失败必须变成断言。
+    # nohup 起长跑时，重复的 watcher 不会报错，只是「等 GPU」时多一份工作，
+    # GPU 一空就重复提交 —— 纯静默失败。所以起之前必须查同名进程。
+    #
+    # 注意 macOS 的 pgrep -a 不打印命令行（那是 Linux 的行为），而且 pgrep 会
+    # 匹配到调用它的那条 bash -lc 自身 → 假阳性。用 ps 自己解析，并排除
+    # 自己与自己的祖先进程链。
+    peers = running_peers(os.path.basename(__file__))
+    if peers:
+        print("❌ 已有同名进程在跑，拒绝重复启动：")
+        for p in peers:
+            print("   pid %-7s %s" % (p["pid"], p["cmd"][:120]))
+        print("   （要先跑另一个 key，请等当前进程结束，或确认它已被清理）")
+        return 4
 
     print("\n=== 等 GPU 空闲 ===")
     if not wait_idle():
