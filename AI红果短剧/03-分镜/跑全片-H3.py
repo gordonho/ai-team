@@ -42,12 +42,15 @@ PROMPT_1 = ("Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm
             "flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one "
             "lower than the other. She faces the mirror and speaks quietly, staying in place. "
             "Static camera, no camera movement.")
-PROMPT_2 = ("Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side "
-            "light, a soft haze on the mirror glass, the rest of the room in darkness. A young "
-            "Chinese woman in her late twenties, medium shot, standing in front of a full-length "
-            "mirror, facing her own reflection: long straight black centre-parted hair past the "
-            "shoulders, no fringe, a beige blazer over a crisp white shirt. She speaks quietly to "
-            "the mirror, staying in place. Static camera, no camera movement.")
+PROMPT_2 = ('Live-action, vertical 9:16, a corporate office lobby, the camera inside the lobby facing the entrance. '
+            'Behind her a glass entrance door set in a dark metal frame boxes her in; empty desks and office chairs '
+            'sit further back on the right. Flat cold white ceiling light spread evenly overhead, plain pale grey floor. '
+            'A young Chinese woman in her late twenties, near full-body shot, small in frame with generous headroom '
+            'above her head, standing still and centred in the doorway: long straight black centre-parted hair past '
+            'the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the '
+            'collar standing flat and unwrinkled, deep dark red lips, level shoulders, both arms hanging straight down '
+            'at her sides, eyes half-lowered. She speaks quietly, staying in place. Static camera, no camera movement.')
+
 PROMPT_3 = ("Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a "
             "soft haze on the mirror glass. A young Chinese woman in her late twenties, medium "
             "shot, in front of a full-length mirror: long straight black centre-parted hair, no "
