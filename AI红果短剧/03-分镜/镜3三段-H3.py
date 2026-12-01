@@ -113,7 +113,9 @@ def submit(still_path, prompt, shot_key=""):
         return "", "UPLOAD_FAIL"
     f = dict(PARAMS); f["image"] = sp; f["prompt"] = prompt
     if shot_key:
-        f["shot_key"] = shot_key
+        # 引擎没有 shot_key 字段（全库零命中），会被白名单静默丢弃。
+        # 正路是 label：白名单字段，进 params 并回显，队列卡片标题也用它。
+        f["label"] = shot_key
     body = urllib.parse.urlencode(f).encode()
     req = urllib.request.Request(API + "/queue/add", data=body,
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
@@ -136,7 +138,7 @@ def find_job(jid):
     return None
 
 
-def assert_params(jid):
+def assert_params(jid, want_label=None):
     """契约②：静默失败必须变成断言"""
     j = find_job(jid)
     if not j:
@@ -146,6 +148,9 @@ def assert_params(jid):
     want = tuple(PARAMS[k] for k in REQUIRED)
     if got != want:
         return False, "MISMATCH got=%s want=%s" % (got, want)
+    # 提交前依赖的 label 必须真的回显 —— 不存在的字段会被白名单静默丢弃
+    if want_label and (p.get("label") or "") != want_label:
+        return False, "LABEL_LOST got=%r want=%r" % (p.get("label"), want_label)
     return True, "OK"
 
 
@@ -288,7 +293,7 @@ def main():
         if not jid:
             print("  ❌ 提交失败：%s" % err); return 2
         print("  job_id %s" % jid)
-        ok, why = assert_params(jid)
+        ok, why = assert_params(jid, s.get("key") or None)
         print("  回读校验：%s" % why)
         st = stop_job(jid)
         print("  /stop 返回：%s" % st[:120])
@@ -335,7 +340,7 @@ def main():
         if not jid:
             print("  ❌ 提交失败：%s" % err); continue
         print("  job_id %s" % jid)
-        ok, why = assert_params(jid)
+        ok, why = assert_params(jid, s.get("key") or None)
         print("  回读校验：%s" % why)
         if not ok:
             print("  ⚠ 参数不符，中止后续提交")
