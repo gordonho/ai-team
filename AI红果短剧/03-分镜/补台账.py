@@ -125,8 +125,13 @@ def main():
         p = h.get("params") or {}
         op = h.get("output_path") or h.get("upscaled_path") or ""
         real, size = resolve_output(op)
-        row = dict(key=p.get("shot_key") or "-", name=h.get("title", "")[:28], jid=jid,
-                   role="probe" if not p.get("shot_key") else "segment",
+        # 段号从 label 读（白名单字段，会进 params 并回显）。
+        # 早先试过 shot_key —— 那个字段在整个引擎代码库里都不存在，
+        # 会被白名单**静默丢弃**（提交不报错，但 params 里是 None）。
+        seg_key = (p.get("label") or p.get("shot_key") or "").strip()
+        row = dict(key=seg_key or "-", name=h.get("title", "")[:28], jid=jid,
+                   role="segment" if seg_key else "probe",
+                   seg_key=seg_key or None,
                    elapsed=round(float(h.get("elapsed_sec") or 0), 1),
                    output=op, output_real=real, real_size=size, real_verified=bool(size),
                    tier=p.get("h3_tier"), mode=p.get("mode"), engine=p.get("engine"),

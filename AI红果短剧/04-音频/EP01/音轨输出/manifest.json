@@ -1,0 +1,17 @@
+{
+  "fps": 24,
+  "sr": 48000,
+  "A_剪辑稿位": {
+    "frames": 1437,
+    "seconds": 59.875,
+    "max_offset_ms": 0.0,
+    "file": "/Users/gordon/clawd-team-repo/AI红果短剧/04-音频/EP01/音轨输出/EP01_音轨_剪辑稿位.wav"
+  },
+  "B_紧凑": {
+    "frames": 805,
+    "seconds": 33.541666666666664,
+    "gap_frames": 6,
+    "max_offset_ms": 0.0,
+    "file": "/Users/gordon/clawd-team-repo/AI红果短剧/04-音频/EP01/音轨输出/EP01_音轨_紧凑_气口0.25s.wav"
+  }
+}

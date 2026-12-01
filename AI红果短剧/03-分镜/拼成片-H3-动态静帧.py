@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTDIR = os.path.join(ROOT, "05-成片")
 STILLS = os.path.join(ROOT, "03-分镜", "stills", "out")
 AUDIO = os.path.join(ROOT, "04-音频", "EP01")
-LEDGER = os.path.join(ROOT, "03-分镜", "流水线日志", "h3-台账-Hermes.txt")
+LEDGER = os.path.join(ROOT, "03-分镜", "流水线日志", "a2v-重渲-台账.txt")
 OUT_I2V = "/Users/gordon/clawd/media/out"
 # i2v 动态段交付副本（720x1280 原生、无音轨）
 I2V = {

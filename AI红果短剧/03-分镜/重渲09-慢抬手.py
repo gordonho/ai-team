@@ -109,7 +109,9 @@ def submit(still_path, prompt):
     f = dict(PARAMS)
     f["image"] = sp
     f["prompt"] = prompt
-    f["shot_key"] = SEG["shot_key"]
+    # 段号用 label 带（白名单字段，会进 params 并回显）。
+    # shot_key 那类自定义键会被白名单**静默丢弃**：提交不报错，但 params 里是 None。
+    f["label"] = SEG["shot_key"]
     body = urllib.parse.urlencode(f).encode()
     req = urllib.request.Request(API + "/queue/add", data=body,
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
