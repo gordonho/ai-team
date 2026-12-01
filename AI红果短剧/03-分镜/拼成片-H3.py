@@ -109,13 +109,15 @@ def build_plan(clips):
     # ---------- 镜 2 · 16.00s ----------
     still(f"{STILLS}/STILL-05.png", 4.12, "镜2 进门站定（STILL-05 推镜）")
     # 句1 同事画外音：静帧 + 画外音轨（嘴闭合）
-    P.append(("vo", f"{AUDIO}/speech_20261130_171400_实测-镜2句1.wav",
-              wav_dur(f"{AUDIO}/speech_20261130_171400_实测-镜2句1.wav"), "镜2句1 同事画外"))
+    # ⚠ vo 的 path 必须是 (静帧, WAV) 二元组：画外音是「一张静帧顶着 WAV」，
+    #   不是把 WAV 当视频输入（WAV 没有视频流，-loop 1 会直接失败）。
+    _vo5 = f"{AUDIO}/speech_20261130_171400_实测-镜2句1.wav"
+    P.append(("vo", (f"{STILLS}/STILL-05.png", _vo5), wav_dur(_vo5), "镜2句1 同事画外（静帧+画外音）"))
     still(f"{STILLS}/STILL-05.png", 0.80, "停 0.80")
     still(f"{STILLS}/STILL-05.png", 0.70, "空 0.70（慢半拍）")
     a2v("6");   still(f"{STILLS}/STILL-05.png", 1.20, "停 1.20")
-    P.append(("vo", f"{AUDIO}/speech_20261130_171403_实测-镜2句3.wav",
-              wav_dur(f"{AUDIO}/speech_20261130_171403_实测-镜2句3.wav"), "镜2句3 同事画外"))
+    _vo7 = f"{AUDIO}/speech_20261130_171403_实测-镜2句3.wav"
+    P.append(("vo", (f"{STILLS}/STILL-05.png", _vo7), wav_dur(_vo7), "镜2句3 同事画外（静帧+画外音）"))
     still(f"{STILLS}/STILL-05.png", 0.60, "停 0.60")
     a2v("8");   still(f"{STILLS}/STILL-05.png", 2.00, "纯留白 2.00")
     still(f"{STILLS}/STILL-05.png", 0.50, "切点 0.50（直接切黑）")
@@ -126,9 +128,10 @@ def build_plan(clips):
     a2v("9");   still(f"{STILLS}/STILL-08_v2.png", 1.00, "停 1.00")
     a2v("10");  still(f"{STILLS}/STILL-09_v1.png", 1.00, "停 1.00")
     a2v("11");  still(f"{STILLS}/STILL-09_v1.png", 1.10, "停 1.10")
-    a2v("12");  still(f"{STILLS}/STILL-11_v3.png", 1.70, "笑僵在脸上（STILL-11）")
-    a2v("13");  still(f"{STILLS}/STILL-10_v3.png", 1.20, "抬手贴镜面（静帧顶 i2v）")
-    still(f"{STILLS}/STILL-10_v3.png", 1.80, "手停在脸侧 3cm")
+    a2v("12");  still(f"{STILLS}/STILL-11.png", 1.70, "笑僵在脸上（STILL-11 正式版）")
+    a2v("13");  still(f"{STILLS}/STILL-10_v2.png", 1.50, "抬手贴镜面（无 i2v 素材，静帧顶，§3.4 15.76-17.26）")
+    still(f"{STILLS}/STILL-10_v2.png", 2.00, "掌穿出，越过镜框边缘（无 i2v 素材，静帧顶，§3.4 17.26-19.26）")
+    still(f"{STILLS}/STILL-10_v2.png", 1.80, "手停在脸侧 3cm")
     a2v("14");  black(0.50, "说完同帧黑")
     black(0.92, "黑场静默")
 
@@ -173,7 +176,12 @@ def main():
     miss = []
     for i, (kind, path, dur, note) in enumerate(plan):
         mark = ""
-        if kind in ("a2v", "vo"):
+        if kind == "vo":
+            vpng, vwav = path
+            if not (vpng and os.path.exists(vpng) and vwav and os.path.exists(vwav)):
+                mark = "  ⚠ 缺素材"
+                miss.append((i, kind, path))
+        elif kind == "a2v":
             if not path or not os.path.exists(path):
                 mark = "  ⚠ 缺文件"
                 miss.append((i, kind, path))
@@ -191,59 +199,80 @@ def main():
 
 
 def render(plan, out_path):
+    """拼片。
+
+    两条硬约束（都是实测踩出来的，2026-12-01）：
+    1. 分段用 PCM 装 .mov，不要 AAC —— AAC 每段带 1024 样本编码器延迟
+       （48k 下 21.3ms），39 段 concat -c copy 会累积成 ~0.8s 音频漂移，
+       后段口型全部错位。AAC 只在成片那一步编一次。
+    2. 每段的**视频帧数与音频样本数必须严格相等** —— 帧数取整到 24fps
+       （nf = round(dur*24)，实际时长 d = nf/24），音频用 apad+atrim 强制
+       补/裁到正好 d 秒。否则每段差几毫秒，40 秒累积又能飘掉 0.3s。
+    """
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     tmp = os.path.join("/Users/gordon/.hermes/cache/scratch", "ep01_v2_parts")
     os.makedirs(tmp, exist_ok=True)
     parts = []
     for i, (kind, path, dur, note) in enumerate(plan):
-        p = os.path.join(tmp, f"p{i:02d}.mp4")
+        p = os.path.join(tmp, f"p{i:02d}.mov")
+        nf = max(1, int(round(dur * 24)))
+        d = nf / 24.0                      # 实际时长：整帧
+        af = f"apad,atrim=start=0:end={d:.6f},asetpts=N/SR/TB"
+        vs = "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,fps=24"
         if kind == "a2v":
-            # 片段自带音轨；裁到 dur，补静音尾
             cmd = [FF, "-y", "-v", "error", "-i", path,
-                   "-t", f"{dur:.3f}", "-vf", "scale=720:1280:force_original_aspect_ratio=increase,"
-                   "crop=720:1280,fps=24",
+                   "-vf", vs, "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                   "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-                   "-t", f"{dur:.3f}", p]
+                   "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
         elif kind == "vo":
-            cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{dur:.3f}", "-i", path,
-                   "-i", path,
-                   "-vf", "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,fps=24",
+            vpng, vwav = path
+            cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{d:.6f}", "-i", vpng,
+                   "-i", vwav,
+                   "-vf", vs, "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                   "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-                   "-shortest", p]
+                   "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
         elif kind == "still":
-            # 静帧段补一条同规格的静音轨：concat 要求每段音轨参数一致，
-            # 否则拼接后音画会逐渐漂。
-            cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{dur:.3f}", "-i", path,
-                   "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo",
-                   "-vf", "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,fps=24",
+            cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{d:.6f}", "-i", path,
+                   "-f", "lavfi", "-t", f"{d:.6f}", "-i", "anullsrc=r=48000:cl=stereo",
+                   "-vf", vs, "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                   "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-                   "-shortest", p]
+                   "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
         else:  # black
             cmd = [FF, "-y", "-v", "error", "-f", "lavfi", "-i",
-                   f"color=c=black:s=720x1280:r=24:d={dur:.3f}",
-                   "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo",
+                   f"color=c=black:s=720x1280:r=24:d={d:.6f}",
+                   "-f", "lavfi", "-t", f"{d:.6f}", "-i", "anullsrc=r=48000:cl=stereo",
+                   "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                   "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-                   "-shortest", p]
+                   "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
-            print(f"  ✗ 段 {i} ({kind}) 渲染失败: {r.stderr[:200]}")
+            print(f"  ✗ 段 {i} ({kind}) 渲染失败: {r.stderr[:300]}")
             return 1
         parts.append(p)
-        print(f"  ✓ {i:02d} {kind:5s} {dur:.2f}s")
+        print(f"  ✓ {i:02d} {kind:5s} {d:.3f}s ({nf}f)")
 
     lst = os.path.join(tmp, "list.txt")
     with open(lst, "w") as f:
         for p in parts:
             f.write(f"file '{p}'\n")
+    cat = os.path.join(tmp, "concat.mov")
     r = subprocess.run([FF, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst,
-                        "-c", "copy", "-movflags", "+faststart", out_path],
-                       capture_output=True, text=True)
+                        "-c", "copy", cat], capture_output=True, text=True)
     if r.returncode != 0:
         print("拼接失败:", r.stderr[:400])
+        return 1
+    # 最终编码：视频流 copy（不重压），音频 PCM → AAC 只编一次（延迟恒定，不再累积）
+    r = subprocess.run([FF, "-y", "-v", "error", "-i", cat,
+                        "-map", "0:v:0", "-map", "0:a:0",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-ar", "48000", "-ac", "2", "-movflags", "+faststart", out_path],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        print("封装失败:", r.stderr[:400])
         return 1
     print(f"\n成片: {out_path}")
     probe = subprocess.run(["/opt/homebrew/bin/ffprobe", "-v", "error", "-show_entries",
