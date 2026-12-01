@@ -236,6 +236,37 @@ def wait_done(jid, limit=5400):
     return None
 
 
+def already_done(key):
+    """history 里是否已有该 key 完成的重渲产物。
+
+    认办法：本脚本提交时 prompt 里带「She never freezes」这句标记，
+    在 history 的 params.prompt 里匹配到它并且 status=done，就算做过。
+    key 靠首帧文件名 + 音频文件名反查（history 里 params.image / params.audio
+    都是上传后的路径，含原文件名后缀）。
+    """
+    item = next((it for it in ITEMS if it[0] == key), None)
+    if not item:
+        return ""
+    _, _, still, wav, _ = item
+    want_img = os.path.basename(still).rsplit(".", 1)[0].replace("-", "_")
+    want_wav = os.path.basename(wav).rsplit(".", 1)[0].replace("-", "_")
+    d = status()
+    for x in (d.get("history") or []):
+        p = x.get("params") or {}
+        if p.get("mode") != "a2v" or p.get("h3_tier") != PARAMS["h3_tier"]:
+            continue
+        if x.get("status") not in ("done", "completed", "success"):
+            continue
+        pr = (p.get("prompt") or "")
+        if "She never freezes" not in pr:
+            continue
+        img = (p.get("image") or "").replace("-", "_")
+        aud = (p.get("audio") or "").replace("-", "_")
+        if want_img in img and want_wav in aud:
+            return x.get("output_path") or ""
+    return ""
+
+
 def own():
     """认领引擎里「现在正在跑的那一个」job，等到出片再落台账。
 
@@ -338,6 +369,13 @@ def main():
         if not wait_idle():
             log("✗ 等 GPU 空闲超时")
             return 1
+        # 每次提交前先对账：history 里已有本段完成的产物就跳过（幂等）。
+        # 这条是给「进程被反复重启后自动重跑」用的 —— 没有它，每次重跑
+        # 都会从第一段开始重新提交，白烧一遍 GPU。
+        pre = already_done(k)
+        if pre:
+            log(f"= {k} 已有产物，跳过提交（{pre[-40:]}）")
+            continue
         jid, err = submit(st, wv, pr, label=f"{k}-{name}")
         if not jid:
             log(f"✗ {k} 提交失败: {err}")
