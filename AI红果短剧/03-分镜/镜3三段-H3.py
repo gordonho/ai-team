@@ -272,10 +272,11 @@ def main():
     if not wait_idle():
         print("❌ 等待超时，未提交"); return 2
 
-    for s in SEGS:
-        if s.get("skip"):
-            print("\n--- [%s] %s · 跳过（剪辑稿=静帧，不跑 i2v）---" % (s["key"], s["name"]), flush=True)
-            continue
+    want = sys.argv[2:]
+    todo = [s for s in SEGS if (not want or s["key"] in want) and not s.get("skip")]
+    if want:
+        print("\n=== 只跑：%s ===" % ", ".join(want))
+    for s in todo:
         print("\n--- [%s] %s ---" % (s["key"], s["name"]), flush=True)
         jid, err = submit(os.path.join(STILLS, s["still"]), s["prompt"])
         if not jid:
