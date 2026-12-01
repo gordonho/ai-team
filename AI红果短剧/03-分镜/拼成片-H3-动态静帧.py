@@ -33,7 +33,9 @@ I2V = {
     "01":  os.path.join(OUT_I2V, "段01_开场整理领口_i2v_draft3s.mp4"),
     "02":  os.path.join(OUT_I2V, "段02_镜1倒影抬头_i2v_draft3s.mp4"),
     "11":  os.path.join(OUT_I2V, "段11_镜3笑僵_i2v_draft3s.mp4"),
-    "09":  os.path.join(OUT_I2V, "段09_镜3抬手贴镜_i2v_draft3s.mp4"),
+    # 09 用慢版重渲（j-1a23133062e-027）：旧版帧差峰值 5.26、大小交替（抖碎）；
+    # 慢版峰值 1.98、曲线平滑单调，帧 41 后基本静止。手部区域清晰度还略高（12.9 vs 11.6）。
+    "09":  os.path.join(OUT_I2V, "段09_镜3抬手贴镜_i2v_draft3s_slow.mp4"),
     "10a": os.path.join(OUT_I2V, "段10a_镜3掌穿出_i2v_draft3s.mp4"),
 }
 FF = "/opt/homebrew/bin/ffmpeg"
