@@ -107,11 +107,13 @@ def upload(field, path):
         return ""
 
 
-def submit(still_path, prompt):
+def submit(still_path, prompt, shot_key=""):
     sp = upload("image", still_path)
     if not sp:
         return "", "UPLOAD_FAIL"
     f = dict(PARAMS); f["image"] = sp; f["prompt"] = prompt
+    if shot_key:
+        f["shot_key"] = shot_key
     body = urllib.parse.urlencode(f).encode()
     req = urllib.request.Request(API + "/queue/add", data=body,
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
@@ -282,7 +284,7 @@ def main():
         d = status()
         if d.get("running"):
             print("  ⚠ GPU 正忙（%s），冒烟仍可提交但会排队" % (d.get("current") or {}).get("id"))
-        jid, err = submit(os.path.join(STILLS, s["still"]), s["prompt"])
+        jid, err = submit(os.path.join(STILLS, s["still"]), s["prompt"], s.get("key", ""))
         if not jid:
             print("  ❌ 提交失败：%s" % err); return 2
         print("  job_id %s" % jid)
@@ -329,7 +331,7 @@ def main():
         print("\n=== 只跑：%s ===" % ", ".join(want))
     for s in todo:
         print("\n--- [%s] %s ---" % (s["key"], s["name"]), flush=True)
-        jid, err = submit(os.path.join(STILLS, s["still"]), s["prompt"])
+        jid, err = submit(os.path.join(STILLS, s["still"]), s["prompt"], s.get("key", ""))
         if not jid:
             print("  ❌ 提交失败：%s" % err); continue
         print("  job_id %s" % jid)
