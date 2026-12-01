@@ -56,6 +56,16 @@ JUNCTIONS = [
     ("镜2→镜3", 1, 814),
     ("镜3→黑场", 2, 1403),
 ]
+# 镜头内部还有一处必须加转场：镜3 的 a2v 句5（段32）与 i2v 抬手贴镜（段33）
+# 之间。ican 18:57 原话：「剪辑两段视频交接地方应该有个转场，要不会有凭证
+# 静态图片显示在那里」—— 指的就是这里：a2v 段末帧停住 + i2v 段首帧又从
+# 静止起势，两段一拼会钉住两张几乎一样的静止画面，读起来像卡了张图。
+# 帧号按 拼成片-H3-动态静帧.py 的实际时间轴累计：镜3 起点 814 +
+# 1.00+1.00+34(句1 1.42s)+24+36(句2 1.50s)+24+36(句3 1.50s)+26+23(句4 0.96s)
+# +36(笑僵 i2v 1.50s)+86(句5 3.58s) = 1158。
+INTRA_JUNCTIONS = [
+    ("镜3 句5→抬手贴镜", 1158, 0.30),
+]
 FPS = 24
 
 
@@ -149,14 +159,67 @@ def build_xfade(chunks, out_path, n_trans):
     return offsets
 
 
+def run_intra(args):
+    """镜内转场：把「句5 a2v 末端」与「抬手贴镜 i2v 起点」交叉淡化。
+
+    只做这一处，不碰三个镜头边界（那三处已在 v5 做过，且 B 侧是静帧/黑场）。
+    产出与输入等长：A 侧末段被吃掉 TRANS，B 侧头 TRANS 被吃进混合区，
+    总长不变，音轨不裁 —— 因为这里 B 侧是有内容的 i2v，裁头会切掉起势。
+    """
+    src, out = args.src, args.out
+    T = INTRA_JUNCTIONS[0][2]
+    f1 = INTRA_JUNCTIONS[0][1]
+    info = probe(src)
+    total = int(info["streams"][0]["nb_frames"])
+    print(f"=== 镜内转场 {INTRA_JUNCTIONS[0][0]} @帧 {f1} ===")
+    print(f"  底片 {total} 帧 / {float(info['format']['duration']):.3f}s")
+
+    d = args.work + "_intra"
+    os.makedirs(d, exist_ok=True)
+    a_p = os.path.join(d, "a.mov"); b_p = os.path.join(d, "b.mov")
+    n_a, n_b = f1, total - f1
+    base = [FF, "-y", "-v", "error", "-i", src,
+            "-vf", f"scale=720:1280,fps={FPS},format=yuv420p,setsar=1",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]
+    r1 = sh(base + ["-ss", "0", "-frames:v", str(n_a), "-t", f"{n_a/FPS:.6f}",
+                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", a_p])
+    r2 = sh(base + ["-ss", f"{n_a/FPS:.6f}", "-frames:v", str(n_b), "-t", f"{n_b/FPS:.6f}",
+                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", b_p])
+    if r1.returncode or r2.returncode:
+        print("✗ 切段失败", (r1.stderr or r2.stderr)[:400]); return 1
+    print(f"  A 段 {n_a} 帧 / B 段 {n_b} 帧")
+
+    # xfade offset = A 段时长 - T；音频 A 全留 + B 全留（不裁，总长保持）
+    fc = (f"[0:v]settb=AVTB[v0];[1:v]settb=AVTB[v1];"
+          f"[v0][v1]xfade=transition=fade:duration={T}:offset={n_a/FPS - T:.6f}[vout];"
+          f"[0:a][1:a]acrossfade=d={T:.3f}:c1=tri:c2=tri[aout]")
+    cmd = [FF, "-y", "-v", "error", "-i", a_p, "-i", b_p,
+           "-filter_complex", fc, "-map", "[vout]", "-map", "[aout]",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+           "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+           "-movflags", "+faststart", out]
+    r = sh(cmd)
+    if r.returncode:
+        print("✗ xfade 失败:", r.stderr[:800]); return 1
+    o = probe(out)
+    print(f"  结果 {int(o['streams'][0]['nb_frames'])} 帧 / "
+          f"{float(o['format']['duration']):.3f}s  (底片 {float(info['format']['duration']):.3f}s)")
+    print(f"  {out}")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--src", default=os.path.join(ROOT, "05-成片", "EP01_第一集_v3_动.mp4"))
-    ap.add_argument("--out", default=os.path.join(ROOT, "05-成片", "EP01_第一集_v4_转场.mp4"))
+    ap.add_argument("--src", default=os.path.join(ROOT, "05-成片", "EP01_第一集_v9_动效.mp4"))
+    ap.add_argument("--out", default=os.path.join(ROOT, "05-成片", "EP01_第一集_v10_转场.mp4"))
+    ap.add_argument("--intra", action="store_true", help="只做镜内那处转场（句5→抬手贴镜）")
     ap.add_argument("--smoke", action="store_true", help="只做前两个 junction 的冒烟测试")
     ap.add_argument("--work", default=os.path.join(SCR, "xfade_work"))
     args = ap.parse_args()
 
+    if args.intra:
+        run_intra(args)
+        return 0
     cuts = JUNCTIONS[:2] if args.smoke else JUNCTIONS
     n_trans = len(cuts)
 
