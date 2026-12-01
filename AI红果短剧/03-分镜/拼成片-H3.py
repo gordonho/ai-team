@@ -61,6 +61,23 @@ def wav_dur(path):
         return 0.0
 
 
+def clip_dur(path):
+    """产物实际时长（ffprobe）。
+
+    H3 的 a2v 段是按**音频实际长度**出片的，不是按提交的 a2v_frames
+    （job-005 提交 124 帧，实际只出 36 帧/1.50 秒）。所以时间轴必须逐条
+    ffprobe 实测，不能拿 WAV 长度、更不能按固定 5 秒排。
+    """
+    try:
+        out = subprocess.run(
+            ["/opt/homebrew/bin/ffprobe", "-v", "error", "-show_entries",
+             "format=duration", "-of", "csv=p=0", path],
+            capture_output=True, text=True).stdout.strip()
+        return float(out) if out else 0.0
+    except Exception:
+        return 0.0
+
+
 def build_plan(clips):
     """返回 [(kind, path_or_key, dur, note)]，时长按剪辑稿 §3"""
     P = []
@@ -69,7 +86,8 @@ def build_plan(clips):
         c = clips.get(key)
         if not c or not os.path.exists(c):
             return False
-        d = dur if dur else wav_dur_for(key)
+        # 时长取产物实测值（ffprobe），WAV 长度只作兜底
+        d = dur if dur else (clip_dur(c) or wav_dur_for(key))
         P.append(("a2v", c, d, key))
         return True
 

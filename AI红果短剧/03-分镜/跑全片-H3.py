@@ -57,6 +57,12 @@ PROMPT_3 = ("Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow
 S = os.path.join(ROOT, "03-分镜", "stills", "out")
 A = os.path.join(ROOT, "04-音频", "EP01")
 
+# 镜2 的两条同事画外音：按剪辑稿走「静帧 + 画外音、嘴闭合」，
+# 不做 a2v 渲染（嘴动是错的）。成片拼接时用 vo 段。
+VO_KEYS = {"5", "7"}
+
+PROMPTS = {"1": PROMPT_1, "2": PROMPT_2, "3": PROMPT_3}
+
 # key | 标签 | 首帧 | WAV | prompt 组
 ITEMS = [
     ("1",  "镜1句1",   f"{S}/STILL-01_v1.png", f"{A}/校准-我丈夫死了四天-13字.wav", "1"),
@@ -170,6 +176,14 @@ def _same_audio(engine_audio, wav_path):
 def adopt_existing(done_keys):
     """扫描引擎 history/queue/current，把属于本脚本条目的 job 认领下来。
 
+    认领一律按 job_id 走：面板的产物文件名是按 prompt 自动生成的，跟 job_id
+    没有任何对应关系（句1 的两个产物文件名就完全看不出谁是谁），所以认领完
+    必须从 /status 的 history 记录里取 output_path，绝不靠文件名匹配。
+
+    同一个 key 可能有多个候选（句1 就有 job-053 和 job-004 两条），所以还要
+    校验 prompt 完全一致：job-004 的 prompt 里带了 <d>[English] 对白标签，
+    是另一种渲染条件（引擎自合成语音那一路），不是同一条的第二个产物。
+
     返回 {key: job} —— done 的直接进台账，running/queued 的由主循环等它。
     """
     out = {}
@@ -178,6 +192,13 @@ def adopt_existing(done_keys):
     for k, lb, st, wv, pg in ITEMS:
         if k in done_keys:
             continue
+        if k in VO_KEYS:
+            # 镜2 两条同事画外音按剪辑稿走「静帧+画外音、嘴闭合」，
+            # 引擎侧就算有同音频的 job 也不该进这条流水线的台账
+            # （历史里那两条是 ltx 引擎的旧产物，不是 H3 a2v）。
+            continue
+        want = (PROMPTS.get(pg) or "").strip()
+        cands = []
         for j in jobs:
             if not j:
                 continue
@@ -186,12 +207,21 @@ def adopt_existing(done_keys):
                 continue
             if not _same_audio(p.get("audio"), wv):
                 continue
-            out[k] = j
-            if j.get("status") == "done" and j.get("output_path"):
-                with open(LEDGER, "a", encoding="utf-8") as f:
-                    f.write(f"{k}|{lb}|{j.get('id')}|done|{j.get('output_path')}\n")
-                done_keys.add(k)
-            break
+            if want and (p.get("prompt") or "").strip() != want:
+                log(f"⤼ {k} 候选 {j.get('id')} 的 prompt 与本脚本不一致"
+                    f"（不是同一条的渲染条件），不认领")
+                continue
+            cands.append(j)
+        if not cands:
+            continue
+        done = [j for j in cands if j.get("status") == "done" and j.get("output_path")]
+        pool = done if done else cands
+        j = max(pool, key=lambda x: x.get("queued_at") or "")
+        out[k] = j
+        if j.get("status") == "done" and j.get("output_path"):
+            with open(LEDGER, "a", encoding="utf-8") as f:
+                f.write(f"{k}|{lb}|{j.get('id')}|done|{j.get('output_path')}\n")
+            done_keys.add(k)
     return out
 
 
@@ -230,9 +260,12 @@ def main():
     adopted = adopt_existing(done_keys)
     if adopted:
         log(f"认领引擎侧已有 job: {adopted}")
-    prompts = {"1": PROMPT_1, "2": PROMPT_2, "3": PROMPT_3}
+    prompts = PROMPTS
     for k, lb, st, wv, pg in ITEMS:
         if want and k not in want:
+            continue
+        if k in VO_KEYS:
+            log(f"⤼ {k} {lb} 是画外音（静帧+画外音、嘴闭合），不需要 a2v 渲染")
             continue
         if k in done_keys:
             log(f"⤼ {k} {lb} 已有成品，跳过")
