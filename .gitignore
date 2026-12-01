@@ -7,3 +7,5 @@ videos/
 AI红果短剧/03-分镜/流水线日志/pipeline.log
 AI红果短剧/03-分镜/流水线日志/h3-*.log
 AI红果短剧/03-分镜/流水线日志/submitted.txt
+__pycache__/
+*.pyc
