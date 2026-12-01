@@ -26,7 +26,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTDIR = os.path.join(ROOT, "05-成片")
 STILLS = os.path.join(ROOT, "03-分镜", "stills", "out")
 AUDIO = os.path.join(ROOT, "04-音频", "EP01")
-LEDGER = os.path.join(ROOT, "03-分镜", "流水线日志", "h3-台账-Hermes.txt")
+LEDGER = os.path.join(ROOT, "03-分镜", "流水线日志", "a2v-重渲-台账.txt")
+OUT_I2V = "/Users/gordon/clawd/media/out"
+# i2v 动态段交付副本（720x1280 原生、无音轨）
+I2V = {
+    "01":  os.path.join(OUT_I2V, "段01_开场整理领口_i2v_draft3s.mp4"),
+    "02":  os.path.join(OUT_I2V, "段02_镜1倒影抬头_i2v_draft3s.mp4"),
+    "11":  os.path.join(OUT_I2V, "段11_镜3笑僵_i2v_draft3s.mp4"),
+    # 09 用慢版重渲（j-1a23133062e-027）：旧版帧差峰值 5.26、大小交替（抖碎）；
+    # 慢版峰值 1.98、曲线平滑单调，帧 41 后基本静止。手部区域清晰度还略高（12.9 vs 11.6）。
+    "09":  os.path.join(OUT_I2V, "段09_镜3抬手贴镜_i2v_draft3s_slow.mp4"),
+    "10a": os.path.join(OUT_I2V, "段10a_镜3掌穿出_i2v_draft3s.mp4"),
+}
 FF = "/opt/homebrew/bin/ffmpeg"
 
 # 台账里 job → 产物路径
@@ -88,21 +99,29 @@ def build_plan(clips):
             return False
         # 时长取产物实测值（ffprobe），WAV 长度只作兜底
         d = dur if dur else (clip_dur(c) or wav_dur_for(key))
-        P.append(("a2v", c, d, key))
+        P.append(("a2v", c, d, key, 0.0))
         return True
 
+    def i2v(path, dur, note, start=0.0):
+        """i2v 动态段：H3 产物 720x1280 原生、无音轨，靠 anullsrc 垫静音。
+        时长按 nf/24 整帧算，不拿源片 3.0417s 直接用 —— 时间轴是算的，不是量的。
+        start：从源片第几秒起取。前 0.8–1.0s 是引擎的起势（几乎静止，
+        动作还没起来），直接取 0 会剪出一段「先不动再突然动」。
+        起始点决定「动作在坑位里落在哪一帧」，所以必须显式给出。"""
+        P.append(("i2v", path, dur, note, start))
+
     def still(png, dur, note):
-        P.append(("still", png, dur, note))
+        P.append(("still", png, dur, note, 0.0))
 
     def black(dur, note="黑场"):
-        P.append(("black", None, dur, note))
+        P.append(("black", None, dur, note, 0.0))
 
     # ---------- 镜 1 · 18.00s ----------
     # 0.00-1.60 i2v 整理领口（无台词）→ 暂无 i2v 素材，用 STILL-01 静帧顶
-    still(f"{STILLS}/STILL-01_v1.png", 1.60, "镜1 开场（整理领口，静帧顶）")
+    i2v(I2V["01"], 1.60, "镜1 开场整理领口（i2v draft3s，源 0.90s 起取 38 帧）", 0.90)
     a2v("1");   still(f"{STILLS}/STILL-01_v1.png", 0.80, "停 0.80")
     a2v("2");   still(f"{STILLS}/STILL-01_v1.png", 1.20, "停 1.20")
-    a2v("3");   still(f"{STILLS}/STILL-02_v2.png", 2.00, "倒影晚半拍抬头（STILL-02 推镜）")
+    a2v("3");   i2v(I2V["02"], 2.00, "倒影晚半拍抬头（i2v draft3s，源 1.05s 起取 48 帧）", 1.05)
     a2v("4a");  still(f"{STILLS}/STILL-04A_v1.png", 0.60, "气口 0.60")
     a2v("4b");  still(f"{STILLS}/STILL-04A_v1.png", 0.26, "切点 0.26")
 
@@ -112,12 +131,12 @@ def build_plan(clips):
     # ⚠ vo 的 path 必须是 (静帧, WAV) 二元组：画外音是「一张静帧顶着 WAV」，
     #   不是把 WAV 当视频输入（WAV 没有视频流，-loop 1 会直接失败）。
     _vo5 = f"{AUDIO}/speech_20261130_171400_实测-镜2句1.wav"
-    P.append(("vo", (f"{STILLS}/STILL-05.png", _vo5), wav_dur(_vo5), "镜2句1 同事画外（静帧+画外音）"))
+    P.append(("vo", (f"{STILLS}/STILL-05.png", _vo5), wav_dur(_vo5), "镜2句1 同事画外（静帧+画外音）", 0.0))
     still(f"{STILLS}/STILL-05.png", 0.80, "停 0.80")
     still(f"{STILLS}/STILL-05.png", 0.70, "空 0.70（慢半拍）")
     a2v("6");   still(f"{STILLS}/STILL-05.png", 1.20, "停 1.20")
     _vo7 = f"{AUDIO}/speech_20261130_171403_实测-镜2句3.wav"
-    P.append(("vo", (f"{STILLS}/STILL-05.png", _vo7), wav_dur(_vo7), "镜2句3 同事画外（静帧+画外音）"))
+    P.append(("vo", (f"{STILLS}/STILL-05.png", _vo7), wav_dur(_vo7), "镜2句3 同事画外（静帧+画外音）", 0.0))
     still(f"{STILLS}/STILL-05.png", 0.60, "停 0.60")
     a2v("8");   still(f"{STILLS}/STILL-05.png", 2.00, "纯留白 2.00")
     still(f"{STILLS}/STILL-05.png", 0.50, "切点 0.50（直接切黑）")
@@ -128,9 +147,9 @@ def build_plan(clips):
     a2v("9");   still(f"{STILLS}/STILL-08_v2.png", 1.00, "停 1.00")
     a2v("10");  still(f"{STILLS}/STILL-09_v1.png", 1.00, "停 1.00")
     a2v("11");  still(f"{STILLS}/STILL-09_v1.png", 1.10, "停 1.10")
-    a2v("12");  still(f"{STILLS}/STILL-11.png", 1.70, "笑僵在脸上（STILL-11 正式版）")
-    a2v("13");  still(f"{STILLS}/STILL-10_v2.png", 1.50, "抬手贴镜面（无 i2v 素材，静帧顶，§3.4 15.76-17.26）")
-    still(f"{STILLS}/STILL-10_v2.png", 2.00, "掌穿出，越过镜框边缘（无 i2v 素材，静帧顶，§3.4 17.26-19.26）")
+    a2v("12");  i2v(I2V["11"], 1.50, "笑僵在脸上（i2v draft3s，源 0.90s 起取 36 帧）", 0.90)
+    a2v("13");  i2v(I2V["09"], 1.50, "抬手，掌心贴镜面内侧（i2v draft3s，源 0.10s 起取 36 帧，§3.4 15.76-17.26）", 0.10)
+    i2v(I2V["10a"], 1.50, "掌穿出，越过镜框边缘（i2v draft3s，源 0.55s 起取 36 帧，§3.4 17.26-19.26）", 0.55)
     still(f"{STILLS}/STILL-10_v2.png", 1.80, "手停在脸侧 3cm")
     a2v("14");  black(0.50, "说完同帧黑")
     black(0.92, "黑场静默")
@@ -171,17 +190,18 @@ def main():
         _WAV_BY_KEY[k] = wav_dur(v)
 
     plan = build_plan(clips)
-    total = sum(d for _, _, d, _ in plan)
+    total = sum(ent[2] for ent in plan)
     print(f"=== EP01 v2 (H3) 时间轴：{len(plan)} 段，总时长 {total:.2f}s ===")
     miss = []
-    for i, (kind, path, dur, note) in enumerate(plan):
+    for i, ent in enumerate(plan):
+        kind, path, dur, note = ent[0], ent[1], ent[2], ent[3]
         mark = ""
         if kind == "vo":
             vpng, vwav = path
             if not (vpng and os.path.exists(vpng) and vwav and os.path.exists(vwav)):
                 mark = "  ⚠ 缺素材"
                 miss.append((i, kind, path))
-        elif kind == "a2v":
+        elif kind in ("a2v", "i2v"):
             if not path or not os.path.exists(path):
                 mark = "  ⚠ 缺文件"
                 miss.append((i, kind, path))
@@ -235,7 +255,10 @@ def render(plan, out_path):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     tmp = os.path.join("/Users/gordon/.hermes/cache/scratch", "ep01_v2_parts_oa")
     os.makedirs(tmp, exist_ok=True)
-    TRANS = 0.333
+    # 全局叠化时长：ican 2026-12-01 19:15 拍板「按建议走应急版」——
+    # 每个衔接点 0.4s 交叉淡化，代价是总长缩短约 31×0.4/2≈6s。
+    # 环境变量 XFADE 可覆盖（0 表示硬切）。
+    TRANS = float(os.environ.get("XFADE", "0.333"))
     # 转场会让总长缩短：每个 xfade 吃掉 TRANS/2 的重叠，两端各半。
     # 所以每段（除最后一段）多渲 TRANS/2 的余量，拼接后总长仍等于剪辑稿。
     no_trans = os.environ.get("NO_TRANS") == "1"
@@ -249,7 +272,8 @@ def render(plan, out_path):
     # NO_TRANS 时不补 pad（没有转场要抵消）
     pad = {i: (0.0 if no_trans else (TRANS if i in trans_at else 0.0)) for i in range(len(plan))}
     parts = []
-    for i, (kind, path, dur, note) in enumerate(plan):
+    for i, ent in enumerate(plan):
+        kind, path, dur, note = ent[0], ent[1], ent[2], ent[3]
         p = os.path.join(tmp, f"p{i:02d}.mov")
         nf = max(1, int(round((dur + pad[i]) * 24)))
         d = nf / 24.0                      # 实际时长：整帧（含转场余量）
@@ -277,6 +301,17 @@ def render(plan, out_path):
             cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{d:.6f}", "-i", vpng,
                    "-i", vwav,
                    "-vf", still_vf(nf, d), "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-af", af,
+                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                   "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
+        elif kind == "i2v":
+            # 源片 73 帧/3.0417s，目标 nf 帧。短则 tpad 克隆末帧，长则 trim。
+            # i2v 没有音轨，用 anullsrc 垫，保证每段「帧数=样本数」不变式。
+            st = float(ent[4] or 0.0)
+            cmd = [FF, "-y", "-v", "error", "-ss", f"{st:.4f}", "-i", path,
+                   "-f", "lavfi", "-t", f"{d:.6f}", "-i", "anullsrc=r=48000:cl=stereo",
+                   "-vf", f"{vs},tpad=stop_mode=clone:stop_duration={d:.3f}",
+                   "-frames:v", str(nf),
                    "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
@@ -322,7 +357,8 @@ def render(plan, out_path):
             return 1
     else:
         durs = []
-        for i, (kind, path, dur, note) in enumerate(plan):
+        for i, ent in enumerate(plan):
+            kind, path, dur, note = ent[0], ent[1], ent[2], ent[3]
             durs.append(max(1, int(round((dur + pad[i]) * 24))) / 24.0)
         cmd = [FF, "-y", "-v", "error"]
         for pp in parts:
