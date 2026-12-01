@@ -238,13 +238,16 @@ def render(plan, out_path):
     TRANS = 0.333
     # 转场会让总长缩短：每个 xfade 吃掉 TRANS/2 的重叠，两端各半。
     # 所以每段（除最后一段）多渲 TRANS/2 的余量，拼接后总长仍等于剪辑稿。
-    trans_at = [i for i in range(len(plan) - 1)
-                if plan[i][0] != "black" and plan[i + 1][0] != "black"]
+    no_trans = os.environ.get("NO_TRANS") == "1"
+    trans_at = [] if no_trans else [
+        i for i in range(len(plan) - 1)
+        if plan[i][0] != "black" and plan[i + 1][0] != "black"]
     # 每个 xfade 让总长净减 TRANS（转场区重叠）。要让拼接后总长仍等于剪辑稿，
     # 给每段补回 TRANS 的余量：补在**前一段**（转场发生处），最后一段不补。
     # 补出来的余量靠分段时的 tpad（克隆末帧）实现 —— a2v 源片短，-frames:v
     # 给不满 nf 帧，必须用 tpad 补。
-    pad = {i: (TRANS if i in trans_at else 0.0) for i in range(len(plan))}
+    # NO_TRANS 时不补 pad（没有转场要抵消）
+    pad = {i: (0.0 if no_trans else (TRANS if i in trans_at else 0.0)) for i in range(len(plan))}
     parts = []
     for i, (kind, path, dur, note) in enumerate(plan):
         p = os.path.join(tmp, f"p{i:02d}.mov")
@@ -299,6 +302,10 @@ def render(plan, out_path):
         parts.append(p)
         print(f"  ✓ {i:02d} {kind:5s} {d:.3f}s ({nf}f)")
 
+    # --no-trans：跳过 xfade，只渲分段 + 硬切 concat，产出「底片」。
+    # 底片留给加转场-H3.py 单独加镜间过渡（那边只做 3 处镜级过渡，
+    # 音频只裁 B 侧不交叉淡化，台词零损失 —— 全片 36 处叠化会把每句
+    # 台词头尾都淡化掉，是错的）。
     # --- 镜头过渡：xfade 链式叠化（Owner 批「没有镜头的切换跟过渡」）---
     # 硬切 concat 观感生硬。每个切点给一段 8 帧（0.333s）叠化。
     # 黑场前后不叠化（黑场本来就是硬切语义）。
