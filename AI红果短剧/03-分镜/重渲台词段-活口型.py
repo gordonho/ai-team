@@ -226,6 +226,11 @@ def wait_done(jid, limit=5400):
         for key in ("recent", "done", "completed"):
             for x in (d.get(key) or []):
                 if x and x.get("id") == jid:
+                    # ⚠ current/queue 里的对象没有 output 字段，产物路径在
+                    # history 的 output_path。两处都要看，否则台账记空路径。
+                    if not (x.get("output") or x.get("result")):
+                        x = dict(x)
+                        x["output"] = x.get("output_path") or x.get("raw_path") or ""
                     return x
         return {"id": jid, "state": "left_queue"}
     return None
