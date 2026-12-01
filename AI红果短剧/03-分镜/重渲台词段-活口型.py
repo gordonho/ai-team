@@ -236,10 +236,51 @@ def wait_done(jid, limit=5400):
     return None
 
 
+def adopt(picks):
+    """认领模式：账本里已 submitted/未落成果的 job，回查引擎当前状态并补齐记录。
+
+    用途：脚本进程被杀后重跑，不让已提交的 job 变成孤儿（否则会重复提交、
+    白烧一遍 GPU）。
+    """
+    if not os.path.exists(LEDGER):
+        log("账本为空")
+        return 0
+    recs = [json.loads(l) for l in open(LEDGER, encoding="utf-8") if l.strip()]
+    done = {r["key"] for r in recs if r.get("size")}
+    pend = [r for r in recs if r.get("state") == "submitted" and r["key"] not in done]
+    if picks:
+        pend = [r for r in pend if r["key"] in picks]
+    log(f"待认领 {len(pend)} 个: {[r['key'] + '/' + r['jid'] for r in pend]}")
+    d = status()
+    hist = {x.get("id"): x for x in (d.get("history") or [])}
+    cur = d.get("current") or {}
+    q = {x.get("id"): x for x in (d.get("queue") or [])}
+    for r in pend:
+        jid = r["jid"]
+        x = hist.get(jid) or (cur if cur.get("id") == jid else None) or q.get(jid)
+        if not x:
+            log(f"  {r['key']} {jid} 引擎里找不到（history 保留 50 条，可能已被挤掉）")
+            continue
+        st = x.get("status") or x.get("state") or "?"
+        out = x.get("output_path") or x.get("raw_path") or ""
+        size = os.path.getsize(out) if out and os.path.exists(out) else 0
+        log(f"  {r['key']} {jid} status={st} size={size} {out[-40:] if out else ''}")
+        if size:
+            rec = dict(r); rec.update({"state": "done", "size": size,
+                                       "output": out, "output_real": os.path.realpath(out),
+                                       "adopted": True})
+            with open(LEDGER, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    return 0
+
+
 def main():
     argv = sys.argv[1:]
     mode = argv[0] if argv else "dry"
     picks = set(argv[1:])
+
+    if mode == "adopt":
+        return adopt(picks)
 
     items = [it for it in ITEMS if (not picks or it[0] in picks)]
     log(f"=== 重渲台词段 {len(items)} 段  mode={mode}  tier={PARAMS['h3_tier']} ===")
@@ -270,6 +311,12 @@ def main():
             log("冒烟通过（参数全部回显正确），立刻 stop")
             curl(["-X", "POST", f"{API}/stop?id={jid}"], 30)
             return 0
+
+        # 提交成功即落一条 ADOPT 记录：这样即使本进程被容器回收（实测出现过），
+        # 也有「已提交哪些 job、用什么参数」的落盘证据，重跑前先跑 adopt 模式认领。
+        with open(LEDGER, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"key": k, "name": name, "jid": jid, "state": "submitted",
+                                "tier": PARAMS["h3_tier"]}, ensure_ascii=False) + "\n")
 
         t0 = time.time()
         res = wait_done(jid)
