@@ -9,3 +9,16 @@
 5. /speech/generate 是 TTS 专用入口，字段 text/language/voice/speed/seed/wait，
    不走 /queue/add（走 /queue/add 会回落成 LTX 文生视频）。
 6. 提交任何任务后必须回读 /status 核对 engine/mode，这是唯一的失败可见点。
+
+=== 【定论 2026-12-01 11:10 ican 确认】以后 H3 生成音视频的固定做法 ===
+ican 亲眼看片确认：口型和声音对得上，没有问题。以后一律照此执行。
+1. 引擎必须 engine=h3 / mode=a2v。回落成 ltx 就是没发音视频，判废。
+2. /queue/add 只认 application/x-www-form-urlencoded，提交后必须回读 /status 校验 engine。
+3. 参数：h3_tier=draft_5s、h3_quality=draft、h3_length=5s、h3_orientation=portrait、
+   h3_upscale=fit_720p、frames=124、a2v_scene_sound=off。
+4. /upload 字段名 image= / audio=，成功后引擎会加时间戳前缀，认领要按 job_id 走
+   /status history 的 output_path，不能靠文件名匹配。
+5. H3 a2v 按音频实际长度出片，不按 a2v_frames。拼片时间轴必须逐条 ffprobe 量实测时长。
+6. 口型验收以人眼为准。程序化判据（Haar 脸框 + 亮度/露齿阈值）不可靠：脸框抖动会让
+   ROI 滑到亮背景，整块被误判成露齿（实测 job-053 第 10 帧从 23 跳到 5266），
+   产生的强相关是假相关。脚本只作记录，不作放行依据。
