@@ -355,6 +355,10 @@ def main():
         return own()
 
     items = [it for it in ITEMS if (not picks or it[0] in picks)]
+    if mode == "rest":
+        items = [it for it in ITEMS if not already_done(it[0])]
+        mode = "go"
+        log(f"rest 模式：跳过已完成的，还剩 {len(items)} 段")
     log(f"=== 重渲台词段 {len(items)} 段  mode={mode}  tier={PARAMS['h3_tier']} ===")
     for k, name, st, wv, _ in items:
         ok = os.path.exists(st) and os.path.exists(wv)
