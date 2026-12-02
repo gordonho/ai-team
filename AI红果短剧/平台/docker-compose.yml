@@ -28,7 +28,7 @@ services:
       PLATFORM_HOST: "0.0.0.0"
       PLATFORM_PORT: "8080"
       PHOSPHENE_API: "${PHOSPHENE_API:-http://host.docker.internal:8932}"
-      COMFY_API: "${COMFY_API:-http://host.docker.internal:8188}"
+      COMFY_API: "${COMFY_API:-http://host.docker.internal:8189}"
     volumes:
       # 事实源与派生产物
       # 注意：本 compose 文件在 平台/ 下，相对路径以 平台/ 为基准。
