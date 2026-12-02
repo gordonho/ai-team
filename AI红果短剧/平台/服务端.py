@@ -441,6 +441,127 @@ def segments():
     return segs, total
 
 
+# ---------------- 时间轴剪辑（人工编辑 → episode.json → 派生镜头表） ----------------
+def _flat_segments(ep):
+    """从 episode.json 展平所有段，按 start_frame 排序。"""
+    segs = []
+    for sh in ep.get("shots") or []:
+        segs.extend(sh.get("segments") or [])
+    segs.sort(key=lambda s: s.get("start_frame", 0))
+    return segs
+
+
+def _renumber_segments(segs):
+    """从 0 起按 frames 重新编号 start_frame/end_frame，保证帧连续。"""
+    pos = 0
+    for s in segs:
+        fr = int(s.get("frames", 0))
+        if fr < 1:
+            raise ValueError(f"段 {s.get('id')} 的帧数必须 ≥1（现为 {fr}）")
+        s["start_frame"] = pos
+        s["end_frame"] = pos + fr - 1
+        s["frames"] = fr
+        pos = s["end_frame"] + 1
+    return pos
+
+
+def _write_flat_back(ep, segs):
+    """把展平的段按 shot 分回 episode.json 的各个 shot（挂到该镜第一个持有段的 shot）。"""
+    by_shot = {}
+    for s in segs:
+        by_shot.setdefault(str(s.get("shot")), []).append(s)
+    for sh in ep.get("shots") or []:
+        sid = str(sh.get("scene_id") if sh.get("scene_id") is not None else sh.get("key"))
+        # 每个 scene 只让第一句持有段，其余置空（与 merge_segments 的约定一致）
+        if sid in by_shot:
+            sh["segments"] = by_shot.pop(sid)
+        else:
+            sh["segments"] = []
+    ep["timeline"] = {"scenes": ep.get("timeline", {}).get("scenes", []),
+                      "total_frames": sum(int(s.get("frames", 0)) for s in segs),
+                      "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
+    ep.setdefault("segments_note", "由平台时间轴剪辑编辑；段 id 为执行视角绝对帧位")
+    return ep
+
+
+def _derive_shot_table(ep, segs, total):
+    """episode.json → 镜头表（派生产物）。不硬编码集名，通用当前上下文。"""
+    code = CURRENT["episode"] or EP_NAME
+    old = shot_table()
+    table = {
+        "schema": old.get("schema", "ep01-shot-table/1"),
+        "derived": True,
+        "do_not_edit": "此文件由 episode.json 派生（平台时间轴剪辑/引擎派生），请勿手改。要改镜头改 episode.json。",
+        "derived_from": str(ep_json_path().relative_to(ROOT)) if ep_json_path().is_relative_to(ROOT) else str(ep_json_path()),
+        "generated_by": "平台服务端.py 时间轴剪辑",
+        "episode": (ep.get("episode") or {}).get("id") or code,
+        "fps": (ep.get("spec") or {}).get("render_fps", FPS),
+        "total_frames": total,
+        "total_seconds": round(total / float(FPS), 4),
+        "authority": ep.get("authority", {}),
+        "index_convention": ep.get("index_convention", {}),
+        "accept_thresholds": ep.get("accept_thresholds", {}),
+        "accept_profiles": ep.get("accept_profiles", {}),
+        "gaps": ep.get("gaps", {}),
+        "stills_registry": ep.get("stills_registry", {}),
+        "wav_registry": ep.get("wav_registry", {}),
+        "segments": segs,
+    }
+    pth = shot_table_path(code, CURRENT["project"])
+    write_json_atomic(pth, table)
+    # 刷新模块级全局，后续 segments()/voice_page() 立即读到新表
+    global SHOT_TABLE
+    SHOT_TABLE = pth
+    return pth
+
+
+def timeline_edit(op, seg_id, params):
+    """人工剪辑：move/resize/split/delete/set-frames。
+    返回 (segs, total)，任何一步校验失败都抛异常且不写文件。"""
+    ep = episode()
+    segs = _flat_segments(ep)
+    if not segs:
+        raise ValueError("当前剧集还没有执行段")
+    idx = next((i for i, s in enumerate(segs) if str(s.get("id")) == str(seg_id)), None)
+    if idx is None:
+        raise ValueError(f"没有段 {seg_id}")
+
+    if op == "resize" or op == "set-frames":
+        fr = int(params.get("frames"))
+        segs[idx]["frames"] = fr
+    elif op == "move":
+        to = str(params.get("to") or "")
+        tgt = next((i for i, s in enumerate(segs) if str(s.get("id")) == to), None)
+        if tgt is None:
+            raise ValueError(f"目标段 {to} 不存在")
+        node = segs.pop(idx)
+        segs.insert(tgt, node)
+    elif op == "delete":
+        if len(segs) <= 1:
+            raise ValueError("不能删掉最后一段")
+        segs.pop(idx)
+    elif op == "split":
+        at = int(params.get("at_frame") or 0)  # 在该段内第 N 帧处切开（0<at<frames）
+        fr = int(segs[idx].get("frames", 0))
+        if at <= 0 or at >= fr:
+            raise ValueError(f"切点须在 1..{fr - 1} 之间")
+        import copy
+        left = segs[idx]
+        right = copy.deepcopy(left)
+        right["id"] = f"{left.get('id')}b"
+        right["frames"] = fr - at
+        left["frames"] = at
+        segs.insert(idx + 1, right)
+    else:
+        raise ValueError(f"未知剪辑操作 {op}")
+
+    total = _renumber_segments(segs)
+    _write_flat_back(ep, segs)
+    write_json_atomic(ep_json_path(), ep)
+    _derive_shot_table(ep, segs, total)
+    return segs, total
+
+
 def validation_page():
     """剧集一致性校验：只读，不修改 episode.json 或镜头表。
 
@@ -581,15 +702,23 @@ def script_page():
     for sc in sorted(by_scene, key=lambda x: int(x) if x.isdigit() else 99):
         ss = by_scene[sc]
         lines = []
+        # 该 scene 对应的第一个对话镜的 key（用于定向重配/重渲）
+        skey = ""
+        for sh in shots:
+            if str(sh.get("scene_id")) == str(sc) and sh.get("type") == "dialogue":
+                skey = str(sh.get("key"))
+                break
         for s in ss:
             if s.get("src") == "a2v":
-                # 台词：从 shots 里按镜头找 text
-                txt = ""
-                for sh in shots:
-                    if sh.get("scene_id") == sc and (sh.get("start_frame") or 0) <= s.get("start_frame", 0) <= (sh.get("end_frame") or 0):
-                        txt = sh.get("text") or ""
-                        break
-                lines.append({"kind": "台词", "seg": s.get("id"),
+                # 台词权威在执行段的 audio.line；shot.text 常为空
+                au = s.get("audio") or {}
+                txt = (au.get("line") or "").strip()
+                if not txt:
+                    for sh in shots:
+                        if sh.get("scene_id") == sc and (sh.get("start_frame") or 0) <= s.get("start_frame", 0) <= (sh.get("end_frame") or 0):
+                            txt = sh.get("text") or ""
+                            break
+                lines.append({"kind": "台词", "seg": s.get("id"), "skey": skey,
                               "text": txt or s.get("content") or "",
                               "sec": s["_sec"], "frames": s.get("frames")})
             elif s.get("src") == "i2v":
@@ -781,6 +910,7 @@ def assets_page():
         wav_rows.append({
             "file": fn, "md5": _md5, "exists": p.exists(),
             "size": p.stat().st_size if p.exists() else 0,
+            "url": f"/media/audio/{urllib.parse.quote(fn)}" if p.exists() else None,
             "used_by": [s.get("id") for s in (st.get("segments") or [])
                         if s.get("src") == "a2v"
                         and fn.replace(".wav", "") in str(s.get("content", ""))],
@@ -806,6 +936,7 @@ def assets_page():
             wav_rows.append({
                 "file": f.name, "md5": md5(f), "exists": True,
                 "size": f.stat().st_size,
+                "url": f"/media/audio/{urllib.parse.quote(f.name)}",
                 "used_by": [s.get("key") for s in (ep.get("shots") or [])
                             if str((s.get("voice") or {}).get("tts_file") or "").endswith(f.name)],
             })
@@ -817,6 +948,219 @@ def assets_page():
         "wavs": wav_rows,
         "counts": {"stills": len(still_rows), "wavs": len(wav_rows)},
     }
+
+
+def line_edit(seg_id, text):
+    """改单句台词：写 segment.audio.line + 对应镜 text，并标记该句待重配/重渲。"""
+    ep = episode()
+    text = str(text or "").strip()
+    if not text:
+        raise ValueError("台词不能为空")
+    hit = None
+    for sh in ep.get("shots") or []:
+        for s in sh.get("segments") or []:
+            if str(s.get("id")) == str(seg_id):
+                hit = (sh, s)
+                break
+        if hit:
+            break
+    if not hit:
+        raise ValueError(f"没有段 {seg_id}")
+    sh, s = hit
+    s.setdefault("audio", {})["line"] = text
+    # 同步到同 scene 的对话镜 text（若该镜原本空或以本段为权威）
+    sid = str(sh.get("scene_id") if sh.get("scene_id") is not None else sh.get("key"))
+    skey = None
+    for sh2 in ep.get("shots") or []:
+        if str(sh2.get("scene_id") if sh2.get("scene_id") is not None else sh2.get("key")) == sid \
+                and sh2.get("type") == "dialogue":
+            sh2["text"] = text
+            skey = sh2.get("key")
+            break
+    # 改动后该句配音/渲染作废，需重配
+    s.setdefault("audio", {})["line_edited"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    for sh2 in ep.get("shots") or []:
+        if str(sh2.get("key")) == str(skey):
+            sh2.setdefault("voice", {})["tts_file"] = None
+            break
+    write_json_atomic(ep_json_path(), ep)
+    return {"seg": seg_id, "text": text}
+
+
+def shot_rerun(key, parts):
+    """定向重做某一句：清掉该句关联的段/镜的完成状态，让「渲染/配音」阶段只补它。
+    parts 可含 'render'（清 asset）、'voice'（清 tts_file）。不删已产出的文件。"""
+    ep = episode()
+    key = str(key)
+    hit = next((sh for sh in (ep.get("shots") or []) if str(sh.get("key")) == key), None)
+    if not hit:
+        raise ValueError(f"没有镜 {key}")
+    cleared = []
+    if "render" in parts:
+        # 该镜的 scene_id 对应的段（一个镜可能占多段）
+        sid = str(hit.get("scene_id") if hit.get("scene_id") is not None else key)
+        for sh in ep.get("shots") or []:
+            if str(sh.get("scene_id") if sh.get("scene_id") is not None else sh.get("key")) != sid:
+                continue
+            for s in sh.get("segments") or []:
+                a = s.get("asset")
+                if isinstance(a, dict):
+                    was = a.get("status")
+                    a["status"] = "pending"
+                    a.pop("job_id", None)
+                    cleared.append(s.get("id"))
+        hit.setdefault("video", {})["status"] = "pending"
+        hit["video"].pop("clip_file", None)
+    if "voice" in parts:
+        hit.setdefault("voice", {})["tts_file"] = None
+        cleared.append(f"{key}:voice")
+    write_json_atomic(ep_json_path(), ep)
+    return {"key": key, "cleared": cleared}
+
+
+def asset_upload(kind, filename, data_b64, replace=False):
+    """上传外部素材替换当前资产。旧文件备份到 <dir>/_旧版本/，保留可回退。
+    kind: still / audio。返回 {path, backup, url}。"""
+    import base64
+    name = os.path.basename(str(filename or ""))
+    if not name:
+        raise ValueError("文件名不能为空")
+    allowed = {"still": (".png", ".jpg", ".jpeg", ".webp"),
+               "audio": (".wav", ".mp3", ".m4a", ".aac")}
+    if kind not in allowed:
+        raise ValueError(f"未知素材类型 {kind}")
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in allowed[kind]:
+        raise ValueError(f"扩展名 {ext} 不允许（{kind} 仅 {allowed[kind]}）")
+    target_dir = STILLS if kind == "still" else audio_dir()
+    target_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        raw = base64.b64decode(data_b64)
+    except Exception:
+        raise ValueError("base64 数据无效")
+    if not raw:
+        raise ValueError("文件内容为空")
+    target = target_dir / name
+    backup = None
+    if target.exists():
+        bdir = target_dir / "_旧版本"
+        bdir.mkdir(exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        bk = bdir / f"{stamp}_{name}"
+        import shutil as _sh
+        _sh.copy2(target, bk)
+        backup = bk.name
+    write_bytes_atomic(target, raw)
+    url = (f"/media/still/{urllib.parse.quote(name)}" if kind == "still"
+           else f"/media/audio/{urllib.parse.quote(name)}")
+    return {"path": str(target), "backup": backup, "url": url, "size": len(raw)}
+
+
+def write_bytes_atomic(p, data):
+    p = Path(p)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + f".tmp-{os.getpid()}-{threading.get_ident()}")
+    tmp.write_bytes(data)
+    os.replace(tmp, p)
+
+
+def project_clone(src_project, new_code, new_title=None):
+    """复制项目结构（所有集 + 资产目录）到新项目代号，只复制文件不改内容。"""
+    src = project_dir(src_project)
+    dst = PROJECTS_DIR / new_code
+    if not src.exists():
+        raise ValueError(f"源项目 {src_project} 不存在")
+    if dst.exists():
+        raise ValueError(f"目标项目 {new_code} 已存在")
+    import shutil as _sh
+    _sh.copytree(src, dst)
+    return {"from": src_project, "to": new_code, "files": sum(1 for _ in dst.rglob("*") if _.is_file())}
+
+
+def _srt_ts(sec):
+    ms = int(round(sec * 1000))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
+
+
+def generate_delivery_extras():
+    """生成字幕 SRT（从 shots 台词 + 帧位）+ 封面图（从最新成片截帧）。
+    产物落该集的 05-成片/，并把文件名写回 episode.json.delivery。"""
+    ep = episode()
+    od = out_dir()
+    od.mkdir(parents=True, exist_ok=True)
+    fps = float((ep.get("spec") or {}).get("render_fps") or FPS)
+    made = {}
+
+    # --- SRT：权威台词在执行段的 audio.line（15 句），按绝对帧位算时间。
+    #     shot.text 大多为空，不能用它。台词段 src=a2v，audio.wav 是唯一权威关联。 ---
+    lines = []
+    n = 0
+    for s in _flat_segments(ep):
+        a = s.get("audio") or {}
+        text = (a.get("line") or "").strip()
+        if not text:
+            continue
+        sf = s.get("start_frame")
+        frames = s.get("frames")
+        if sf is None or frames is None:
+            continue
+        n += 1
+        start = float(sf) / fps
+        end = float(sf) / fps + float(frames) / fps
+        lines.append(f"{n}\n{_srt_ts(start)} --> {_srt_ts(end)}\n{text}\n")
+    if lines:
+        code = CURRENT["episode"] or EP_NAME
+        srt = od / f"{code}_字幕.srt"
+        srt.write_text("\n".join(lines), encoding="utf-8")
+        made["subtitle_file"] = srt.name
+        made["subtitle_lines"] = n
+        ep.setdefault("delivery", {})["subtitle_file"] = srt.name
+
+    # --- 封面：优先从成片截帧（有 ffmpeg 时）；否则用首帧静帧兜底（纯标准库） ---
+    code = CURRENT["episode"] or EP_NAME
+    cover = od / f"{code}_封面.png"
+    films = sorted([f for f in od.glob("*.mp4")], key=lambda f: f.stat().st_mtime)
+    ffmpeg_ok = False
+    if films:
+        for ff in (getattr(CFG, "FFMPEG", None), "ffmpeg"):
+            if not ff:
+                continue
+            try:
+                subprocess.run(
+                    [ff, "-y", "-ss", "1", "-i", str(films[-1]),
+                     "-frames:v", "1", str(cover)],
+                    capture_output=True, timeout=60)
+                if cover.exists() and cover.stat().st_size > 0:
+                    ffmpeg_ok = True
+                    break
+            except Exception:
+                pass
+    if not ffmpeg_ok:
+        import shutil as _sh
+        cand = None
+        for s in _flat_segments(ep):
+            fn = (s.get("first_frame") or {}).get("file")
+            if fn and (STILLS / fn).exists():
+                cand = STILLS / fn
+                break
+        if cand is None and STILLS.exists():
+            pics = sorted([x for x in STILLS.glob("*")
+                           if x.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")])
+            cand = pics[0] if pics else None
+        if cand:
+            _sh.copy2(cand, cover)
+            made["cover_source"] = "首帧静帧（容器无 ffmpeg）"
+        else:
+            made["cover_error"] = "无 ffmpeg 且找不到首帧静帧"
+    if cover.exists() and cover.stat().st_size > 0:
+        made["cover_image"] = cover.name
+        ep.setdefault("delivery", {})["cover_image"] = cover.name
+    if made:
+        write_json_atomic(ep_json_path(), ep)
+    return made
 
 
 def delivery_page():
@@ -875,6 +1219,7 @@ def voice_page():
             "md5_ok": md5_ok,
             "exists": on_disk,
             "size": p.stat().st_size if on_disk else 0,
+            "url": f"/media/audio/{urllib.parse.quote(fn)}" if on_disk else None,
             "wav_frames": a.get("wav_frames"),
             "slot_frames": a.get("slot_frames"),
             "tail_pad_frames": a.get("tail_pad_frames"),
@@ -1181,10 +1526,42 @@ def acceptance_page():
         "profiles": prof,
         "review": dict(ep.get("review") or {"status": "pending", "history": []},
                        stale=bool((ep.get("review") or {}).get("status") == "approved" and not _review_is_approved(ep))),
+        "shots_review": [{
+            "key": str(sh.get("key")),
+            "type": sh.get("type"),
+            "text": (sh.get("text") or "")[:40],
+            "review": ((ep.get("review") or {}).get("shots") or {}).get(str(sh.get("key")),
+                       {"status": "pending"}),
+        } for sh in (ep.get("shots") or [])],
+        "fix_pages": {
+            "blk_max_min": "segments", "scale_max": "segments",
+            "static_frame_ratio_max": "segments", "lipsync": "voice",
+            "clean_window_sec": "segments", "spec": "delivery", "av_offset": "voice",
+        },
         "segments_total": len(segs),
         "total_frames": total,
         "note": "「实测」列为空表示尚未对本集素材逐段复算；阈值与计算方式只有一份来源（accept_thresholds）。",
     }
+
+
+def per_shot_review(key, status, comment):
+    """逐镜审核：结论写进 review.shots（review 指纹已排除整块，不影响整集放行）。
+    status: approved / rejected / pending。"""
+    allowed = {"approved", "rejected", "pending"}
+    if status not in allowed:
+        raise ValueError(f"未知审核状态 {status}")
+    key = str(key)
+    ep = episode()
+    if not any(str(sh.get("key")) == key for sh in (ep.get("shots") or [])):
+        raise ValueError(f"没有镜 {key}")
+    if status == "rejected" and not str(comment or "").strip():
+        raise ValueError("驳回必须填写原因")
+    review = ep.setdefault("review", {})
+    shots = review.setdefault("shots", {})
+    shots[key] = {"status": status, "comment": str(comment or "").strip(),
+                  "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    write_json_atomic(ep_json_path(), ep)
+    return shots[key]
 
 
 def apply_review(payload):
@@ -1440,6 +1817,46 @@ def pipeline():
 
 STAGES = ["大纲", "拆镜头", "角色", "资产", "首帧", "配音",
           "音轨母版", "渲染", "拼接", "验收", "交付"]
+STAGES_ORDER = list(STAGES)
+
+
+def stages_status():
+    """按真实产物推断每阶段是否完成（不读 pipeline.stages_done 这类自报字段）。
+    返回 [{stage, done, evidence}]，供全流程步骤条显示。"""
+    ep = episode()
+    segs = _flat_segments(ep)
+    assets = ep.get("assets") or {}
+    out = []
+    done_n = lambda: sum(1 for s in segs
+                         if (s.get("asset") or {}).get("status") in ("rendered", "composed"))
+    checklist = [
+        ("大纲", bool((ep.get("episode") or {}).get("synopsis")
+                   or (ep.get("episode") or {}).get("outline")
+                   or ep.get("outline")), "梗概/大纲已写"),
+        ("拆镜头", len(segs) > 0, f"执行段 {len(segs)} 条"),
+        ("角色", len(assets.get("characters") or []) > 0,
+         f"角色 {len(assets.get('characters') or [])} 个"),
+        ("资产", len(assets.get("stills") or []) > 0 or bool(ep.get("stills_registry")),
+         "定妆照/静帧台账存在"),
+        ("首帧", bool(segs) and all((s.get("first_frame") or {}).get("file") for s in segs
+                                  if s.get("src") in ("a2v", "i2v", "still")),
+         "各段首帧齐备"),
+        ("配音", sum(1 for s in segs if (s.get("audio") or {}).get("wav")) > 0,
+         "存在台词 WAV 段"),
+        ("音轨母版", bool((ep.get("audio_master") or {}).get("file")),
+         "音轨母版已挂"),
+        ("渲染", done_n() > 0 and done_n() >= sum(1 for s in segs
+                                                if s.get("src") in ("a2v", "i2v")),
+         f"已渲 {done_n()} 段"),
+        ("拼接", len(list(out_dir().glob("*.mp4"))) > 0 if out_dir().exists() else False,
+         "05-成片 有 mp4"),
+        ("验收", (ep.get("review") or {}).get("status") == "approved", "人工已放行"),
+        ("交付", bool((ep.get("delivery") or {}).get("file")
+                  or (ep.get("delivery") or {}).get("final_file")), "交付已登记"),
+    ]
+    for stage, ok, ev in checklist:
+        out.append({"stage": stage, "done": bool(ok), "evidence": ev})
+    return out
 
 # 每个阶段「真能收」的参数（只列底层函数真支持的，不做假表单）
 STAGE_PARAMS = {
@@ -1819,20 +2236,60 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
 
-    def _file(self, path, ctype):
+    def _file(self, path, ctype, download=False):
+        """发文件。支持 HTTP Range（音/视频拖动），可选 Content-Disposition 下载。"""
         try:
-            with open(path, "rb") as f:
-                data = f.read()
+            f = open(path, "rb")
         except Exception:
             return self._send(404, {"error": "没有这个文件"})
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        try:
-            self.wfile.write(data)
-        except Exception:
-            pass
+        with f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            rng = self.headers.get("Range") or ""
+            start, end = 0, size - 1
+            status = 200
+            if rng.startswith("bytes="):
+                try:
+                    spec = rng[6:].split(",")[0].strip()
+                    if "-" in spec:
+                        a, b = spec.split("-", 1)
+                        if a:
+                            start = int(a)
+                        if b:
+                            end = int(b)
+                        elif a:
+                            end = size - 1
+                        if start < 0 or end >= size or start > end:
+                            self.send_response(416)
+                            self.send_header("Content-Range", f"bytes */{size}")
+                            self.end_headers()
+                            return
+                        status = 206
+                except Exception:
+                    start, end, status = 0, size - 1, 200
+            length = end - start + 1
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(length))
+            if status == 206:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            if download:
+                fn = urllib.parse.quote(os.path.basename(str(path)))
+                self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{fn}")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                f.seek(start)
+                remain = length
+                while remain > 0:
+                    blk = f.read(min(1 << 20, remain))
+                    if not blk:
+                        break
+                    self.wfile.write(blk)
+                    remain -= len(blk)
+            except Exception:
+                pass
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
@@ -1856,9 +2313,14 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/media/still/"):
             fn = os.path.basename(urllib.parse.unquote(path))
             return self._file(STILLS / fn, "image/png")
+        if path.startswith("/media/audio/"):
+            fn = os.path.basename(urllib.parse.unquote(path))
+            # 音轨母版和逐句 WAV 都在音频目录里；只认真实存在的文件，防目录穿越
+            return self._file(audio_dir() / fn, "audio/wav")
         if path.startswith("/media/film/"):
             fn = os.path.basename(urllib.parse.unquote(path))
-            return self._file(OUT_DIR / fn, "video/mp4")
+            dl = bool(q.get("download"))
+            return self._file(OUT_DIR / fn, "video/mp4", download=dl)
 
         if path == "/api/overview" or path == "/api/state":
             # /api/state 是任务书与 Docker HEALTHCHECK 用的名字；
@@ -1922,8 +2384,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, **r})
 
         if path == "/api/stages":
+            try:
+                status = stages_status()
+            except Exception:
+                status = [{"stage": s, "done": False, "evidence": ""} for s in STAGES]
             return self._send(200, {"stages": STAGES,
-                                    "params": STAGE_PARAMS})
+                                    "params": STAGE_PARAMS, "status": status})
 
         if path == "/api/comfy/status":
             return self._send(200, comfy_status())
@@ -2074,6 +2540,69 @@ class Handler(BaseHTTPRequestHandler):
             pth = ep_json_path()
             write_json_atomic(pth, ep)
             return self._send(200, {"ok": True, "key": key})
+
+        if path == "/api/asset/upload":
+            try:
+                r = asset_upload(
+                    str(payload.get("kind") or ""), payload.get("filename"),
+                    payload.get("data") or "", bool(payload.get("replace")))
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r})
+
+        if path == "/api/project/clone":
+            try:
+                r = project_clone(
+                    str(payload.get("source") or S.cur.project or ""),
+                    str(payload.get("new_code") or ""), payload.get("title"))
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r})
+
+        if path == "/api/review/shot":
+            try:
+                r = per_shot_review(
+                    payload.get("key"), str(payload.get("status") or ""),
+                    payload.get("comment") or "")
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, "shot": r})
+
+        if path == "/api/line/edit":
+            try:
+                r = line_edit(str(payload.get("seg") or ""), payload.get("text") or "")
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r})
+
+        if path == "/api/shot/rerun":
+            # 定向重做：清完成状态，随后跑「配音/渲染」阶段只会补这几句
+            try:
+                prts = payload.get("parts") or ["render"]
+                if isinstance(prts, str):
+                    prts = [prts]
+                r = shot_rerun(str(payload.get("key") or ""), prts)
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r})
+
+        if path == "/api/delivery/extras":
+            # 生成字幕 SRT + 封面图（从台词与成片派生，写 episode.json.delivery）
+            try:
+                made = generate_delivery_extras()
+            except Exception as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, "made": made})
+
+        if path == "/api/timeline/edit":
+            # 人工时间轴剪辑。写 episode.json + 重新派生镜头表，失败不改文件。
+            try:
+                segs, total = timeline_edit(
+                    str(payload.get("op") or ""), str(payload.get("id") or ""),
+                    payload.get("params") or {})
+            except (ValueError, TypeError) as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, "segments": len(segs), "total_frames": total})
 
         if path == "/api/review":
             try:

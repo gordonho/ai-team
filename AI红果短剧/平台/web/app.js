@@ -41,6 +41,50 @@ function showView(id) {
   window.scrollTo(0, 0);
 }
 
+/* ================= 音频播放条 + 波形 ================= */
+function audioPlayer(url, file) {
+  if (!url) return `<span class="badge">缺文件</span>`;
+  const u = esc(url);
+  return `<div class="aplayer">
+    <audio controls preload="none" src="${u}" data-wave="${u}"></audio>
+    <span class="ap-file" title="${esc(file)}">${esc(file)}</span>
+  </div><canvas class="wave" data-wave="${u}" width="240" height="26"></canvas>`;
+}
+// 懒画波形：点播放时才 fetch+解码，避免一次加载几十条 WAV
+async function drawWave(canvas) {
+  if (canvas.dataset.drawn) return;
+  canvas.dataset.drawn = "1";
+  try {
+    const buf = await (await fetch(canvas.dataset.wave)).arrayBuffer();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const audio = await ctx.decodeAudioData(buf);
+    const data = audio.getChannelData(0);
+    const w = canvas.width, h = canvas.height, step = Math.max(1, Math.floor(data.length / w));
+    const d = ctx2d(canvas);
+    d.fillStyle = "#152238"; d.fillRect(0, 0, w, h);
+    d.fillStyle = "#4a9eff";
+    for (let x = 0; x < w; x++) {
+      let peak = 0;
+      const seg = data.subarray(x * step, (x + 1) * step);
+      for (let i = 0; i < seg.length; i++) peak = Math.max(peak, Math.abs(seg[i]));
+      const bh = Math.max(1, peak * h);
+      d.fillRect(x, (h - bh) / 2, 1, bh);
+    }
+    ctx.close();
+  } catch (e) { /* 解码失败不影响播放条 */ }
+}
+function ctx2d(canvas) { return canvas.getContext("2d"); }
+function bindWaves() {
+  $$("canvas.wave").forEach((c) => {
+    if (c._bound) return; c._bound = true;
+    const audio = document.querySelector(`audio[data-wave="${c.dataset.wave}"]`);
+    if (audio) audio.addEventListener("play", () => drawWave(c), { once: true });
+    c.addEventListener("click", () => drawWave(c), { once: true });
+  });
+}
+
 /* ================= 表格helper ================= */
 function tbl(cols, rows, empty) {
   if (!rows || !rows.length) return `<div class="empty">${esc(empty || "暂无数据")}</div>`;
@@ -90,6 +134,13 @@ function renderHome() {
     <div class="hstat"><b>${S.projects.length}</b><span>个项目</span></div>
     <div class="hstat"><b>${eps}</b><span>部剧集</span></div>
     <div class="hstat"><b>${shots}</b><span>个镜头</span></div>`;
+  const sel = $("#cloneSrc");
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">选源项目…</option>` +
+      S.projects.map((p) => `<option value="${esc(p.project)}">${esc(p.title || p.project)}</option>`).join("");
+    sel.value = cur;
+  }
 }
 function renderTree() {
   const box = $("#projTree"); if (!box) return;
@@ -177,7 +228,33 @@ async function openEpisode(project, episode) {
   showView("v-work");
   renderTree();
   await loadOverview();
+  await loadFlow();
   await loadPage(S.page);
+}
+
+/* ================= 全流程步骤条 ================= */
+let FLOW = [];
+async function loadFlow() {
+  const d = await api("/api/stages");
+  FLOW = d.status || [];
+  const doneCount = FLOW.filter((x) => x.done).length;
+  const next = FLOW.find((x) => !x.done);
+  $("#flowSteps").innerHTML = FLOW.map((x) => {
+    const isNext = next && x.stage === next.stage;
+    return `<button class="flow-step ${x.done ? "done" : ""} ${isNext ? "next" : ""}"
+      data-stage="${esc(x.stage)}" title="${esc(x.evidence || "")}">${x.done ? "✓ " : ""}${esc(x.stage)}</button>`;
+  }).join("") + `<span class="stat">${doneCount}/${FLOW.length}</span>`;
+  $$(".flow-step").forEach((b) => b.onclick = () => runStage(b.dataset.stage, "confirm"));
+}
+async function runFlowNext() {
+  const next = FLOW.find((x) => !x.done);
+  if (!next) { alert("所有阶段均按产物判断已完成。"); return; }
+  if (next.stage === "交付" && !confirm("交付前需先在验收页通过人工审核。仍要尝试跑「交付」？")) return;
+  await runStage(next.stage, "confirm");
+}
+async function runFlowAll() {
+  if (!confirm("一键全流程会依次执行所有阶段；交付阶段仍受人工审核门槛约束。确定继续？")) return;
+  await runStage("全流程", "confirm");
 }
 async function loadOverview() {
   const ov = await api("/api/state");
@@ -323,17 +400,33 @@ function pollAction() {
     $("#drawerLog").scrollTop = $("#drawerLog").scrollHeight;
     if (!s.running) {
       clearInterval(pollTimer); pollTimer = null;
-      loadPage(S.page); loadOverview(); loadProjects();
+      loadPage(S.page); loadOverview(); loadProjects(); loadFlow();
     }
   }, 1500);
 }
 
 /* ================= 页面调度 ================= */
+const PAGE_STAGE = {
+  script: "大纲", storyboard: "拆镜头", assets: "资产", segments: "拆镜头",
+  voice: "配音", characters: "角色", art: "资产", validation: "拆镜头",
+  jobs: null, acceptance: "验收", delivery: "交付", comfy: null,
+};
+function renderHint(p) {
+  const box = $("#pageHint"); if (!box) return;
+  const st = PAGE_STAGE[p];
+  if (!st || !FLOW.length) { box.innerHTML = ""; return; }
+  const cur = FLOW.find((x) => x.stage === st);
+  const next = FLOW.find((x) => !x.done);
+  box.innerHTML = `<b>${esc(st)}</b>：${cur && cur.done ? "按产物判断已完成" : "尚未完成"}
+    （${esc((cur && cur.evidence) || "")}）　
+    ${next ? `<span class="hint-next">下一步 → ${esc(next.stage)}</span>` : `<span class="hint-next">全部阶段已有产物，进入验收放行</span>`}`;
+}
 async function loadPage(p) {
   S.page = p;
   $$(".n1").forEach((b) => b.classList.toggle("active", b.dataset.p === p));
   $$(".page").forEach((s) => s.classList.toggle("active", s.id === "p-" + p));
   $("#nav2").hidden = p !== "script";
+  renderHint(p);
   if (p === "script") return loadScript();
   if (p === "storyboard") return loadStoryboard();
   if (p === "assets") return loadAssets();
@@ -395,14 +488,37 @@ async function loadScript() {
       ${a.meta ? `<span class="note">${esc(a.meta)}</span>` : ""}</h3>
       ${tbl([
         { h: "镜", f: (r) => esc(r.id || r.key || r.shot || "—") },
-        { h: "类型", f: (r) => esc(r.type || "—") },
-        { h: "台词 / 动作", f: (r) => esc(r.text || r.content || "—") },
+        { h: "类型", f: (r) => esc(r.kind || r.type || "—") },
+        { h: "台词 / 动作", f: (r) => r.kind === "台词" && r.seg
+            ? `<input class="line-edit" data-seg="${esc(r.seg)}" value="${esc(r.text || "")}" style="width:100%;min-width:200px">`
+            : esc(r.text || r.content || "—") },
         { h: "秒", f: (r) => esc(r.sec ?? r.seconds ?? "—") },
+        { h: "定向", f: (r) => (r.kind === "台词" && r.skey)
+            ? `<button class="btn ghost sm" data-line-save="${esc(r.seg)}">保存台词</button>
+               <button class="btn ghost sm" data-rerun="${esc(r.skey)}" title="只重配+重渲这一句">只重做这句</button>`
+            : "—" },
       ], rows, "本幕暂无镜头")}</div>`;
   }).join("") : `<div class="empty">还没有镜头。先点「生成分镜」。</div>`;
+  bindScriptLineOps();
 
   await loadScriptSubs();
 }
+async function bindScriptLineOps() {
+  $$("button[data-line-save]").forEach((b) => b.onclick = async () => {
+    const seg = b.dataset.lineSave;
+    const inp = document.querySelector(`input.line-edit[data-seg="${seg}"]`);
+    const r = await post("/api/line/edit", { seg, text: inp.value });
+    alert(r.ok ? "台词已保存；该句配音/渲染已标记待重做，点「只重做这句」→ 再跑配音/渲染。" : "失败：" + (r.error || ""));
+  });
+  $$("button[data-rerun]").forEach((b) => b.onclick = async () => {
+    const key = b.dataset.rerun;
+    if (!confirm(`只重做镜 ${key}？会清掉该句配音与渲染完成状态，随后需跑「配音」「渲染」阶段补回。`)) return;
+    const r = await post("/api/shot/rerun", { key, parts: ["voice", "render"] });
+    alert(r.ok ? `已标记镜 ${key} 待重做：${(r.cleared || []).join(",")}` : "失败：" + (r.error || ""));
+    loadScript();
+  });
+}
+
 async function loadScriptSubs() {
   const [a, e] = await Promise.all([api("/api/assets"), api("/api/episodes")]);
   const chars = a.characters || [], scenes = a.scenes || [];
@@ -520,17 +636,20 @@ async function loadAssets() {
       <div class="imeta">${kb(s.size || 0)} · ${esc((s.used_by || []).join(",") || "未挂段")}</div>
     </div>`).join("") : `<div class="empty">还没有静帧。点「生成定妆照」或「生成场景首帧」。</div>`;
   $("#wavTable").innerHTML = tbl([
+    { h: "试听", f: (r) => audioPlayer(r.url, r.file) },
     { h: "文件", k: "file" }, { h: "大小", f: (r) => kb(r.size || 0) },
     { h: "md5", f: (r) => `<span class="mono">${esc((r.md5 || "").slice(0, 12))}</span>` },
     { h: "存在", f: (r) => r.exists ? "✓" : "✗" },
     { h: "归属", f: (r) => esc((r.used_by || []).join(",") || "—") },
   ], wv, "还没有音频资产");
+  bindWaves();
 }
 
 /* ================= 段落页 ================= */
 async function loadSegments() {
   const d = await api("/api/segments");
   const segs = d.segments || [], total = d.total_frames || 1;
+  S._segs = segs;
   const done = segs.filter((s) => s._state === "done").length;
   const todo = segs.filter((s) => s._state === "todo").length;
   $("#segStat").textContent = `${segs.length} 段 / ${total} 帧 · 已渲 ${done} · 待渲 ${todo}`;
@@ -543,11 +662,52 @@ async function loadSegments() {
     <span><i class="tl-seg todo"></i>待渲</span><span><i class="tl-seg static"></i>静帧</span>`;
   $("#segBody").innerHTML = tbl([
     { h: "ID", k: "id" }, { h: "镜", k: "shot" }, { h: "类型", k: "src" },
-    { h: "内容", f: (r) => esc((r.content || "").slice(0, 46)) },
-    { h: "帧", k: "frames" }, { h: "秒", f: (r) => esc(r._sec ?? "—") },
+    { h: "内容", f: (r) => esc((r.content || "").slice(0, 40)) },
+    { h: "帧", f: (r) => `<input class="seg-frames" type="number" min="1" value="${r.frames}" data-id="${esc(r.id)}" style="width:64px">` },
+    { h: "秒", f: (r) => esc(r._sec ?? "—") },
     { h: "区间", f: (r) => esc(`${r.start_frame}–${r.end_frame}`) },
     { h: "状态", f: (r) => `<span class="badge ${r._state === "done" ? "ok" : ""}">${esc(r._state || "")}</span>` },
+    { h: "剪辑", f: (r) => `<div class="seg-ops">
+        <button class="btn ghost sm" data-op="up" data-id="${esc(r.id)}" title="上移">↑</button>
+        <button class="btn ghost sm" data-op="down" data-id="${esc(r.id)}" title="下移">↓</button>
+        <button class="btn ghost sm" data-op="split" data-id="${esc(r.id)}" title="从中间切开">切</button>
+        <button class="btn ghost sm" data-op="delete" data-id="${esc(r.id)}" title="删除">✕</button>
+      </div>` },
   ], segs, "还没有执行段");
+  bindSegOps();
+}
+
+async function segEdit(op, id, params, msg) {
+  const r = await post("/api/timeline/edit", Object.assign({ op, id }, params || {}));
+  if (!r.ok) { alert("剪辑失败：" + (r.error || "")); return; }
+  $("#segStat").textContent = `已保存 · ${r.segments} 段 / ${r.total_frames} 帧`;
+  await loadSegments();
+}
+function bindSegOps() {
+  $$(".seg-frames").forEach((inp) => {
+    inp.onchange = () => {
+      const fr = parseInt(inp.value, 10);
+      if (fr >= 1) segEdit("resize", inp.dataset.id, { frames: fr });
+    };
+  });
+  $$(".seg-ops button").forEach((b) => {
+    b.onclick = () => {
+      const id = b.dataset.id, op = b.dataset.op;
+      if (op === "delete" && !confirm(`删除段 ${id}？此操作即时写盘。`)) return;
+      const segs = S._segs || [];
+      if (op === "up" || op === "down") {
+        const i = segs.findIndex((s) => s.id === id);
+        const j = op === "up" ? i - 1 : i + 1;
+        if (j < 0 || j >= segs.length) return;
+        segEdit("move", id, { to: segs[j].id });
+      } else if (op === "split") {
+        const seg = segs.find((s) => s.id === id);
+        segEdit("split", id, { at_frame: Math.floor((seg.frames || 2) / 2) });
+      } else if (op === "delete") {
+        segEdit("delete", id, {});
+      }
+    };
+  });
 }
 
 /* ================= 配音页 ================= */
@@ -567,11 +727,14 @@ async function loadVoice() {
     : `<span>状态</span><b>还没有音轨母版</b>`;
   const rows = (d.rows && d.rows.length) ? d.rows : (a.wavs || []);
   $("#voiceBox").innerHTML = tbl([
+    { h: "试听", f: (r) => audioPlayer(r.url, r.file) },
+    { h: "台词", f: (r) => esc((r.line || "").slice(0, 40)) },
     { h: "文件", k: "file" },
-    { h: "大小", f: (r) => kb(r.size || 0) },
-    { h: "md5", f: (r) => `<span class="mono">${esc((r.md5 || "").slice(0, 12))}</span>` },
+    { h: "时长", f: (r) => esc(r.sec ?? "—") },
+    { h: "md5", f: (r) => `<span class="mono">${esc((r.md5 || "").slice(0, 12))}</span>${r.md5_ok === false ? ' <span class="badge">不符</span>' : ""}` },
     { h: "状态", f: (r) => (r.exists === false ? "缺文件" : "在") },
   ], rows, "还没有配音文件。点「生成配音」。");
+  bindWaves();
 }
 
 /* ================= 角色页 ================= */
@@ -878,6 +1041,28 @@ function renderReview(review) {
     if (r.ok) await loadAcceptance();
   });
 }
+function renderShotReview(rows) {
+  if (!rows.length) { $("#shotReview").innerHTML = `<div class="empty">还没有镜头。</div>`; return; }
+  const L = { pending: "待审", approved: "通过", rejected: "驳回" };
+  $("#shotReview").innerHTML = tbl([
+    { h: "镜", k: "key" },
+    { h: "类型", f: (r) => esc(r.type || "—") },
+    { h: "台词", f: (r) => esc(r.text || "—") },
+    { h: "状态", f: (r) => `<span class="badge ${r.review.status === "approved" ? "ok" : ""}">${esc(L[r.review.status] || r.review.status)}</span>` },
+    { h: "意见", f: (r) => esc(r.review.comment || "—") },
+    { h: "操作", f: (r) => `<button class="btn ghost sm" data-sr="${esc(r.key)}" data-sv="approved">通过</button>
+       <button class="btn ghost sm" data-sr="${esc(r.key)}" data-sv="rejected">驳回</button>` },
+  ], rows, "无镜头");
+  $$("#shotReview [data-sr]").forEach((b) => b.onclick = async () => {
+    let comment = "";
+    if (b.dataset.sv === "rejected") {
+      comment = prompt(`驳回镜 ${b.dataset.sr} 的原因：`) || "";
+      if (!comment) return;
+    }
+    const r = await post("/api/review/shot", { key: b.dataset.sr, status: b.dataset.sv, comment });
+    if (!r.ok) alert("失败：" + (r.error || "")); else loadAcceptance();
+  });
+}
 async function loadAcceptance() {
   renderForm("acceptance");
   const d = await api("/api/acceptance");
@@ -885,13 +1070,21 @@ async function loadAcceptance() {
     label: c.label || CHECK_LABEL[c.key] || "",
   }));
   renderReview(d.review || {});
+  renderShotReview(d.shots_review || []);
+  const fix = d.fix_pages || {};
   $("#accChecks").innerHTML = tbl([
     { h: "项", k: "key" }, { h: "说明", f: (r) => esc(r.label || r.name || "—") },
     { h: "阈值", f: (r) => esc(r.expect ?? r.threshold ?? "—") },
-    { h: "实测", f: (r) => esc(r.got ?? r.actual ?? "待实测") },
-    { h: "状态", f: (r) => `<span class="badge ${r.ok ? "ok" : ""}">${r.ok ? "通过" : "待定"}</span>` },
+    { h: "实测", f: (r) => esc(r.got ?? r.actual ?? r.measured ?? "待实测") },
+    { h: "状态", f: (r) => `<span class="badge ${r.ok || r.state === "known" ? "ok" : ""}">${r.ok ? "通过" : (r.state === "manual" ? "需人工" : (r.state === "known" ? "已测" : "待定"))}</span>` },
     { h: "依据", f: (r) => esc((r.basis || r.method || "").slice(0, 60)) },
+    { h: "去修复", f: (r) => fix[r.key] ? `<button class="btn ghost sm" data-goto="${esc(fix[r.key])}">${esc(fix[r.key])} →</button>` : "—" },
   ], checks, "还没有验收项");
+  $$("#accChecks [data-goto]").forEach((b) => b.onclick = () => {
+    const p = b.dataset.goto;
+    if (typeof loadPage === "function") loadPage(p);
+    $$(".n1").forEach((n) => n.classList.toggle("active", n.dataset.p === p));
+  });
   $("#accFilms").innerHTML = tbl([
     { h: "文件", k: "file" }, { h: "大小", f: (r) => kb(r.size || 0) },
   ], d.films || [], "还没有成片");
@@ -901,16 +1094,19 @@ async function loadDelivery() {
   const d = await api("/api/delivery");
   const dv = d.delivery || {}, sp = d.spec || {};
   $("#filmList").innerHTML = tbl([
-    { h: "文件", k: "file" }, { h: "大小", f: (r) => kb(r.size || 0) },
+    { h: "文件", f: (r) => `<a href="${esc(r.url || "/media/film/" + encodeURIComponent(r.name || r.file))}" target="_blank" rel="noopener">${esc(r.name || r.file)}</a>` },
+    { h: "预览", f: (r) => `<video controls preload="none" style="width:150px" src="${esc(r.url || "/media/film/" + encodeURIComponent(r.name || r.file))}"></video>` },
+    { h: "大小", f: (r) => kb(r.size || 0) },
     { h: "时间", f: (r) => esc(r.mtime || r.time || "—") },
+    { h: "下载", f: (r) => `<a class="btn ghost sm" href="${esc(r.url || "/media/film/" + encodeURIComponent(r.name || r.file))}?download=1">下载</a>` },
   ], d.films || [], "还没有成片");
   $("#delivBox").innerHTML = `<span>画幅</span><b>${sp.width || "?"}×${sp.height || "?"}</b>
     <span>帧率</span><b>${sp.fps || "?"} fps（渲染 ${sp.render_fps || "?"}）</b>
     <span>容器 / 编码</span><b>${esc(dv.container || "—")} / ${esc(dv.video_codec || "—")}</b>
     <span>音频</span><b>${esc(dv.audio_codec || "—")}</b>
     <span>BGM 上限</span><b>${esc(dv.bgm_lufs ?? "—")} LUFS</b>
-    <span>字幕</span><b>${esc(dv.subtitle_file || "未生成")}</b>
-    <span>封面</span><b>${esc(dv.cover_image || "未生成")}</b>`;
+    <span>字幕</span><b>${dv.subtitle_file ? `<a href="/media/film/${encodeURIComponent(dv.subtitle_file)}?download=1">${esc(dv.subtitle_file)} ↓</a>` : "未生成"}</b>
+    <span>封面</span><b>${dv.cover_image ? `<a href="/media/film/${encodeURIComponent(dv.cover_image)}" target="_blank">${esc(dv.cover_image)} ↗</a>` : "未生成"}</b>`;
   const gaps = d.gaps || {};
   $("#delivGaps").innerHTML = Object.keys(gaps).length
     ? `<div class="kv">${Object.entries(gaps).map(([k, v]) =>
@@ -1011,6 +1207,45 @@ $("#btnComfyReload").onclick = () => loadComfy();
 $("#btnWfRun").onclick = submitWorkflow;
 $("#btnComfyEmbed").onclick = () => toggleEmbed();
 $("#btnComfyPush").onclick = pushToComfy;
+$("#btnClone").onclick = async () => {
+  const src = $("#cloneSrc").value, code = $("#cloneCode").value.trim();
+  if (!src || !code) { $("#cloneStat").textContent = "选源项目并填新代号"; return; }
+  if (!confirm(`复制项目 ${src} → ${code}？会复制全部剧集与资产结构。`)) return;
+  $("#cloneStat").textContent = "复制中…";
+  const r = await post("/api/project/clone", { source: src, new_code: code });
+  $("#cloneStat").textContent = r.ok
+    ? `已复制 ${r.files} 个文件；刷新左侧树可见` : "失败：" + (r.error || "");
+  if (r.ok) { $("#cloneCode").value = ""; loadProjects(); }
+};
+$("#btnUpload").onclick = async () => {
+  const f = $("#upFile").files[0];
+  if (!f) { $("#upStat").textContent = "先选文件"; return; }
+  $("#upStat").textContent = "上传中…";
+  const buf = await f.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  const r = await post("/api/asset/upload", {
+    kind: $("#upKind").value, filename: f.name,
+    data: btoa(bin), replace: true });
+  $("#upStat").textContent = r.ok
+    ? `已替换 ${f.name}${r.backup ? `（旧版备份 ${r.backup}）` : ""}`
+    : "失败：" + (r.error || "");
+  if (r.ok) loadAssets();
+};
+$("#btnFlowReload").onclick = loadFlow;
+$("#btnFlowNext").onclick = runFlowNext;
+$("#btnFlowAll").onclick = runFlowAll;
+$("#btnGenExtras").onclick = async () => {
+  $("#genExtrasStat").textContent = "生成中…";
+  const r = await post("/api/delivery/extras", {});
+  if (!r.ok) { $("#genExtrasStat").textContent = "失败：" + (r.error || ""); return; }
+  const m = r.made || {};
+  $("#genExtrasStat").textContent = "已生成 " +
+    [m.subtitle_file && "字幕", m.cover_image && "封面"].filter(Boolean).join(" + ");
+  loadDelivery();
+};
 $("#btnValidationReload").onclick = loadValidation;
 $("#btnJobsReload").onclick = loadJobs;
 setInterval(() => {

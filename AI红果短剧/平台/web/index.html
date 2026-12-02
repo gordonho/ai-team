@@ -40,6 +40,12 @@
     <div class="home-hero">
       <h1>短剧制作平台</h1>
       <p>从左侧项目树选择一部剧集，进入工作台开始制作。项目可展开查看剧集，点「+」新建项目或剧集。</p>
+      <div class="pf-row" style="margin-top:18px;max-width:560px">
+        <label class="fld"><span>复制项目（含结构）</span>
+          <select id="cloneSrc"><option value="">选源项目…</option></select></label>
+        <label class="fld"><span>新代号</span><input id="cloneCode" placeholder="如 NOIR02"></label>
+        <button class="btn primary" id="btnClone">复制</button>
+        <span class="stat" id="cloneStat"></span></div>
       <div class="home-stats" id="homeStats"></div>
     </div>
   </section>
@@ -77,6 +83,18 @@
     <span class="stat" id="workMeta"></span>
     <div class="spacer"></div>
     <span class="stat-ok" id="workStage"></span>
+  </div>
+  <div class="page-hint" id="pageHint"></div>
+
+  <!-- 全流程步骤条 -->
+  <div class="flowbar" id="flowbar">
+    <div class="flow-title">制作流程
+      <button class="btn ghost sm" id="btnFlowReload" title="刷新状态">↻</button></div>
+    <div class="flow-steps" id="flowSteps"></div>
+    <div class="flow-actions">
+      <button class="btn ghost sm" id="btnFlowNext">跑下一步</button>
+      <button class="btn primary sm" id="btnFlowAll">一键全流程</button>
+    </div>
   </div>
 
   <nav class="nav1" id="nav1">
@@ -132,6 +150,15 @@
     <!-- ========== 出图 ========== -->
     <section class="page" id="p-assets">
       <div class="pform" id="form-assets"></div>
+      <div class="panel"><h3>上传替换素材</h3>
+        <div class="note">选本地文件替换当前素材（同名覆盖）。旧版本自动备份到该目录的「_旧版本」子目录，可回退。</div>
+        <div class="pf-row" style="margin-top:8px">
+          <label class="fld"><span>类型</span>
+            <select id="upKind"><option value="still">静帧 PNG/JPG</option><option value="audio">配音 WAV/MP3</option></select></label>
+          <label class="fld"><span>文件</span><input type="file" id="upFile"></label>
+          <button class="btn primary" id="btnUpload">上传替换</button>
+          <span class="stat" id="upStat"></span></div>
+      </div>
       <h2 class="sec">静帧资产 <span class="stat" id="stillStat"></span></h2>
       <div class="grid stills" id="stillGrid"></div>
       <h2 class="sec">音频资产 <span class="stat" id="wavStat"></span></h2>
@@ -142,6 +169,7 @@
     <section class="page" id="p-segments">
       <div class="toolbar"><h2 class="tb-title">执行段落（帧级）</h2>
         <div class="spacer"></div><span class="stat" id="segStat"></span></div>
+      <div class="note" id="segEditNote">每行右侧可直接改帧数、上移/下移、在某帧切开、删除；改动即时写入 episode.json 并重新派生镜头表（帧连续自动校正）。</div>
       <div class="timeline" id="tl"></div>
       <div class="legend" id="tlLegend"></div>
       <div id="segBody"></div>
@@ -230,6 +258,7 @@
     <section class="page" id="p-acceptance">
       <div class="pform" id="form-acceptance"></div>
       <div class="panel"><h3>人工审核 / 放行</h3><div id="reviewBox"></div></div>
+      <div class="panel"><h3>逐镜审核</h3><div id="shotReview"></div></div>
       <div class="panel"><h3>验收项</h3><div id="accChecks"></div></div>
       <div class="panel"><h3>成片版本</h3><div id="accFilms"></div></div>
     </section>
@@ -238,8 +267,12 @@
     <section class="page" id="p-delivery">
       <div class="pform" id="form-delivery"></div>
       <div class="two">
-        <div class="panel"><h3>成片版本</h3><div id="filmList"></div></div>
-        <div class="panel"><h3>交付规格</h3><div class="kv" id="delivBox"></div></div>
+      <div class="panel"><h3>成片版本</h3><div id="filmList"></div></div>
+      <div class="panel"><h3>交付规格</h3>
+        <div class="toolbar" style="margin-bottom:8px">
+          <button class="btn primary" id="btnGenExtras">生成字幕 + 封面</button>
+          <span class="stat" id="genExtrasStat"></span></div>
+        <div class="kv" id="delivBox"></div></div>
       </div>
       <div class="panel"><h3>缺口清单</h3><div id="delivGaps"></div></div>
     </section>
