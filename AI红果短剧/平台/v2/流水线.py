@@ -427,20 +427,25 @@ def _phosphene_t2v_still(prompt, out_path, wait=1200):
             if x and x.get("id") == jid:
                 rec = x
         if rec and rec.get("status") == "done":
-            op = (rec.get("params") or {}).get("output") or ""
-            if op and os.path.exists(op):
-                subprocess.run(["/opt/homebrew/bin/ffmpeg", "-y", "-v", "error",
-                                "-i", op, "-frames:v", "1", out_path],
-                               capture_output=True, timeout=120)
-                return os.path.exists(out_path)
-            # 输出可能是数组
+            # 产物路径在**顶层** output_path，不在 params 里（Phosphene 的约定，
+            # TTS 那边也一样）。两处都要查：顶层优先，其次 params。
+            cands = [rec.get("output_path")]
             for k in ("output", "outputs", "files"):
                 v = (rec.get("params") or {}).get(k)
-                if isinstance(v, list) and v and os.path.exists(v[0]):
+                if isinstance(v, str):
+                    cands.append(v)
+                elif isinstance(v, list):
+                    cands.extend(v)
+            for op in cands:
+                if op and os.path.exists(op):
                     subprocess.run(["/opt/homebrew/bin/ffmpeg", "-y", "-v", "error",
-                                    "-i", v[0], "-frames:v", "1", out_path],
+                                    "-i", op, "-frames:v", "1", out_path],
                                    capture_output=True, timeout=120)
-                    return os.path.exists(out_path)
+                    if os.path.exists(out_path):
+                        return True
+                    log(f"  ffmpeg 抽首帧失败：{op}")
+                    return False
+            log(f"  t2v 完成但找不到产物：{cands}")
             return False
         if rec and rec.get("status") == "failed":
             log(f"  t2v 失败：{rec.get('error')}")
