@@ -973,6 +973,19 @@ $("#btnHome").onclick = () => {
 };
 $("#sideNewProj").onclick = () => openModal("project");
 $("#treeSearch").oninput = renderTree;
+
+/* 侧栏收起/展开，状态记到 localStorage */
+function setSidebar(collapsed) {
+  $("#appShell").classList.toggle("side-collapsed", collapsed);
+  const b = $("#btnSideToggle");
+  b.textContent = collapsed ? "▶" : "◀";
+  b.title = collapsed ? "显示项目树" : "隐藏项目树";
+  try { localStorage.setItem("wb.sideCollapsed", collapsed ? "1" : "0"); } catch (e) {}
+}
+$("#btnSideToggle").onclick = () => {
+  setSidebar(!$("#appShell").classList.contains("side-collapsed"));
+};
+try { setSidebar(localStorage.getItem("wb.sideCollapsed") === "1"); } catch (e) {}
 $("#btnBackProj").onclick = () => {
   $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
 };
