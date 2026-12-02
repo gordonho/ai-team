@@ -25,52 +25,46 @@
    {
     "id": "林晚",
     "name": "林晚",
-    "reference_image": "03-分镜/stills/out/STILL-01_v1.png",
+    "reference_image": "02-角色/定妆-林晚.png",
     "reference_images": [
-     "03-分镜/stills/out/STILL-01_v1.png"
+     "02-角色/定妆-林晚.png"
     ],
-    "voice_id": "serena/vivian",
+    "voice_id": "serena",
     "voice_emotions": [],
-    "lines": 7,
-    "shots": [
-     "1",
-     "12",
-     "2",
-     "3",
-     "4a",
-     "4b",
-     "9"
-    ]
+    "appearance": "",
+    "personality": ""
+   },
+   {
+    "id": "女主",
+    "name": "女主",
+    "reference_image": "02-角色/定妆-林晚.png",
+    "reference_images": [
+     "02-角色/定妆-林晚.png"
+    ],
+    "voice_id": "serena",
+    "voice_emotions": [],
+    "appearance": "",
+    "personality": ""
    },
    {
     "id": "同事",
     "name": "同事",
-    "reference_image": "",
+    "reference_image": null,
     "reference_images": [],
-    "voice_id": "vivian",
+    "voice_id": "serena",
     "voice_emotions": [],
-    "lines": 2,
-    "shots": [
-     "5",
-     "7"
-    ]
+    "appearance": "",
+    "personality": ""
    },
    {
     "id": "镜中人",
     "name": "镜中人",
-    "reference_image": "",
+    "reference_image": null,
     "reference_images": [],
-    "voice_id": "serena/vivian",
+    "voice_id": "serena",
     "voice_emotions": [],
-    "lines": 6,
-    "shots": [
-     "10",
-     "11",
-     "13",
-     "14",
-     "6",
-     "8"
-    ]
+    "appearance": "",
+    "personality": ""
    }
   ],
   "scenes": [
@@ -2498,5 +2492,11 @@
    "note": "四类互斥且穷尽：rendered + composed_no_render_needed + needs_decision_static + needs_new_asset = segments_total"
   },
   "single_source": "平台/01-剧本/EP01.episode.json 是唯一事实来源；03-分镜/EP01-镜头表.json 是它的派生产物。"
+ },
+ "pipeline": {
+  "stages_done": [
+   "characters"
+  ],
+  "updated": "2026-12-02 08:29:05"
  }
 }
