@@ -317,11 +317,24 @@ def update_job(job_id, status=None, rc=None, log_path=None):
     return execute(f"UPDATE jobs SET {','.join(sets)} WHERE id=%s", args)
 
 
+def get_job(job_id):
+    return query_one("SELECT * FROM jobs WHERE id=%s", (job_id,))
+
+
 def list_jobs(episode_id=None, limit=50):
     if episode_id:
         return query("SELECT * FROM jobs WHERE episode_id=%s ORDER BY id DESC LIMIT %s",
                      (episode_id, limit))
     return query("SELECT * FROM jobs ORDER BY id DESC LIMIT %s", (limit,))
+
+
+def fail_stale_jobs(note="服务重启，任务中断"):
+    """把上次进程残留的 running 任务标成 failed；重试由用户或调度器发起。"""
+    rows = query("SELECT id FROM jobs WHERE status='running'")
+    for row in rows:
+        update_job(row["id"], status="failed", rc=1)
+        add_job_event(row["id"], note, "error")
+    return len(rows)
 
 
 def add_job_event(job_id, msg, level="info"):

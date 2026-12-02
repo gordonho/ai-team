@@ -275,6 +275,8 @@ async function loadPage(p) {
   if (p === "characters") return loadCharacters();
   if (p === "art") return loadArt();
   if (p === "comfy") return loadComfy();
+  if (p === "validation") return loadValidation();
+  if (p === "jobs") return loadJobs();
   if (p === "acceptance") return loadAcceptance();
   if (p === "delivery") return loadDelivery();
 }
@@ -714,6 +716,63 @@ function renderComfyHist(rows) {
     </div>`).join("");
 }
 
+/* ================= 数据校验 ================= */
+async function loadValidation() {
+  const d = await api("/api/validation");
+  const c = d.counts || {};
+  $("#validationStat").textContent = d.ok
+    ? `通过 · ${c.segments || 0} 段 / ${c.total_frames || 0} 帧`
+    : `${c.errors || 0} 个错误 · ${c.warnings || 0} 个警告`;
+  $("#validationBody").innerHTML = d.error
+    ? `<div class="empty">${esc(d.error)}</div>`
+    : `<div class="kv"><span>镜数</span><b>${esc(c.shots ?? "—")}</b>
+       <span>执行段</span><b>${esc(c.segments ?? "—")}</b>
+       <span>总帧</span><b>${esc(c.total_frames ?? "—")}</b>
+       <span>末帧</span><b>${esc(c.last_end ?? "—")}</b>
+       <span>音频校验</span><b>${esc(c.audio_checked ?? "—")}</b>
+       <span>首帧校验</span><b>${esc(c.stills_checked ?? "—")}</b>
+       <span>校验时间</span><b>${esc(d.checked_at || "—")}</b></div>
+       <div class="note">${esc(d.note || "")}</div>` +
+      tbl([
+        { h: "级别", f: (r) => `<span class="badge ${r.level === "error" ? "bad" : ""}">${esc(r.level)}</span>` },
+        { h: "代码", k: "code" }, { h: "位置", k: "ref" }, { h: "问题", k: "message" },
+      ], d.issues || [], "没有发现一致性问题");
+}
+
+/* ================= 任务中心 ================= */
+async function loadJobs() {
+  const d = await api("/api/jobs?limit=100");
+  const jobs = d.jobs || [];
+  const running = jobs.filter((j) => j.status === "running" || j.status === "queued").length;
+  $("#jobsStat").textContent = `${jobs.length} 条记录 · ${running} 个进行中`;
+  $("#jobsBody").innerHTML = d.error
+    ? `<div class="empty">${esc(d.error)}</div>`
+    : tbl([
+      { h: "ID", k: "id" },
+      { h: "阶段", k: "kind" },
+      { h: "状态", f: (r) => `<span class="badge ${r.status === "succeeded" ? "ok" : (r.status === "failed" ? "bad" : "")}">${esc(r.status || "—")}</span>` },
+      { h: "开始", f: (r) => esc(r.started_at || "—") },
+      { h: "结束", f: (r) => esc(r.finished_at || "—") },
+      { h: "RC", f: (r) => esc(r.rc ?? "—") },
+      { h: "操作", f: (r) => `<button class="btn ghost sm" data-job-detail="${r.id}">日志</button>
+        ${["failed", "cancelled", "succeeded"].includes(r.status) ? `<button class="btn ghost sm" data-job-retry="${r.id}">重试</button>` : ""}` },
+    ], jobs, "还没有任务记录");
+  $$("#jobsBody [data-job-detail]").forEach((b) => b.onclick = () => showJobLog(Number(b.dataset.jobDetail)));
+  $$("#jobsBody [data-job-retry]").forEach((b) => b.onclick = async () => {
+    if (!confirm("确认用原参数重新创建任务？")) return;
+    const r = await post(`/api/jobs/${b.dataset.jobRetry}/retry`, {});
+    alert(r.ok ? (r.msg || "已重试") : ("重试失败：" + (r.error || r.msg || "")));
+    if (r.ok) { openDrawer("重试任务"); pollAction(); }
+    loadJobs();
+  });
+}
+async function showJobLog(id) {
+  const d = await api(`/api/jobs/${id}`);
+  if (d.error) { alert(d.error); return; }
+  openDrawer(`任务 #${id} · ${d.job?.kind || ""}`);
+  $("#drawerLog").textContent = (d.events || []).map((e) => `[${e.at || e.ts || ""}] ${e.level || ""} ${e.msg || ""}`).join("\n") || "暂无日志";
+}
+
 /* ================= 验收 / 发布 ================= */
 const CHECK_LABEL = {
   blk_max_min: "块最大运动下限（防死图）",
@@ -723,12 +782,42 @@ const CHECK_LABEL = {
   width: "画幅宽度", height: "画幅高度", fps: "帧率", codec: "视频编码",
   duration: "时长秒", av_offset: "音画偏移 ms",
 };
+function renderReview(review) {
+  const labels = { pending: "待审核", approved: "已通过", rejected: "已驳回", changes_requested: "待修改" };
+  const history = (review.history || []).slice().reverse();
+  const currentStatus = review.stale ? "已失效（内容已变更）" : (labels[review.status] || review.status || "待审核");
+  $("#reviewBox").innerHTML = `<div class="kv">
+      <span>当前状态</span><b class="${review.status === "approved" && !review.stale ? "ok" : "bad"}">${esc(currentStatus)}</b>
+      <span>审核人</span><b>${esc(review.reviewer || "—")}</b>
+      <span>更新时间</span><b>${esc(review.updated_at || "—")}</b>
+      <span>意见</span><b>${esc(review.comment || "—")}</b></div>
+    <label class="fld wide"><span>审核意见（驳回 / 待修改必填）</span>
+      <textarea id="reviewComment" rows="3" placeholder="填写放行结论或需要重做的问题">${esc(review.comment || "")}</textarea></label>
+    <div class="pf-row" style="margin-top:10px">
+      <button class="btn primary" data-review="approved">通过并放行</button>
+      <button class="btn ghost" data-review="changes_requested">待修改</button>
+      <button class="btn ghost" data-review="rejected">驳回</button>
+      <span class="stat" id="reviewStat"></span></div>
+    ${history.length ? `<div class="note">最近审核：${esc(history[0].at || "")} · ${esc(history[0].reviewer || "")} · ${esc(labels[history[0].status] || history[0].status)}</div>` : ""}`;
+  $$("#reviewBox [data-review]").forEach((b) => b.onclick = async () => {
+    const status = b.dataset.review;
+    const comment = $("#reviewComment").value.trim();
+    if ((status === "rejected" || status === "changes_requested") && !comment) {
+      $("#reviewStat").textContent = "请先填写原因"; return;
+    }
+    $("#reviewStat").textContent = "保存中…";
+    const r = await post("/api/review", { status, comment });
+    $("#reviewStat").textContent = r.ok ? "已保存" : ("失败：" + (r.error || ""));
+    if (r.ok) await loadAcceptance();
+  });
+}
 async function loadAcceptance() {
   renderForm("acceptance");
   const d = await api("/api/acceptance");
   const checks = (d.checks || []).map((c) => Object.assign({}, c, {
     label: c.label || CHECK_LABEL[c.key] || "",
   }));
+  renderReview(d.review || {});
   $("#accChecks").innerHTML = tbl([
     { h: "项", k: "key" }, { h: "说明", f: (r) => esc(r.label || r.name || "—") },
     { h: "阈值", f: (r) => esc(r.expect ?? r.threshold ?? "—") },
@@ -840,6 +929,8 @@ $("#btnComfyReload").onclick = () => loadComfy();
 $("#btnWfRun").onclick = submitWorkflow;
 $("#btnComfyEmbed").onclick = () => toggleEmbed();
 $("#btnComfyPush").onclick = pushToComfy;
+$("#btnValidationReload").onclick = loadValidation;
+$("#btnJobsReload").onclick = loadJobs;
 setInterval(() => {
   $("#clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
 }, 1000);

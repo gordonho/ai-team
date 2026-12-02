@@ -65,6 +65,8 @@
     <button class="n1" data-p="characters">角色</button>
     <button class="n1" data-p="art">美术</button>
     <button class="n1" data-p="comfy">工作流</button>
+    <button class="n1" data-p="validation">校验</button>
+    <button class="n1" data-p="jobs">任务</button>
     <button class="n1" data-p="acceptance">验收</button>
     <button class="n1" data-p="delivery">发布</button>
   </nav>
@@ -184,9 +186,27 @@
       <div class="panel"><h3>运行记录</h3><div id="comfyHist"></div></div>
     </section>
 
+    <!-- ========== 数据校验 ========== -->
+    <section class="page" id="p-validation">
+      <div class="toolbar"><h2 class="tb-title">剧集一致性校验</h2>
+        <div class="spacer"></div><span class="stat" id="validationStat"></span>
+        <button class="btn primary" id="btnValidationReload">重新校验</button></div>
+      <div class="panel"><h3>检查结果</h3><div id="validationBody"></div></div>
+    </section>
+
+    <!-- ========== 任务中心 ========== -->
+    <section class="page" id="p-jobs">
+      <div class="toolbar"><h2 class="tb-title">任务中心</h2>
+        <div class="spacer"></div><span class="stat" id="jobsStat"></span>
+        <button class="btn ghost" id="btnJobsReload">刷新</button></div>
+      <div class="panel"><h3>持久化任务</h3><div id="jobsBody"></div></div>
+      <div class="note">任务状态保存在 MySQL；服务重启后残留的运行中任务会标记为失败，可在这里重试。长渲染阶段暂不支持强制中途取消。</div>
+    </section>
+
     <!-- ========== 验收 ========== -->
     <section class="page" id="p-acceptance">
       <div class="pform" id="form-acceptance"></div>
+      <div class="panel"><h3>人工审核 / 放行</h3><div id="reviewBox"></div></div>
       <div class="panel"><h3>验收项</h3><div id="accChecks"></div></div>
       <div class="panel"><h3>成片版本</h3><div id="accFilms"></div></div>
     </section>

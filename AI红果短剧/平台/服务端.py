@@ -340,6 +340,29 @@ def load_json(p, default=None):
         return default
 
 
+def write_json_atomic(p, data):
+    """写 JSON 先用同目录临时文件，再原子替换，避免半份文件被下游读到。"""
+    p = Path(p)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + f".tmp-{os.getpid()}-{threading.get_ident()}")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _resolve_ep_asset(path):
+    """把 episode 里的资产路径解析为磁盘路径；兼容绝对路径、仓库相对路径和文件名。"""
+    if not path:
+        return None
+    p = Path(str(path))
+    if p.is_absolute():
+        return p if p.exists() else None
+    for base in (ROOT, EP_DIR.parent, EP_DIR, STILLS, AUDIO_DIR, OUT_DIR):
+        q = base / p
+        if q.exists():
+            return q
+    return None
+
+
 def md5(path, chunk=1 << 20):
     """文件 md5（资产台账用）。"""
     import hashlib
@@ -416,6 +439,124 @@ def segments():
         s["_sec"] = round(s.get("frames", 0) / 24.0, 3)
         s["_pct"] = round(s.get("frames", 0) / total * 100, 4)
     return segs, total
+
+
+def validation_page():
+    """剧集一致性校验：只读，不修改 episode.json 或镜头表。
+
+    这里故意不追求“再实现一套 JSON Schema 引擎”，而是把制作流程里真正会
+    致命的后端约束写成可定位检查：整数帧、帧连续、音频/首帧/产物存在、md5。
+    """
+    ep = episode()
+    st = shot_table()
+    issues = []
+
+    def issue(level, code, message, ref=""):
+        issues.append({"level": level, "code": code, "message": message, "ref": ref})
+
+    for key in ("episode", "spec", "shots"):
+        if key not in ep:
+            issue("error", "required", f"episode.json 缺字段 {key}", key)
+    if not isinstance(ep.get("episode"), dict):
+        issue("error", "episode_type", "episode 必须是对象", "episode")
+    if not isinstance(ep.get("spec"), dict):
+        issue("error", "spec_type", "spec 必须是对象", "spec")
+    if not isinstance(ep.get("shots"), list):
+        issue("error", "shots_type", "shots 必须是数组", "shots")
+
+    spec = ep.get("spec") or {}
+    for key in ("fps", "width", "height"):
+        if not isinstance(spec.get(key), int) or isinstance(spec.get(key), bool):
+            issue("error", "spec_field", f"spec.{key} 必须是整数", f"spec.{key}")
+
+    shots = ep.get("shots") or []
+    shot_keys = [str(sh.get("key")) for sh in shots if isinstance(sh, dict) and sh.get("key") is not None]
+    if len(shot_keys) != len(set(shot_keys)):
+        issue("error", "shot_key_duplicate", "shots[].key 有重复", "shots")
+    scene_ids = {str(sh.get("scene_id")) for sh in shots if isinstance(sh, dict) and sh.get("scene_id") is not None}
+
+    flat = [s for sh in shots if isinstance(sh, dict) for s in (sh.get("segments") or [])]
+    if not flat:
+        flat = list(st.get("segments") or [])
+    flat = sorted([s for s in flat if isinstance(s, dict)], key=lambda s: s.get("start_frame", 0))
+
+    if not flat:
+        issue("error", "no_segments", "没有任何帧级执行段", "shots[].segments")
+
+    expected_start = 0
+    seen_ids = set()
+    audio_checked = still_checked = output_checked = 0
+    for idx, seg in enumerate(flat):
+        sid = str(seg.get("id") or f"#{idx}")
+        if sid in seen_ids:
+            issue("error", "segment_id_duplicate", f"段 id 重复：{sid}", sid)
+        seen_ids.add(sid)
+        for key in ("start_frame", "frames", "end_frame"):
+            if not isinstance(seg.get(key), int) or isinstance(seg.get(key), bool):
+                issue("error", "frame_integer", f"{sid}.{key} 必须是整数", sid)
+        if "duration" in seg:
+            issue("error", "duration_forbidden", f"{sid} 禁止使用 duration 秒字段，必须用整数 frames", sid)
+        sf, frames, ef = seg.get("start_frame"), seg.get("frames"), seg.get("end_frame")
+        if all(isinstance(x, int) and not isinstance(x, bool) for x in (sf, frames, ef)):
+            if frames <= 0:
+                issue("error", "frame_positive", f"{sid}.frames 必须大于 0", sid)
+            if ef != sf + frames - 1:
+                issue("error", "frame_equation", f"{sid}.end_frame 应为 {sf + frames - 1}，实际 {ef}", sid)
+            if sf != expected_start:
+                issue("error", "frame_gap", f"{sid} 应从帧 {expected_start} 开始，实际 {sf}", sid)
+            expected_start = max(expected_start, ef + 1)
+        if str(seg.get("shot")) not in scene_ids and scene_ids:
+            issue("error", "scene_mapping", f"{sid} 的镜号 {seg.get('shot')} 不在 shots[].scene_id 中", sid)
+        if seg.get("accept_ref") and seg.get("accept_ref") not in (ep.get("accept_profiles") or {}):
+            issue("error", "accept_ref", f"{sid} 引用了不存在的验收档位 {seg.get('accept_ref')}", sid)
+
+        audio = seg.get("audio") or {}
+        if audio.get("wav"):
+            audio_checked += 1
+            p = _resolve_ep_asset(audio["wav"])
+            if not p:
+                issue("error", "audio_missing", f"{sid} 音频不存在：{audio['wav']}", sid)
+            elif audio.get("md5") and md5(p) != audio["md5"]:
+                issue("error", "audio_md5", f"{sid} 音频 md5 不匹配：{audio['wav']}", sid)
+        ff = seg.get("first_frame") or {}
+        if ff.get("file"):
+            still_checked += 1
+            p = _resolve_ep_asset(ff["file"])
+            if not p:
+                issue("error", "still_missing", f"{sid} 首帧不存在：{ff['file']}", sid)
+            elif ff.get("md5") and md5(p) != ff["md5"]:
+                issue("error", "still_md5", f"{sid} 首帧 md5 不匹配：{ff['file']}", sid)
+        out = (seg.get("asset") or {}).get("output")
+        if out:
+            output_checked += 1
+            if not _resolve_ep_asset(out):
+                issue("error", "output_missing", f"{sid} 渲染产物不存在：{out}", sid)
+
+    total_frames = sum(s.get("frames", 0) for s in flat
+                       if isinstance(s.get("frames"), int) and not isinstance(s.get("frames"), bool))
+    am = ep.get("audio_master") or {}
+    if am.get("frames") is not None and am.get("frames") != total_frames:
+        issue("error", "audio_frames", f"音轨母版 {am.get('frames')}f 与画面总帧 {total_frames}f 不一致", "audio_master.frames")
+    if am.get("file") and not _resolve_ep_asset(am["file"]):
+        issue("error", "audio_master_missing", f"音轨母版不存在：{am['file']}", "audio_master.file")
+    if st.get("total_frames") is not None and st.get("total_frames") != total_frames:
+        issue("error", "table_frames", f"镜头表总帧 {st.get('total_frames')} 与执行段总帧 {total_frames} 不一致", "total_frames")
+
+    errors = sum(1 for x in issues if x["level"] == "error")
+    warnings = sum(1 for x in issues if x["level"] == "warning")
+    return {
+        "ok": errors == 0,
+        "checked_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "counts": {
+            "shots": len(shots), "segments": len(flat), "total_frames": total_frames,
+            "last_end": total_frames - 1 if flat else None,
+            "audio_checked": audio_checked, "stills_checked": still_checked,
+            "outputs_checked": output_checked,
+            "errors": errors, "warnings": warnings,
+        },
+        "issues": issues,
+        "note": "只读校验；发现问题后请修正事实源并重新运行派生脚本，不要手改派生产物。",
+    }
 
 
 # ---------------- 剧本页数据（照 ref3） ----------------
@@ -924,6 +1065,19 @@ def edit_page():
     }
 
 
+def _review_fingerprint(ep):
+    """审核结论绑定的内容指纹；内容一变，旧放行自动失效。"""
+    import hashlib
+    content = {k: v for k, v in ep.items() if k != "review"}
+    raw = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _review_is_approved(ep):
+    review = ep.get("review") or {}
+    return review.get("status") == "approved" and review.get("content_hash") == _review_fingerprint(ep)
+
+
 def acceptance_page():
     """验收页：交付硬校验。静止帧占比 / 音画偏差 / 编码规格。
 
@@ -1025,44 +1179,141 @@ def acceptance_page():
         "audio_master": am,
         "gaps": ep.get("gaps", {}),
         "profiles": prof,
+        "review": dict(ep.get("review") or {"status": "pending", "history": []},
+                       stale=bool((ep.get("review") or {}).get("status") == "approved" and not _review_is_approved(ep))),
         "segments_total": len(segs),
         "total_frames": total,
         "note": "「实测」列为空表示尚未对本集素材逐段复算；阈值与计算方式只有一份来源（accept_thresholds）。",
     }
 
 
+def apply_review(payload):
+    """写入人工审核结论，返回回读后的 review；失败抛 ValueError。"""
+    status = str(payload.get("status") or "").strip()
+    allowed = {"pending", "approved", "rejected", "changes_requested"}
+    if status not in allowed:
+        raise ValueError(f"未知审核状态 {status}")
+    comment = str(payload.get("comment") or "").strip()
+    if status in ("rejected", "changes_requested") and not comment:
+        raise ValueError("驳回或待修改时必须填写原因")
+    ep = episode()
+    old = ep.get("review") or {}
+    history = list(old.get("history") or [])
+    reviewer = str(payload.get("reviewer") or "human:local")
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    history.append({"status": status, "comment": comment, "reviewer": reviewer, "at": now})
+    ep["review"] = {"status": status, "comment": comment, "reviewer": reviewer,
+                    "updated_at": now, "history": history[-50:],
+                    "content_hash": _review_fingerprint(ep)}
+    pth = ep_json_path()
+    write_json_atomic(pth, ep)
+    back = load_json(pth, {}) or {}
+    if (back.get("review") or {}).get("status") != status:
+        raise RuntimeError("审核状态回读校验失败")
+    return back.get("review")
+
+
 # ---------------- 动作 ----------------
 
 ACTION_LOCK = threading.Lock()
-ACTION_STATE = {"running": False, "action": "", "started": "", "log": [], "rc": None}
+ACTION_STATE = {"running": False, "action": "", "started": "", "log": [], "rc": None,
+                "job_id": None}
 
 
-def start_stage(project, episode, stage, params):
-    """后台跑一个阶段，日志进 ACTION_STATE（前端抽屉轮询同一份）。"""
+def _ensure_db_episode(project, ep_code):
+    """确保当前集在 MySQL 有索引行，返回 episode_id；DB 不可用时返回 None。"""
+    try:
+        root_rel = os.path.relpath(project_dir(project), ROOT)
+        prow = DB.get_project_by_root(root_rel)
+        ep = episode()
+        ee = ep.get("episode") or {}
+        if not prow:
+            DB.create_project(project, root_rel, title=ee.get("series_title") or project,
+                              platform=ee.get("platform") or "红果短剧",
+                              total_episodes=int(ee.get("total_episodes") or 30),
+                              width=int((ep.get("spec") or {}).get("width") or 1080),
+                              height=int((ep.get("spec") or {}).get("height") or 1920),
+                              fps=int((ep.get("spec") or {}).get("fps") or 25),
+                              render_fps=int((ep.get("spec") or {}).get("render_fps") or 24),
+                              created_by="human:local")
+            prow = DB.get_project_by_root(root_rel)
+        if not prow:
+            return None
+        try:
+            ep_no = int(ee.get("ep_no"))
+        except Exception:
+            import re
+            m = re.search(r"(\d+)", ep_code)
+            ep_no = int(m.group(1)) if m else 1
+        segs, total = segments()
+        return DB.upsert_episode(
+            prow["id"], ep_no, os.path.relpath(ep_json_path(), ROOT),
+            code=ep_code, title=ee.get("title") or ep_code,
+            status="rendering" if any(s["_state"] == "todo" for s in segs) else "editing",
+            stage="workbench", shot_table=os.path.relpath(SHOT_TABLE, ROOT),
+            frames_total=total, segments_total=len(segs),
+            audio_master=(ep.get("audio_master") or {}).get("file"),
+            duration_sec=round(total / 24.0, 3))
+    except Exception:
+        return None
+
+
+def _action_log(message, level="info"):
+    with ACTION_LOCK:
+        ACTION_STATE["log"].append(message)
+        job_id = ACTION_STATE.get("job_id")
+    if job_id:
+        try:
+            DB.add_job_event(job_id, message, level)
+        except Exception:
+            pass
+
+
+def start_stage(project, ep_code, stage, params):
+    """后台跑一个阶段：内存状态给实时抽屉，MySQL jobs 给持久任务中心。"""
     with ACTION_LOCK:
         if ACTION_STATE["running"]:
             return False, f"已有动作在跑：{ACTION_STATE['action']}"
         ACTION_STATE.update({"running": True,
-                             "action": f"{project}/{episode} · {stage}",
+                             "action": f"{project}/{ep_code} · {stage}",
                              "started": time.strftime("%H:%M:%S"),
-                             "log": [], "rc": None})
+                             "log": [], "rc": None, "job_id": None})
+
+    job_id = None
+    try:
+        eid = _ensure_db_episode(project, ep_code)
+        if eid:
+            job_id = DB.create_job(eid, stage, {"_entry": "stage", "project": project,
+                                                "episode": ep_code, "stage": stage,
+                                                "params": params or {}})
+            with ACTION_LOCK:
+                ACTION_STATE["job_id"] = job_id
+            DB.update_job(job_id, status="running")
+            DB.add_job_event(job_id, f"开始 {project}/{ep_code} · {stage}")
+    except Exception:
+        job_id = None
 
     def worker():
         rc = 0
         try:
-            ACTION_STATE["log"].append(f"→ {stage}  {project}/{episode}")
+            _action_log(f"→ {stage}  {project}/{ep_code}")
             if params:
-                ACTION_STATE["log"].append(f"  参数 {json.dumps(params, ensure_ascii=False)}")
-            r = run_stage(project, episode, stage, params)
-            ACTION_STATE["log"].append("✓ 完成：" +
-                                       json.dumps(r, ensure_ascii=False)[:1500])
+                _action_log(f"  参数 {json.dumps(params, ensure_ascii=False)}")
+            r = run_stage(project, ep_code, stage, params)
+            _action_log("✓ 完成：" + json.dumps(r, ensure_ascii=False)[:1500])
         except Exception as e:
             rc = 1
-            ACTION_STATE["log"].append(f"✗ {type(e).__name__}: {e}")
+            _action_log(f"✗ {type(e).__name__}: {e}", "error")
         finally:
             with ACTION_LOCK:
                 ACTION_STATE["running"] = False
                 ACTION_STATE["rc"] = rc
+                done_job_id = ACTION_STATE.get("job_id")
+            if done_job_id:
+                try:
+                    DB.update_job(done_job_id, status="succeeded" if rc == 0 else "failed", rc=rc)
+                except Exception:
+                    pass
 
     threading.Thread(target=worker, daemon=True).start()
     return True, f"已启动 {stage}"
@@ -1206,11 +1457,11 @@ def typo_safe(v):
     return v if v in ("output", "input", "temp") else "output"
 
 
-def run_stage(project, episode, stage, params=None):
+def run_stage(project, ep_code, stage, params=None):
     """按阶段名调流水线。params 只传该阶段真支持的参数，不塞假的。"""
     pl = pipeline()
     prm = params or {}
-    code = episode
+    code = ep_code
 
     def ti(k, d=None):
         try:
@@ -1239,9 +1490,16 @@ def run_stage(project, episode, stage, params=None):
     if stage == "验收":
         return pl.stage_acceptance(code)
     if stage == "交付":
+        if not _review_is_approved(episode()):
+            raise RuntimeError("交付未放行或审核后内容已变化：请先在验收页完成人工审核并选择「通过」")
         return pl.stage_deliver(code)
     if stage == "全流程":
-        return pl.stage_all(code, upto=prm.get("upto") or None)
+        # “全流程”可能一路执行到交付，不能绕过人工审核门槛。
+        upto = prm.get("upto") or None
+        delivery_stages = {"交付", "全流程"}
+        if (upto in delivery_stages or upto is None) and not _review_is_approved(episode()):
+            raise RuntimeError("交付未放行：请先在验收页完成人工审核并选择「通过」")
+        return pl.stage_all(code, upto=upto)
     raise ValueError(f"未知阶段 {stage}")
 
 
@@ -1548,7 +1806,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
         if isinstance(body, (dict, list)):
-            body = json.dumps(body, ensure_ascii=False, indent=1).encode()
+            body = json.dumps(body, ensure_ascii=False, indent=1, default=str).encode()
         elif isinstance(body, str):
             body = body.encode()
         self.send_response(code)
@@ -1727,6 +1985,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, edit_page())
         if path == "/api/acceptance":
             return self._send(200, acceptance_page())
+        if path == "/api/validation":
+            return self._send(200, validation_page())
         if path == "/api/delivery":
             return self._send(200, delivery_page())
         if path == "/api/config":
@@ -1740,6 +2000,22 @@ class Handler(BaseHTTPRequestHandler):
                                     "capabilities": EA.capabilities()})
         if path == "/api/action":
             return self._send(200, snapshot())
+        if path == "/api/jobs":
+            try:
+                limit = max(1, min(200, int((q.get("limit") or ["50"])[0])))
+            except Exception:
+                limit = 50
+            return self._send(200, {"jobs": DB.list_jobs(limit=limit),
+                                    "db_ok": DB.health().get("ok")})
+        if path.startswith("/api/jobs/"):
+            try:
+                job_id = int(path.rsplit("/", 1)[-1])
+            except Exception:
+                return self._send(400, {"error": "job id 必须是整数"})
+            job = DB.get_job(job_id)
+            if not job:
+                return self._send(404, {"error": "任务不存在"})
+            return self._send(200, {"job": job, "events": DB.job_events(job_id)})
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -1767,7 +2043,7 @@ class Handler(BaseHTTPRequestHandler):
             if payload.get("total_episodes") is not None:
                 ep.setdefault("episode", {})["total_episodes"] = int(payload["total_episodes"])
             pth = ep_json_path()
-            pth.write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
+            write_json_atomic(pth, ep)
             return self._send(200, {"ok": True, "saved": str(pth.relative_to(ROOT))})
 
         if path == "/api/shot/edit":
@@ -1796,8 +2072,17 @@ class Handler(BaseHTTPRequestHandler):
             if payload.get("type") is not None:
                 hit["type"] = payload["type"]
             pth = ep_json_path()
-            pth.write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
+            write_json_atomic(pth, ep)
             return self._send(200, {"ok": True, "key": key})
+
+        if path == "/api/review":
+            try:
+                review = apply_review(payload)
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            except Exception as e:
+                return self._send(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
+            return self._send(200, {"ok": True, "review": review})
 
         if path == "/api/select":
             try:
@@ -1850,6 +2135,45 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"ok": False, "error": str(e)})
             return self._send(200 if r.get("ok") else 400, r)
 
+        if path.startswith("/api/jobs/") and path.endswith("/retry"):
+            try:
+                job_id = int(path.split("/")[-2])
+            except Exception:
+                return self._send(400, {"ok": False, "error": "job id 必须是整数"})
+            job = DB.get_job(job_id)
+            if not job:
+                return self._send(404, {"ok": False, "error": "任务不存在"})
+            if job.get("status") not in ("failed", "cancelled", "succeeded"):
+                return self._send(409, {"ok": False, "error": "只有结束的任务可以重试"})
+            try:
+                prm = json.loads(job.get("params_json") or "{}")
+            except Exception:
+                prm = {}
+            if prm.get("_entry") != "stage":
+                return self._send(400, {"ok": False, "error": "该旧动作没有可重试的阶段参数"})
+            try:
+                select(prm["project"], prm["episode"])
+            except Exception as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            ok, msg = start_stage(prm["project"], prm["episode"], prm["stage"], prm.get("params") or {})
+            return self._send(200 if ok else 409, {"ok": ok, "msg": msg, "state": snapshot()})
+
+        if path.startswith("/api/jobs/") and path.endswith("/cancel"):
+            try:
+                job_id = int(path.split("/")[-2])
+            except Exception:
+                return self._send(400, {"ok": False, "error": "job id 必须是整数"})
+            job = DB.get_job(job_id)
+            if not job:
+                return self._send(404, {"ok": False, "error": "任务不存在"})
+            if job.get("status") == "running":
+                return self._send(409, {"ok": False, "error": "当前阶段正在执行，暂不支持中途强制中断"})
+            if job.get("status") != "queued":
+                return self._send(409, {"ok": False, "error": "只有排队中的任务可以取消"})
+            DB.update_job(job_id, status="cancelled", rc=1)
+            DB.add_job_event(job_id, "用户取消", "warn")
+            return self._send(200, {"ok": True})
+
         if path == "/api/action":
             # 老入口：动作名只从 body 取，别用 URL 尾段当兜底
             # （那个值是字面量 "action"，并发时会覆盖真动作名）
@@ -1873,6 +2197,12 @@ def main():
         if not (WEB / f).exists():
             print(f"缺前端文件 {WEB/f}")
             return 1
+    try:
+        stale = DB.fail_stale_jobs()
+        if stale:
+            print(f"已将 {stale} 个重启前残留任务标记为失败，可在任务中心重试", flush=True)
+    except Exception:
+        pass
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     print(f"短剧制作平台 → http://{a.host}:{a.port}", flush=True)
     try:

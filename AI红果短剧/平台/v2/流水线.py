@@ -1062,6 +1062,8 @@ def stage_acceptance(code, actor="agent:hermes"):
 
 def stage_deliver(code, actor="agent:hermes"):
     ep = read_json(ep_path(code))
+    if (ep.get("review") or {}).get("status") != "approved":
+        raise RuntimeError("交付未放行：请先在验收页完成人工审核并选择「通过」")
     od = out_dir(code)
     films = sorted([f for f in os.listdir(od) if f.endswith(".mp4")],
                    key=lambda f: os.path.getmtime(os.path.join(od, f)))
