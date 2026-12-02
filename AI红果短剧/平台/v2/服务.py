@@ -37,6 +37,10 @@ sys.path.insert(0, V2)
 ENGINE_DIR = os.path.join(ROOT, "平台", "引擎")
 PY = "/opt/homebrew/bin/python3"
 
+# 制作控制台（v1）在另一个端口。v2 是纯 API，但根路径要能直接出界面，
+# 否则用户打开 :8955 只看到 {"error":"not found"}。
+CONSOLE_PORT = int(os.environ.get("CONSOLE_PORT") or 8080)
+
 
 def _load(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -251,11 +255,35 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             return {}
 
+    def _console_page(self):
+        """根路径直接出制作控制台。
+
+        做法：用 Host 头推主机名、换成控制台端口重定向。
+        这样 localhost:8955 → localhost:8080，192.168.x.x:8955 → 192.168.x.x:8080，
+        不用在代码里写死地址。
+        """
+        host = self.headers.get("Host") or "127.0.0.1"
+        h = host.split(":")[0] or "127.0.0.1"
+        target = f"http://{h}:{CONSOLE_PORT}/"
+        body = f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>短剧生成平台</title>
+<meta http-equiv="refresh" content="0;url={target}">
+<style>body{{background:#0e1626;color:#dbe3f0;font-family:-apple-system,system-ui,sans-serif;
+padding:40px;line-height:1.7}}a{{color:#e0b552}}code{{background:#1a2740;padding:2px 6px;border-radius:4px}}</style>
+</head><body>
+<h2>短剧生成平台</h2>
+<p>正在打开制作控制台…如果没有自动跳转，点这里：<a href="{target}">{target}</a></p>
+<p>接口地址（给 AI 调用）：<code>http://{h}:{self.server.server_address[1]}/api/health</code></p>
+</body></html>"""
+        return self._send(200, body, "text/html; charset=utf-8")
+
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         actor, user = identify(self.headers)
 
+        if path in ("/", "/index.html"):
+            return self._console_page()
         if path == "/api/health":
             return self._send(200, {"ok": True, "ts": time.time(),
                                     "db": DB.health(), "llm": LLM.status(),
