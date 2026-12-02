@@ -2593,15 +2593,21 @@
     "by": "human:local",
     "note": "",
     "at": "2026-12-02 16:51:12"
+   },
+   "6": {
+    "status": "fail",
+    "by": "human:local",
+    "note": "太短",
+    "at": "2026-12-02 16:54:56"
    }
   },
   "summary": {
    "dialogue": 13,
    "pass": 11,
-   "fail": 0,
-   "pending": 2,
+   "fail": 1,
+   "pending": 1,
    "rule": "人眼判定为准，数值脚本只作参考",
-   "updated_at": "2026-12-02 16:52:06"
+   "updated_at": "2026-12-02 16:54:56"
   }
  },
  "review": {
@@ -2617,6 +2623,18 @@
     "at": "2026-12-02 16:52:30"
    }
   ],
-  "content_hash": "bb0c7a2a189dfbe7a6e908c40479ab4c673e732df3988fa6bfef907d974a2b0a"
+  "content_hash": "bb0c7a2a189dfbe7a6e908c40479ab4c673e732df3988fa6bfef907d974a2b0a",
+  "shots": {
+   "6": {
+    "status": "rejected",
+    "comment": "太短。",
+    "at": "2026-12-02 16:55:23"
+   },
+   "8": {
+    "status": "rejected",
+    "comment": "太短。",
+    "at": "2026-12-02 16:55:29"
+   }
+  }
  }
 }
