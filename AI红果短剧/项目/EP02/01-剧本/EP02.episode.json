@@ -22,46 +22,46 @@
     "characters": [
       {
         "name": "女主",
-        "appearance": "27岁，清瘦，黑长发低扎，眉细眼利，唇色偏白；米白风衣内搭深灰衬衫，黑色通勤包，左手腕一道旧疤。",
-        "personality": "外冷内韧，克制多疑，认死理，咬住真相绝不松口。",
-        "voice_hint": "中低音，语速偏快，克制平缓；质问时一字一顿，尾音发沉。",
+        "appearance": "二十八岁，素净鹅蛋脸，眼下有淡青黑，穿米白羊绒大衣配白衬衫，长发低马尾，手腕戴旧银表。",
+        "personality": "冷静缜密，克制隐忍，习惯独自查真相，至死不肯示弱。",
+        "voice_hint": "中低音色，语速偏慢，语气平稳压抑，关键时刻气息发紧。",
         "emotions": [
-          "隐忍",
           "警觉",
+          "压抑",
           "悲恸",
-          "决绝"
+          "释然"
         ],
         "id": "女主",
         "reference_image": null,
         "reference_images": [],
         "voice_id": "serena",
         "voice_emotions": [
-          "隐忍",
           "警觉",
+          "压抑",
           "悲恸",
-          "决绝"
+          "释然"
         ]
       },
       {
         "name": "对手",
-        "appearance": "四十岁左右男性，身高体壮，圆寸头，脸上带疤，穿深色修身西装，戴金表，皮鞋锃亮，常夹皮包",
-        "personality": "阴狠算计，表面客气，步步紧逼，绝不轻易让步",
-        "voice_hint": "低沉沙哑的中低音，语速慢，尾音下沉，带压人的客套感",
+        "appearance": "四十岁上下，油亮背头，深灰西装三件套配金袖扣，鹰钩鼻，眼神阴冷，嘴角常带假笑",
+        "personality": "伪善算计，狠辣多疑，擅长以钱压人、翻脸无情",
+        "voice_hint": "低沉偏沙哑的男中音，语速慢，笑意里藏威胁",
         "emotions": [
+          "假笑",
+          "阴沉",
           "威胁",
-          "冷漠",
-          "伪善",
-          "焦躁"
+          "暴怒"
         ],
         "id": "对手",
         "reference_image": null,
         "reference_images": [],
         "voice_id": "vivian",
         "voice_emotions": [
+          "假笑",
+          "阴沉",
           "威胁",
-          "冷漠",
-          "伪善",
-          "焦躁"
+          "暴怒"
         ]
       }
     ],
@@ -128,13 +128,13 @@
       "type": "vo",
       "text": "顾沉，你的名字，为什么会出现在这里。",
       "duration_sec": 5.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 0,
+      "end_frame": 108,
       "voice": {
         "character_id": "女主",
         "emotion": "压抑、颤抖",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句2.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 4.48
       },
       "video": {
         "mode": "still",
@@ -159,13 +159,13 @@
       "type": "dialogue",
       "text": "林秘书，这么晚还在加班？",
       "duration_sec": 4.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 110,
+      "end_frame": 172,
       "voice": {
         "character_id": "对手",
         "emotion": "试探、温和压迫",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句3.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 2.56
       },
       "video": {
         "mode": "a2v",
@@ -190,13 +190,13 @@
       "type": "dialogue",
       "text": "沈总，旧档案要归档。",
       "duration_sec": 3.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 175,
+      "end_frame": 223,
       "voice": {
         "character_id": "女主",
         "emotion": "强装镇定",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句4.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 2.0
       },
       "video": {
         "mode": "a2v",
@@ -283,13 +283,13 @@
       "type": "dialogue",
       "text": "密码不是他生日——是他妻子的忌日。",
       "duration_sec": 4.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 226,
+      "end_frame": 297,
       "voice": {
         "character_id": "女主",
         "emotion": "冷静、笃定",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句7.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 2.96
       },
       "video": {
         "mode": "a2v",
@@ -345,13 +345,13 @@
       "type": "vo",
       "text": "保险柜里没有账本，只有一份加密文件。",
       "duration_sec": 4.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 300,
+      "end_frame": 376,
       "voice": {
         "character_id": "女主",
         "emotion": "疑惑、警觉",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句9.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 3.2
       },
       "video": {
         "mode": "still",
@@ -376,13 +376,13 @@
       "type": "dialogue",
       "text": "当事人：顾沉。项目代号——坠落。",
       "duration_sec": 5.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 379,
+      "end_frame": 494,
       "voice": {
         "character_id": "女主",
         "emotion": "震惊、怒意上涌",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句10.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 4.8
       },
       "video": {
         "mode": "a2v",
@@ -438,13 +438,13 @@
       "type": "dialogue",
       "text": "再给我三分钟……三分钟就好。",
       "duration_sec": 4.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 497,
+      "end_frame": 561,
       "voice": {
         "character_id": "女主",
         "emotion": "低声祈祷",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句12.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 2.66
       },
       "video": {
         "mode": "a2v",
@@ -469,13 +469,13 @@
       "type": "vo",
       "text": "林秘书，你在找什么？",
       "duration_sec": 3.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 564,
+      "end_frame": 614,
       "voice": {
         "character_id": "对手",
         "emotion": "平静、致命",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句13.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 2.08
       },
       "video": {
         "mode": "still",
@@ -500,13 +500,13 @@
       "type": "dialogue",
       "text": "沈总……",
       "duration_sec": 2.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 617,
+      "end_frame": 634,
       "voice": {
         "character_id": "女主",
         "emotion": "僵住、呼吸停滞",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句14.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 0.72
       },
       "video": {
         "mode": "a2v",
@@ -562,13 +562,13 @@
       "type": "dialogue",
       "text": "有些名字，翻一次，就再也合不上了。",
       "duration_sec": 6.0,
-      "start_frame": null,
-      "end_frame": null,
+      "start_frame": 637,
+      "end_frame": 729,
       "voice": {
         "character_id": "对手",
         "emotion": "意味深长、威胁",
         "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句16.wav",
-        "audio_duration_sec": null
+        "audio_duration_sec": 3.84
       },
       "video": {
         "mode": "a2v",
@@ -588,10 +588,10 @@
     }
   ],
   "audio_master": {
-    "file": null,
-    "frames": null,
-    "seconds": null,
-    "max_offset_ms": null
+    "file": "项目/EP02/04-音频/EP02/EP02_音轨.wav",
+    "frames": 729,
+    "seconds": 30.38,
+    "max_offset_ms": 0.0
   },
   "delivery": {
     "container": "mp4",
@@ -645,13 +645,14 @@
   "pipeline": {
     "created_by": "human:ican",
     "stages_done": [
+      "audio_master",
       "characters",
       "create",
       "outline",
       "shots",
       "voice"
     ],
-    "updated": "2026-12-02 07:53:23",
+    "updated": "2026-12-02 11:15:57",
     "llm_usage": {
       "prompt_tokens": 331,
       "completion_tokens": 3027,

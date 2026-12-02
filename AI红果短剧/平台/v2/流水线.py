@@ -61,10 +61,24 @@ def _load(name, fname):
 
 DB = _load("数据层", "数据层.py")
 LLM = _load("大模型", "大模型.py")
-EA = _load("引擎适配", os.path.join("..", "引擎", "引擎适配.py")) \
-    if os.path.exists(os.path.join(V2, "..", "引擎", "引擎适配.py")) else None
+# 引擎适配层（Phosphene/ComfyUI 端口探测等）。路径按脚本位置算，不能用相对 cwd。
+_EA_PATH = os.path.join(V2, "..", "引擎", "引擎适配.py")
+EA = _load("引擎适配", _EA_PATH) if os.path.exists(_EA_PATH) else None
 
-PHOSPHENE = os.environ.get("PHOSPHENE_API", "http://127.0.0.1:8932")
+# Phosphene 端口会变（面板重启后 8930/8931/8932 轮换），写死必然再坏。
+# 用引擎适配层的探测：先试环境变量，不通就扫候选端口。
+_PH_BASE = [""]
+
+
+def phosphene_base():
+    """延迟解析可用的 Phosphene 地址（带缓存）。"""
+    if not _PH_BASE[0]:
+        try:
+            EA.phosphene_base()
+            _PH_BASE[0] = EA.phosphene_base()[0]
+        except Exception:
+            _PH_BASE[0] = os.environ.get("PHOSPHENE_API", "http://127.0.0.1:8931")
+    return _PH_BASE[0]
 COMFY = os.environ.get("COMFY_API", "http://127.0.0.1:8188")
 PY = "/opt/homebrew/bin/python3"
 FPS = 24
@@ -369,14 +383,21 @@ def stage_assets(code, actor="agent:hermes"):
     return {"assets": len(made)}
 
 
-def _phosphene_t2v_still(prompt, out_path, wait=900):
-    """用 Phosphene 的 t2v 出静帧，取首帧存成 PNG。"""
-    body = json.dumps({"mode": "t2v", "engine": "h3", "prompt": prompt,
-                       "h3_tier": "draft_3s", "h3_quality": "draft",
-                       "h3_length": "3s", "h3_orientation": "portrait",
-                       "h3_upscale": "fit_720p", "seed": "1742511426"}).encode()
-    req = urllib.request.Request(f"{PHOSPHENE}/queue/add", data=body,
-                                 headers={"Content-Type": "application/json"})
+def _phosphene_t2v_still(prompt, out_path, wait=1200):
+    """用 Phosphene 的 t2v 出静帧，取首帧存成 PNG。
+
+    **必须 urlencoded**：用 JSON body 会被参数白名单静默丢弃，
+    任务回落到默认引擎 LTX（实测：JSON 提交后回读 engine=ltx，
+    改成 urlencoded 后回读 engine=h3 mode=t2v tier=draft_3s）。
+    """
+    import urllib.parse
+    fields = {"mode": "t2v", "engine": "h3", "prompt": prompt,
+               "h3_tier": "draft_3s", "h3_quality": "draft",
+               "h3_length": "3s", "h3_orientation": "portrait",
+               "h3_upscale": "fit_720p", "seed": "1742511426"}
+    body = urllib.parse.urlencode(fields).encode()
+    req = urllib.request.Request(f"{phosphene_base()}/queue/add", data=body,
+                                 headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             jid = json.loads(r.read().decode(), strict=False).get("id")
@@ -385,11 +406,18 @@ def _phosphene_t2v_still(prompt, out_path, wait=900):
         return False
     if not jid:
         return False
+    # 回读校验：确认没回落 LTX
+    rec = _ph_find(jid)
+    if rec:
+        pp = rec.get("params") or {}
+        if pp.get("engine") != "h3":
+            log(f"  t2v 回落了！engine={pp.get('engine')}（期望 h3）")
+            return False
     # 轮询
     t0 = time.time()
     while time.time() - t0 < wait:
         try:
-            with urllib.request.urlopen(f"{PHOSPHENE}/status", timeout=20) as r:
+            with urllib.request.urlopen(f"{phosphene_base()}/status", timeout=20) as r:
                 d = json.loads(r.read().decode(), strict=False)
         except Exception:
             time.sleep(5)
@@ -425,7 +453,7 @@ def _phosphene_t2v_still(prompt, out_path, wait=900):
 
 def phosphene_speech_voices():
     try:
-        with urllib.request.urlopen(f"{PHOSPHENE}/speech/voices", timeout=15) as r:
+        with urllib.request.urlopen(f"{phosphene_base()}/speech/voices", timeout=15) as r:
             return json.loads(r.read().decode(), strict=False).get("presets") or []
     except Exception:
         return []
@@ -446,7 +474,7 @@ def phosphene_tts(text, voice, out_wav, speed=1.0, wait=600, style="natural",
     body = json.dumps({"text": text, "voice": voice, "style": style,
                        "speed": speed, "instruct": instruct,
                        "language": "chinese", "wait": False}).encode()
-    req = urllib.request.Request(f"{PHOSPHENE}/speech/generate", data=body,
+    req = urllib.request.Request(f"{phosphene_base()}/speech/generate", data=body,
                                  headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -657,7 +685,7 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
 
 
 def _ph_upload(field, path):
-    cmd = ["curl", "-sS", "-m", "300", "-F", f"{field}=@{path}", f"{PHOSPHENE}/upload"]
+    cmd = ["curl", "-sS", "-m", "300", "-F", f"{field}=@{path}", f"{phosphene_base()}/upload"]
     pr = subprocess.run(cmd, capture_output=True, text=True, timeout=330)
     try:
         return json.loads(pr.stdout, strict=False).get("path") or ""
@@ -677,7 +705,7 @@ def _ph_submit_a2v(img, wav, prompt, tier):
               "seed": "1742511426", "a2v_scene_sound": "off",
               "image": sp, "audio": wp, "prompt": prompt}
     body = urllib.parse.urlencode(fields).encode()
-    req = urllib.request.Request(f"{PHOSPHENE}/queue/add", data=body,
+    req = urllib.request.Request(f"{phosphene_base()}/queue/add", data=body,
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
@@ -697,7 +725,7 @@ def _ph_submit_a2v(img, wav, prompt, tier):
 
 def _ph_find(jid):
     try:
-        with urllib.request.urlopen(f"{PHOSPHENE}/status", timeout=20) as r:
+        with urllib.request.urlopen(f"{phosphene_base()}/status", timeout=20) as r:
             d = json.loads(r.read().decode(), strict=False)
     except Exception:
         return None

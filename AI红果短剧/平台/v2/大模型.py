@@ -37,8 +37,12 @@ TIMEOUT = 180
 
 
 def _hermes_config():
-    """从 ~/.hermes/config.yaml 读 provider 配置（用正则，不引 pyyaml）。"""
-    p = os.path.expanduser("~/.hermes/config.yaml")
+    """从 Hermes 配置读 provider 配置（用正则，不引 pyyaml）。
+
+    路径：HERMES_HOME 环境变量优先（容器里挂载点不同），否则 ~/.hermes。
+    """
+    home = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
+    p = os.path.join(home, "config.yaml")
     if not os.path.exists(p):
         return {}
     try:

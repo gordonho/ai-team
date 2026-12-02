@@ -37,13 +37,38 @@ PHOSPHENE = os.environ.get("PHOSPHENE_API", "http://127.0.0.1:8931")
 COMFY = os.environ.get("COMFY_API", "http://127.0.0.1:8188")
 PY = "/opt/homebrew/bin/python3"
 
+# Phosphene 的端口会变：面板重启后 8930/8931/8932 都出现过（版本不同）。
+# 写死必然再坏 —— 所以先试环境变量，不通就在候选里扫。
+PHOSPHENE_CANDIDATES = [
+    os.environ.get("PHOSPHENE_API", ""),
+    "http://127.0.0.1:8931",   # 容器内：转发口
+    "http://127.0.0.1:8930",   # 宿主机：面板当前端口
+    "http://127.0.0.1:8932",
+    "http://host.docker.internal:8931",
+]
+
+
+def phosphene_base():
+    """找出真正可用的 Phosphene 地址。返回 (url, 探测到的端口列表)。"""
+    tried = []
+    for base in PHOSPHENE_CANDIDATES:
+        if not base:
+            continue
+        if base in tried:
+            continue
+        tried.append(base)
+        if _get_json(f"{base}/status", timeout=6) is not None:
+            return base, tried
+    return PHOSPHENE, tried
+
 
 def speech_capabilities():
     """Phosphene 语音（TTS）能力。读 /status 的 speech 段。
 
     音频不出 Phosphene：出词在面板里做，平台只读回 WAV 与 md5。
     """
-    d = _get_json(f"{PHOSPHENE}/status")
+    base, _ = phosphene_base()
+    d = _get_json(f"{base}/status")
     if d is None:
         return {"can_do": [], "limits": ["Phosphene 离线"],
                 "note": "无法读取 speech 能力"}
@@ -90,15 +115,17 @@ def _post_form(url, fields, timeout=120):
 # ---------------- Phosphene ----------------
 
 def phosphene_status():
-    d = _get_json(f"{PHOSPHENE}/status")
+    base, tried = phosphene_base()
+    d = _get_json(f"{base}/status")
     if d is None:
-        return {"online": False, "api": PHOSPHENE}
+        return {"online": False, "api": base, "tried": tried}
     hist = d.get("history") or []
     h3 = [x for x in hist if (x.get("params") or {}).get("engine") == "h3"]
     cur = d.get("current") or {}
     return {
         "online": True,
-        "api": PHOSPHENE,
+        "api": base,
+        "tried": tried,
         "running": bool(d.get("running")),
         "queue": len(d.get("queue") or []),
         "current": ({"id": cur.get("id"), "status": cur.get("status"),
@@ -114,7 +141,8 @@ def phosphene_status():
 
 def phosphene_upload(field, path):
     """上传文件到 Phosphene，返回内部路径。"""
-    cmd = ["curl", "-sS", "-m", "300", "-F", f"{field}=@{path}", f"{PHOSPHENE}/upload"]
+    base, _ = phosphene_base()
+    cmd = ["curl", "-sS", "-m", "300", "-F", f"{field}=@{path}", f"{base}/upload"]
     try:
         pr = subprocess.run(cmd, capture_output=True, text=True, timeout=330)
         d = json.loads(pr.stdout, strict=False)
@@ -143,7 +171,8 @@ def phosphene_submit(image_path, audio_path, prompt,
         "seed": seed, "a2v_scene_sound": scene_sound,
         "image": sp, "audio": wp, "prompt": prompt,
     }
-    raw = _post_form(f"{PHOSPHENE}/queue/add", fields, timeout=120)
+    base, _ = phosphene_base()
+    raw = _post_form(f"{base}/queue/add", fields, timeout=120)
     if raw.startswith("__ERR__"):
         return "", raw[7:]
     try:
@@ -163,7 +192,8 @@ def phosphene_submit(image_path, audio_path, prompt,
 
 
 def phosphene_find(jid):
-    d = _get_json(f"{PHOSPHENE}/status")
+    base, _ = phosphene_base()
+    d = _get_json(f"{base}/status")
     if not d:
         return None
     for x in ([d.get("current")] or []) + (d.get("queue") or []) + (d.get("history") or []):
@@ -240,7 +270,7 @@ def capabilities():
             "可做": ["a2v 对口型（参考图+参考音频）", "T2V 文生视频", "i2v 首帧驱动",
                      "TTS 配音（speech/base + customvoice）"],
             "限制": ["单段最长 15s", "分档 draft/standard/high", "长片需分段"],
-            "端口": PHOSPHENE,
+            "端口": phosphene_base()[0],
         },
         "ComfyUI": {
             "引擎": "ComfyUI (平台层 + API 节点)",

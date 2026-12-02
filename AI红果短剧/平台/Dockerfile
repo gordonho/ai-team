@@ -41,16 +41,25 @@ COPY 04-音频/ /app/04-音频/
 #      docker build context 不跟随软链，会报 "not found"；
 #   2) 成片走 compose 的 volume 挂载，不需要进镜像层。
 
+# pymysql（MySQL 驱动）：离线装，构建时不需要连 PyPI。
+# 平台 v2 的数据层要它；v1 服务端不用，但同一个镜像两边都能跑。
+COPY 平台/wheels/ /tmp/wheels/
+RUN pip install --no-cache-dir --no-index --find-links=/tmp/wheels pymysql \
+    && rm -rf /tmp/wheels
+
 # 数据目录属主交给非 root
-RUN mkdir -p /app/03-分镜 /app/04-音频 /app/05-成片 /app/平台 \
+RUN mkdir -p /app/03-分镜 /app/04-音频 /app/05-成片 /app/平台 /app/项目 \
     && chown -R app:app /app
 
 USER app
 
-EXPOSE 8080
+EXPOSE 8080 8955
 
 HEALTHCHECK --interval=30s --timeout=8s --start-period=10s --retries=3 \
   CMD python3 -c "import urllib.request,sys; \
 sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/state',timeout=5).status==200 else 1)"
 
-CMD ["python3", "平台/服务端.py", "--host", "0.0.0.0", "--port", "8080"]
+# 入口可切换：默认 v1 控制台（8080）；v2 用 --build-arg PLATFORM_ENTRY=v2
+# v2 的 CMD 在 compose 里覆盖（见 平台/v2/docker-compose.yml）。
+ARG PLATFORM_ENTRY=平台/服务端.py
+CMD ["sh", "-c", "python3 ${PLATFORM_ENTRY} --host 0.0.0.0 --port ${PORT:-8080}"]

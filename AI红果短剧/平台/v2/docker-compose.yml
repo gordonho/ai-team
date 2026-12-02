@@ -66,7 +66,7 @@ services:
       PLATFORM_HOST: "0.0.0.0"
       PLATFORM_PORT: "8080"
       # Phosphene：宿主机侧 fwd.py 转发（0.0.0.0:8932 → 127.0.0.1:8931）
-      PHOSPHENE_API: "${PHOSPHENE_API:-http://host.docker.internal:8932}"
+      PHOSPHENE_API: "${PHOSPHENE_API:-http://host.docker.internal:8931}"
       # ComfyUI：宿主机端口未知，未接通时如实显示「未连接」
       # 容器不能直连 8188（ComfyUI 只 LISTEN 127.0.0.1，且校验 Host 头）。
       # 走转发器 8189：宿主 fwd.py 8189 8188，转发时把 Host 改写成 127.0.0.1:8188。
@@ -82,8 +82,8 @@ services:
       # 本 compose 文件在 平台/v2/ 下，相对路径以 平台/v2/ 为基准。
       # episode.json 在 平台/01-剧本/ → 从 v2/ 看是 ../01-剧本
       - ../01-剧本:/app/平台/01-剧本
-      - ../03-分镜:/app/03-分镜
-      - ../04-音频:/app/04-音频
+      - ../../03-分镜:/app/03-分镜
+      - ../../04-音频:/app/04-音频
       - /Users/gordon/.artifacts/ai-team/05-成片:/app/05-成片
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -91,6 +91,55 @@ services:
       test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/state',timeout=5).status==200 else 1)"]
       interval: 30s
       timeout: 8s
+      start_period: 10s
+      retries: 3
+    networks:
+      - aiteam
+
+  # 平台 v2：多项目 + 流水线 + AI 接口（MySQL 账本 + LLM/Phosphene/ComfyUI 实接）
+  platform-v2:
+    build:
+      context: ../..
+      dockerfile: 平台/Dockerfile
+      args:
+        PLATFORM_ENTRY: 平台/v2/服务.py
+    image: ai-team-platform:latest
+    container_name: ai-team-platform-v2
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${V2_PORT:-8955}:8955"
+    environment:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: "${MYSQL_DATABASE:-ai_platform}"
+      DB_USER: "${MYSQL_USER:-aiteam}"
+      DB_PASSWORD: "${MYSQL_PASSWORD:-aiteampw}"
+      PHOSPHENE_API: "${PHOSPHENE_API:-http://host.docker.internal:8931}"
+      COMFY_API: "${COMFY_API:-http://host.docker.internal:8189}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-deepseek}"
+      # 容器里 Hermes 配置的挂载点（家目录是 /app，不是 /root）
+      HERMES_HOME: /app/.hermes
+    volumes:
+      - ../../平台:/app/平台
+      - ../../项目:/app/项目
+      - ../../03-分镜:/app/03-分镜
+      - ../../04-音频:/app/04-音频
+      - /Users/gordon/.artifacts/ai-team/05-成片:/app/05-成片
+      # LLM 的 key：平台 v2 的大模型层读 ~/.hermes/config.yaml（provider + api_key），
+      # 容器里读不到宿主目录，所以整个挂进去（只读）。
+      - /Users/gordon/.hermes:/app/.hermes:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["python3", "平台/v2/服务.py", "--host", "0.0.0.0", "--port", "8955"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8955/api/health',timeout=8).status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
       start_period: 10s
       retries: 3
     networks:
