@@ -1046,7 +1046,17 @@ function renderShotReview(rows) {
   const L = { pending: "待审", approved: "通过", rejected: "驳回", "—": "—" };
   const LIP = { pending: "待判", pass: "通过", fail: "不通过" };
   $("#shotReview").innerHTML = tbl([
-    { h: "镜", k: "key" },
+    { h: "镜", f: (r) => esc(r.key) + (r.scene ? `<div class="note">场 ${esc(r.scene)}</div>` : "") },
+    { h: "预览", f: (r) => {
+      const p = r.preview || {};
+      const bits = [];
+      if (p.clip) bits.push(`<video src="${esc(p.clip)}" preload="metadata" controls muted playsinline style="width:150px;border-radius:6px"></video>`);
+      else if (p.still) bits.push(`<img src="${esc(p.still)}" alt="首帧" style="width:150px;border-radius:6px" loading="lazy">`);
+      else bits.push(`<span class="note">无素材</span>`);
+      if (p.clip && p.still) bits.push(`<div class="note"><a href="${esc(p.still)}" target="_blank">首帧</a></div>`);
+      if (p.audio) bits.push(`<audio src="${esc(p.audio)}" preload="none" controls style="width:150px;height:28px"></audio>`);
+      return bits.join("");
+    } },
     { h: "类型", f: (r) => esc(r.type || "—") },
     { h: "台词", f: (r) => esc(r.text || "—") },
     { h: "状态", f: (r) => `<span class="badge ${r.review.status === "approved" ? "ok" : ""}">${esc(L[r.review.status] || r.review.status)}</span>` },

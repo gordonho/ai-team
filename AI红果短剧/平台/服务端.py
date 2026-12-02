@@ -1449,6 +1449,60 @@ def _review_is_approved(ep):
     return review.get("status") == "approved" and review.get("content_hash") == _review_fingerprint(ep)
 
 
+
+# ---------------- 审核页预览：每镜首帧 / 渲染片 / 配音 ----------------
+_PROD_ROOTS = [
+    "/Users/gordon/Library/Application Support/Phosphene/outputs",
+    "/Volumes/SSD-HFS/Phosphene Models",
+]
+
+
+def _media_url(p):
+    """把一个磁盘路径映射成页面能直接用的 /media/... URL；映射不了返回 None。"""
+    if not p:
+        return None
+    p = str(p)
+    real = os.path.realpath(p)
+    for cand in (p, real):
+        if not cand or not os.path.isfile(cand):
+            continue
+        base = os.path.basename(cand)
+        for root in _PROD_ROOTS:
+            if os.path.dirname(cand) == root or cand.startswith(root + os.sep):
+                return "/media/prod/" + urllib.parse.quote(base)
+        if cand.startswith(str(ROOT) + os.sep) or cand.startswith(os.path.join(str(ROOT), "")):
+            rel = os.path.relpath(cand, str(ROOT))
+            ext = os.path.splitext(base)[1].lower()
+            if ext in (".png", ".jpg", ".jpeg", ".webp"):
+                kind = "still"
+            elif ext in (".wav", ".mp3", ".m4a", ".flac"):
+                kind = "audio"
+            else:
+                kind = "film"
+            return f"/media/{kind}/" + urllib.parse.quote(base)
+    return None
+
+
+def _shot_preview(sh):
+    """单镜预览：首帧（图）+ 渲染片（video）+ 台词音（audio）。字段都来自 episode.json。"""
+    v = sh.get("video") or {}
+    vo = sh.get("voice") or {}
+    ff = v.get("first_frame") or ""
+    ff_abs = ff if os.path.isabs(ff) else os.path.join(str(ROOT), ff)
+    clip = v.get("clip_file") or ""
+    clip_abs = clip if os.path.isabs(clip) else os.path.join(str(ROOT), clip) if clip else ""
+    au = vo.get("tts_file") or ""
+    au_abs = au if os.path.isabs(au) else os.path.join(str(ROOT), au) if au else ""
+    return {
+        "still": _media_url(ff_abs),
+        "clip": _media_url(clip_abs) if clip_abs else None,
+        "audio": _media_url(au_abs) if au_abs else None,
+        "text": sh.get("text") or "",
+        "dur": sh.get("duration_sec"),
+        "clip_seconds": v.get("clip_seconds"),
+    }
+
+
 def acceptance_page():
     """验收页：交付硬校验。静止帧占比 / 音画偏差 / 编码规格。
 
@@ -1570,6 +1624,9 @@ def acceptance_page():
             "lipsync": (lhuman.get(str(sh.get("key"))) or
                         ({"status": "pending"} if sh.get("type") == "dialogue" else None)),
             "lip_script": ((ls.get("script") or {}).get(str(sh.get("key"))) or {}),
+            "preview": _shot_preview(sh),
+            "scene": sh.get("scene_id"),
+            "frames": (int(sh.get("end_frame") or 0) - int(sh.get("start_frame") or 0) + 1),
         } for sh in (ep.get("shots") or [])],
         "lipsync": {"summary": lsum, "script_note": "数值读数仅供参考，不作放行依据"},
         "fix_pages": {
@@ -2409,6 +2466,18 @@ class Handler(BaseHTTPRequestHandler):
             fn = os.path.basename(urllib.parse.unquote(path))
             dl = bool(q.get("download"))
             return self._file(OUT_DIR / fn, "video/mp4", download=dl)
+        if path.startswith("/media/prod/"):
+            # 渲染产物（Phosphene outputs / SSD 模型盘）：只允许按裸文件名取，防穿越
+            fn = os.path.basename(urllib.parse.unquote(path))
+            for root in _PROD_ROOTS:
+                f = os.path.join(root, fn)
+                if os.path.isfile(f):
+                    ext = os.path.splitext(fn)[1].lower()
+                    ctype = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                             ".webp": "image/webp", ".mp4": "video/mp4",
+                             ".wav": "audio/wav", ".mp3": "audio/mpeg"}.get(ext, "application/octet-stream")
+                    return self._file(f, ctype)
+            return self._send(404, '{"error": "not found"}', "application/json")
 
         if path == "/api/overview" or path == "/api/state":
             # /api/state 是任务书与 Docker HEALTHCHECK 用的名字；
