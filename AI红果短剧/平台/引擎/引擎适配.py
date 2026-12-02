@@ -37,15 +37,14 @@ PHOSPHENE = os.environ.get("PHOSPHENE_API", "http://127.0.0.1:8931")
 COMFY = os.environ.get("COMFY_API", "http://127.0.0.1:8188")
 PY = "/opt/homebrew/bin/python3"
 
-# Phosphene 的端口会变：面板重启后 8930/8931/8932 都出现过（版本不同）。
-# 写死必然再坏 —— 所以先试环境变量，不通就在候选里扫。
-PHOSPHENE_CANDIDATES = [
-    os.environ.get("PHOSPHENE_API", ""),
-    "http://127.0.0.1:8931",   # 容器内：转发口
-    "http://127.0.0.1:8930",   # 宿主机：面板当前端口
-    "http://127.0.0.1:8932",
-    "http://host.docker.internal:8931",
-]
+# Phosphene 的端口会变：面板启动时从 8930 起扫到 8999 找空口，不保证固定。
+# 写死必然再坏 —— 所以先试环境变量，不通就把整个区间扫一遍。
+# 容器内固定走 8931（转发器会自己跟上目标端口，见 引擎/转发器.py）。
+PHOSPHENE_CANDIDATES = (
+    [os.environ.get("PHOSPHENE_API", ""), "http://host.docker.internal:8931"]
+    + ["http://127.0.0.1:8931"]
+    + [f"http://127.0.0.1:{p}" for p in range(8930, 9000)]
+)
 
 
 def phosphene_base():

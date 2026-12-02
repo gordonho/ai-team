@@ -93,12 +93,20 @@ def stage_status(data, ep, args):
 
     # 引擎状态
     try:
-        pr = subprocess.run(["curl", "-sS", "-m", "10", "http://127.0.0.1:8931/status"],
-                            capture_output=True, text=True, timeout=20)
-        d = json.loads(pr.stdout, strict=False)
-        print(f"Phosphene 引擎：running={d.get('running')} queue={len(d.get('queue') or [])}")
+        import urllib.request
+        # 端口不写死：面板在 8930-8999 之间漂，先问适配层找到可用地址。
+        base = "http://127.0.0.1:8931"
+        try:
+            sys.path.insert(0, os.path.join(ROOT, "平台"))
+            from 引擎.引擎适配 import phosphene_base as _pb
+            base = _pb()[0]
+        except Exception:
+            pass
+        with urllib.request.urlopen(f"{base}/status", timeout=10) as r:
+            d = json.loads(r.read().decode(), strict=False)
+        print(f"Phosphene 引擎：{base} running={d.get('running')} queue={len(d.get('queue') or [])}")
     except Exception:
-        print("Phosphene 引擎：未响应（8931）")
+        print("Phosphene 引擎：未响应（8930-8999 都没找到面板）")
 
     return 0
 

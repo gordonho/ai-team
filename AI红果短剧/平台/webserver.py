@@ -27,7 +27,16 @@ STILLS = ROOT / "03-分镜" / "stills" / "out"
 OUT_DIR = ROOT / "05-成片"
 AUDIO_DIR = ROOT / "04-音频" / "EP01"
 PY = "/opt/homebrew/bin/python3"
-PHOSPHENE = "http://127.0.0.1:8931"
+def _phosphene_base():
+    """不写死端口：面板在 8930-8999 漂，能问到适配层就用它。"""
+    try:
+        from 引擎.引擎适配 import phosphene_base
+        return phosphene_base()[0]
+    except Exception:
+        return os.environ.get("PHOSPHENE_API") or "http://127.0.0.1:8931"
+
+
+PHOSPHENE = _phosphene_base()
 EP_NAME = "EP01"
 
 
