@@ -1091,7 +1091,15 @@ def write_bytes_atomic(p, data):
 
 
 def project_clone(src_project, new_code, new_title=None):
-    """复制项目结构（所有集 + 资产目录）到新项目代号，只复制文件不改内容。"""
+    """复制项目结构（所有集 + 资产目录）到新项目代号。
+
+    **必须改写集里的项目身份**：episode.json 的 episode.project 写着源项目代号，
+    而 list_projects 正是按这个字段归组的 —— 不改的话克隆出来的集会
+    归回源项目，看上去就是「内容加到原来的项目」（2026-12-02 实测）。
+
+    同时写 MySQL：projects 一行 + episodes 每集一行，否则左侧树/账本里
+    看不到克隆出来的项目。
+    """
     src = project_dir(src_project)
     dst = PROJECTS_DIR / new_code
     if not src.exists():
@@ -1100,7 +1108,52 @@ def project_clone(src_project, new_code, new_title=None):
         raise ValueError(f"目标项目 {new_code} 已存在")
     import shutil as _sh
     _sh.copytree(src, dst)
-    return {"from": src_project, "to": new_code, "files": sum(1 for _ in dst.rglob("*") if _.is_file())}
+
+    # 1) 改写每集的 episode.project / series_title
+    eps = []
+    for sd in sorted(dst.iterdir()):
+        if not sd.is_dir():
+            continue
+        f = sd / "01-剧本" / f"{sd.name}.episode.json"
+        if not f.exists():
+            continue
+        ep = load_json(f, {}) or {}
+        ee = ep.setdefault("episode", {})
+        ee["project"] = new_code
+        # 副本要有自己的剧名：源集的 series_title 留着会让两部剧同名。
+        # 复制成一个可改的副本名（用户可在项目设置里改）。
+        ee["series_title"] = new_title or f"{new_code} 副本"
+        # episode_json_path 之类指向旧项目的引用也要换
+        write_json_atomic(f, ep)
+        eps.append((sd.name, ep))
+
+    # 2) 写 MySQL（项目行 + 每集行）。规格必须沿用源项目，不能吃
+    #    create_project 的 1080×1920 默认值 —— 本剧统一 720×1280。
+    spec = (eps[0][1].get("spec") or {}) if eps else {}
+    db_ok, db_err, pid = True, "", None
+    try:
+        pid, created = DB.create_project(
+            new_code, os.path.relpath(dst, ROOT),
+            title=new_title or f"{new_code} 副本", platform="红果短剧",
+            total_episodes=len(eps) or 30,
+            width=int(spec.get("width") or 720),
+            height=int(spec.get("height") or 1280),
+            fps=int(spec.get("fps") or 25),
+            render_fps=int(spec.get("render_fps") or 24),
+            created_by="human:local")
+        for i, (code, ep) in enumerate(eps, start=1):
+            ee = ep.get("episode") or {}
+            DB.upsert_episode(
+                pid, i, os.path.relpath(dst / code / "01-剧本" / f"{code}.episode.json", ROOT),
+                code=code, title=ee.get("title") or code,
+                status="scripting", stage="script")
+    except Exception as e:
+        # 文件已经复制成功；账本写失败不该把整个复制判成 500，如实回报即可
+        db_ok, db_err = False, f"{type(e).__name__}: {e}"
+
+    return {"from": src_project, "to": new_code, "project_id": pid,
+            "episodes": len(eps), "db_ok": db_ok, "db_error": db_err,
+            "files": sum(1 for _ in dst.rglob("*") if _.is_file())}
 
 
 def _srt_ts(sec):
@@ -2791,10 +2844,16 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/project/new":
             try:
+                # post() 会给所有请求补当前 project（全局有意设计，别动它）。
+                # 新建「项目」时这个补进来的 project 必须在这里丢掉，否则
+                # new_project 会走「在已有项目下加一集」分支 —— 表现就是
+                # 「新建项目把内容加到了原项目」（2026-12-02 实测）。
+                kind = str(payload.get("kind") or "")
+                proj = None if kind == "project" else (payload.get("project") or None)
                 r = new_project(payload.get("name"), payload.get("title"),
                                 payload.get("story"),
                                 payload.get("episodes") or 30,
-                                payload.get("project") or None)
+                                proj)
             except Exception as e:
                 return self._send(400, {"ok": False,
                                         "error": f"{type(e).__name__}: {e}"})

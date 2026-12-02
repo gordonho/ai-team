@@ -1176,7 +1176,9 @@ async function submitModal() {
   if (S.modal === "project") {
     const code = $("#npCode").value.trim();
     if (!code) { $("#modalStat").textContent = "项目代号必填"; return; }
+    // kind 标明意图：新建「项目」不能继承当前项目上下文，否则会被当成加一集
     const r = await post("/api/project/new", {
+      kind: "project",
       name: code, title: $("#npTitle").value.trim() || code,
       story: $("#npStory").value, episodes: parseInt($("#npEps").value || 30, 10),
     });
@@ -1186,6 +1188,7 @@ async function submitModal() {
     const code = $("#neCode").value.trim();
     if (!code) { $("#modalStat").textContent = "剧集代号必填"; return; }
     const r = await post("/api/project/new", {
+      kind: "episode",
       name: code, title: $("#neTitle").value.trim() || code,
       story: $("#neStory").value, project: S.cur.project,
     });
@@ -1238,14 +1241,35 @@ $("#btnComfyReload").onclick = () => loadComfy();
 $("#btnWfRun").onclick = submitWorkflow;
 $("#btnComfyEmbed").onclick = () => toggleEmbed();
 $("#btnComfyPush").onclick = pushToComfy;
+// 复制项目：两次点击确认，不用原生 confirm()
+// —— 原生 confirm() 在嵌入/自动化场景会阻塞整个页面事件循环
+// （2026-12-02 实测点「复制」后页面 JS 卡死）。
+let _cloneArm = null;
 $("#btnClone").onclick = async () => {
   const src = $("#cloneSrc").value, code = $("#cloneCode").value.trim();
   if (!src || !code) { $("#cloneStat").textContent = "选源项目并填新代号"; return; }
-  if (!confirm(`复制项目 ${src} → ${code}？会复制全部剧集与资产结构。`)) return;
+  if (_cloneArm !== code) {
+    _cloneArm = code;
+    $("#cloneStat").textContent =
+      `再点一次「复制」确认：${src} → ${code}（会复制全部剧集与资产结构）`;
+    $("#btnClone").textContent = "确认复制";
+    setTimeout(() => {
+      if (_cloneArm === code) {
+        _cloneArm = null;
+        $("#btnClone").textContent = "复制";
+        $("#cloneStat").textContent = "";
+      }
+    }, 8000);
+    return;
+  }
+  _cloneArm = null;
+  $("#btnClone").textContent = "复制";
   $("#cloneStat").textContent = "复制中…";
-  const r = await post("/api/project/clone", { source: src, new_code: code });
+  const r = await post("/api/project/clone",
+    { project: null, episode: null, source: src, new_code: code });
   $("#cloneStat").textContent = r.ok
-    ? `已复制 ${r.files} 个文件；刷新左侧树可见` : "失败：" + (r.error || "");
+    ? `已复制 ${r.files} 个文件、${r.episodes ?? "?"} 集；刷新左侧树可见`
+    : "失败：" + (r.error || "");
   if (r.ok) { $("#cloneCode").value = ""; loadProjects(); }
 };
 $("#btnUpload").onclick = async () => {
