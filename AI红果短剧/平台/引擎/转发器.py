@@ -17,8 +17,12 @@ Docker 容器要访问宿主机的 Phosphene 面板，但有两道门：
 碰到 "\r\nHost:" 就替换整行；其余字节原样透传（GET/POST 的 body 不动，
 避免破坏 multipart 的二进制内容）。
 
-用法：python3 fwd.py [监听端口] [目标端口]
+用法：python3 转发器.py [监听端口] [目标端口]
+
+目标端口省略/给 0 时自动探测 8930-8999 里真正活着的 Phosphene 面板
+（面板每次启动从 8930 起找空口，不保证端口固定）。
 """
+import os
 import socket
 import sys
 import threading
@@ -80,10 +84,44 @@ def pump(src, dst, rewrite_first: bool, target_port: int):
                 pass
 
 
+def probe_panel(port, timeout=2.0):
+    """探测 127.0.0.1:<port> 是不是 Phosphene 面板（/status 返回含 running 的 JSON）。"""
+    import json as _json
+    import urllib.request
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/status",
+                                     headers={"Host": f"127.0.0.1:{port}"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = _json.loads(r.read().decode("utf-8", "replace"), strict=False)
+        return isinstance(d, dict) and ("running" in d or "history" in d)
+    except Exception:
+        return False
+
+
+def discover_target(default=8932, lo=8930, hi=8999):
+    """面板不保证端口：App 启动时从 8930 扫到 8999 找空口。
+
+    历史教训（2026-12-02）：plist 里写死 8931->8930，面板升级后漂到 8932，
+    转发器每次连接都 RST 且不留任何日志，平台报错才发现。
+    所以这里不再信任固定端口：先试给定值，不行就扫区间。
+    """
+    if probe_panel(default):
+        return default
+    for p in range(lo, hi + 1):
+        if p == default:
+            continue
+        if probe_panel(p):
+            print(f"[fwd] 面板不在 {default}，在 {p} 找到", flush=True)
+            return p
+    return 0
+
+
 def handle(conn, target, target_port):
     try:
         up = socket.create_connection(target, 10)
-    except Exception:
+    except Exception as e:
+        # 静默失败是上次的根因：必须留痕，否则整条链路 100% RST 却没人知道。
+        print(f"[fwd] upstream 127.0.0.1:{target_port} unreachable: {e}", flush=True)
         conn.close()
         return
     # 客户端→上游：需要重写 Host
@@ -94,18 +132,21 @@ def handle(conn, target, target_port):
 
 def main():
     listen_port = int(sys.argv[1]) if len(sys.argv) > 1 else 8932
-    target_port = int(sys.argv[2]) if len(sys.argv) > 2 else 8931
-    listen = ("0.0.0.0", listen_port)
-    target = ("127.0.0.1", target_port)
+    want = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     srv = socket.socket()
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.bind(listen)
+    srv.bind(("0.0.0.0", listen_port))
     srv.listen(64)
+    target_port = want or discover_target()
+    if not target_port:
+        print("[fwd] 8930-8999 找不到面板，转发器退出", flush=True)
+        sys.exit(2)
     print("forward %s:%d -> %s:%d (Host rewritten to 127.0.0.1:%d)"
-          % (listen[0], listen_port, target[0], target_port, target_port), flush=True)
+          % ("0.0.0.0", listen_port, "127.0.0.1", target_port, target_port), flush=True)
     while True:
         conn, _ = srv.accept()
-        threading.Thread(target=handle, args=(conn, target, target_port), daemon=True).start()
+        threading.Thread(target=handle, args=(conn, ("127.0.0.1", target_port),
+                                              target_port), daemon=True).start()
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@
   <key>ProgramArguments</key>
   <array>
     <string>/opt/homebrew/bin/python3</string>
-    <string><把这一行替换成 AI红果短剧 的绝对路径>/平台/引擎/转发器.py</string>
-    <string>8931</string><string>8930</string>
+    <string>/Users/gordon/clawd-team-repo/AI红果短剧/平台/引擎/转发器.py</string>
+    <string>8931</string><string>0</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
