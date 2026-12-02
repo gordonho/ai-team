@@ -1,703 +1,679 @@
 {
- "episode": {
-  "id": "EP03",
-  "title": "第三份保单",
-  "platform": "红果短剧",
-  "total_episodes": 5,
-  "paywall_episode": null,
-  "ai_disclosure": true,
-  "hook_3s": "保单受益人栏赫然写着：陈秀兰（已故三年）。",
-  "cliffhanger": "走廊那人的手表，是林晚亲手戴进棺材里的。",
-  "project": "NOIR",
-  "series_title": "死后三天的签名",
-  "code": "EP03",
-  "ep_no": 3
- },
- "spec": {
-  "fps": 25,
-  "width": 1080,
-  "height": 1920,
-  "render_fps": 24,
-  "duration_sec": 60.0,
-  "hook_3s": "",
-  "cliffhanger": ""
- },
- "assets": {
-  "characters": [
-   {
-    "name": "女主",
-    "appearance": "三十岁职场女性，齐肩黑发，素色衬衫配深色西装外套，眉眼清冷，面容疲惫但眼神锐利",
-    "personality": "冷静缜密，隐忍坚韧，不轻信他人",
-    "voice_hint": "中低音，语速平稳，克制中带锋芒",
-    "emotions": [
-     "警觉",
-     "隐忍",
-     "悲愤",
-     "决绝"
-    ],
-    "id": "女主",
-    "reference_image": null,
-    "reference_images": [],
-    "voice_id": "serena",
-    "voice_emotions": [
-     "警觉",
-     "隐忍",
-     "悲愤",
-     "决绝"
-    ]
-   },
-   {
-    "name": "对手",
-    "appearance": "四十出头，微胖，油亮背头，浅色夹克配深灰西裤，腕上一块金表，笑起来眼睛不动",
-    "personality": "精明算计，笑面藏刀，擅长迂回施压，从不吃亏",
-    "voice_hint": "中低音，语速偏慢，尾音上扬带笑，压迫感藏在停顿里",
-    "emotions": [
-     "客气",
-     "试探",
-     "威胁",
-     "得意"
-    ],
-    "id": "对手",
-    "reference_image": null,
-    "reference_images": [],
-    "voice_id": "vivian",
-    "voice_emotions": [
-     "客气",
-     "试探",
-     "威胁",
-     "得意"
-    ]
-   }
-  ],
-  "scenes": [
-   {
-    "id": "1",
-    "title": "储物间·整理遗物",
-    "duration_sec": 21,
-    "reference_image": null,
-    "prompt": "Vertical 9:16. Dim storage room, late afternoon light through a dusty window. A woman in her early thirties, pale, black cardigan, kneels beside an old cardboard box. Close-ups of yellowed papers, dust motes floating in the light beam. Muted desaturated color grade, handheld camera, shallow depth of field."
-   },
-   {
-    "id": "2",
-    "title": "客厅茶几·三份保单",
-    "duration_sec": 16,
-    "reference_image": null,
-    "prompt": "Vertical 9:16. Living room coffee table, three insurance policy documents fanned out. A framed black-and-white portrait on the wall behind, out of focus. Extreme close-ups of the beneficiary field, ink, folds and creases on the paper. Cold blue-grey tones, slow push-in, macro lens detail."
-   },
-   {
-    "id": "3",
-    "title": "客厅·电话对峙",
-    "duration_sec": 23,
-    "reference_image": null,
-    "prompt": "Vertical 9:16. Same living room now in deepening dusk, one warm lamp. Woman holds a phone to her ear, half her face in shadow. Intercut with extreme close-up of the signature field, a pen-written name. Static locked-off framing, strong negative space, quiet tension."
-   }
-  ]
- },
- "shots": [
-  {
-   "key": "1",
-   "scene_id": "1",
-   "character_id": "",
-   "type": "atmosphere",
-   "text": "",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "",
-    "emotion": "静谧压抑",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "t2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "2",
-   "scene_id": "1",
-   "character_id": "女主",
-   "type": "dialogue",
-   "text": "三年了，你留下的东西，我一样都没敢动。",
-   "duration_sec": 4.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "克制隐忍",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "a2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "3",
-   "scene_id": "1",
-   "character_id": "",
-   "type": "empty",
-   "text": "",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "",
-    "emotion": "迟疑",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "t2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "4",
-   "scene_id": "1",
-   "character_id": "女主",
-   "type": "dialogue",
-   "text": "三份保单？你什么时候买的……",
-   "duration_sec": 4.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "疑惑",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "a2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "5",
-   "scene_id": "1",
-   "character_id": "女主",
-   "type": "vo",
-   "text": "第一份，受益人那一栏，写的是我的名字。",
-   "duration_sec": 4.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "回忆发酸",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "still",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "6",
-   "scene_id": "1",
-   "character_id": "",
-   "type": "atmosphere",
-   "text": "",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "",
-    "emotion": "不祥预感",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "t2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "7",
-   "scene_id": "2",
-   "character_id": "",
-   "type": "atmosphere",
-   "text": "",
-   "duration_sec": 4.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "",
-    "emotion": "震惊",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "t2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "8",
-   "scene_id": "2",
-   "character_id": "女主",
-   "type": "dialogue",
-   "text": "第二份……受益人，妈？",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "难以置信",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "a2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "9",
-   "scene_id": "2",
-   "character_id": "女主",
-   "type": "dialogue",
-   "text": "可妈三年前就下葬了。",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "声音发紧",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "a2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "10",
-   "scene_id": "2",
-   "character_id": "女主",
-   "type": "dialogue",
-   "text": "保险公司不可能不知道。",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "警觉",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "a2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "11",
-   "scene_id": "2",
-   "character_id": "女主",
-   "type": "vo",
-   "text": "签收人三个字，被一道折痕盖住了。",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "不安",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "still",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "12",
-   "scene_id": "3",
-   "character_id": "女主",
-   "type": "dialogue",
-   "text": "张哥，是我，林晚。",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "强作镇定",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "a2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "13",
-   "scene_id": "3",
-   "character_id": "女主",
-   "type": "dialogue",
-   "text": "第二份保单的受益人，为什么改成我妈？",
-   "duration_sec": 5.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "质问",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "a2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "14",
-   "scene_id": "3",
-   "character_id": "",
-   "type": "empty",
-   "text": "",
-   "duration_sec": 4.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "",
-    "emotion": "死寂",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "t2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "15",
-   "scene_id": "3",
-   "character_id": "对手",
-   "type": "vo",
-   "text": "签收人……是你本人。",
-   "duration_sec": 4.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "对手",
-    "emotion": "低沉迟疑",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "still",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "16",
-   "scene_id": "3",
-   "character_id": "女主",
-   "type": "dialogue",
-   "text": "我？不可能，我从没签过。",
-   "duration_sec": 3.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "女主",
-    "emotion": "慌乱",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "a2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  },
-  {
-   "key": "17",
-   "scene_id": "3",
-   "character_id": "",
-   "type": "atmosphere",
-   "text": "",
-   "duration_sec": 4.0,
-   "start_frame": null,
-   "end_frame": null,
-   "voice": {
-    "character_id": "",
-    "emotion": "毛骨悚然",
-    "tts_file": null,
-    "audio_duration_sec": null
-   },
-   "video": {
-    "mode": "t2v",
-    "engine": "h3",
-    "tier": "draft_10s",
-    "first_frame": null,
-    "prompt": null,
-    "clip_file": null,
-    "job_id": null,
-    "status": "pending"
-   },
-   "transition": {
-    "type": "cut",
-    "duration_sec": 0
-   },
-   "notes": ""
-  }
- ],
- "audio_master": {
-  "file": null,
-  "frames": null,
-  "seconds": null,
-  "max_offset_ms": null
- },
- "delivery": {
-  "container": "mp4",
-  "video_codec": "h264",
-  "audio_codec": "aac",
-  "bgm_lufs": -24,
-  "cover_image": null,
-  "subtitle_file": null
- },
- "outline": {
-  "synopsis": "林晚拿到第三份保单，发现受益人变更记录指向已故的婆婆。",
-  "episodes": [
-   {
-    "no": 1,
-    "title": "受益人不是我",
-    "synopsis": "林晚整理亡夫遗物翻出三份保单，第一份受益人写着自己，第二份却被改成婆婆；可婆婆三年前就已下葬。她拨通保险员电话，对方沉默良久只说一句：签收人是你本人。",
-    "hook_3s": "保单受益人栏赫然写着：陈秀兰（已故三年）。",
-    "cliffhanger": "保险员发来一张签收照片——签字的手，戴着她自己的婚戒。"
-   },
-   {
-    "no": 2,
-    "title": "笔迹是我自己",
-    "synopsis": "林晚比对签收单，笔迹与自己几乎一致，日期却是丈夫葬礼当天。她赶去保险公司调档案，被告知第二、三份保单同一天办理，经办人已离职。回家路上，一个陌生男人跟了她三条街。",
-    "hook_3s": "签收单上的字，和她的字迹分毫不差。",
-    "cliffhanger": "陌生男人拦住她：别查第三份，那是你自己的。"
-   },
-   {
-    "no": 3,
+  "episode": {
+    "id": "EP03",
     "title": "第三份保单",
-    "synopsis": "林晚甩开男人冲回家，在吊顶夹层摸出第三份保单。这一次被保险人写的是她自己，受益人仍是那个已死的婆婆，保额翻了三倍。丈夫生前最后一通电话记录，指向一家殡葬服务公司。",
-    "hook_3s": "夹层里还有第三个信封，比前两份都厚。",
-    "cliffhanger": "殡葬公司回电：陈秀兰的骨灰，至今无人认领。"
-   },
-   {
-    "no": 4,
-    "title": "婆婆还活着",
-    "synopsis": "林晚追到殡葬公司，发现婆婆的死亡证明存根是伪造件，签字栏是丈夫的字。跟踪她的男人现身，自称婆婆的护工，说老人被藏在一处疗养院，三年没死，只是不能说话。",
-    "hook_3s": "死亡证明上的医生签名，是丈夫自己写的。",
-    "cliffhanger": "疗养院登记本上，探视人一栏写着她林晚的名字，每月一次。"
-   },
-   {
-    "no": 5,
-    "title": "每月一次是我",
-    "synopsis": "林晚潜入疗养院，见到坐在轮椅上的婆婆。老人抓住她手腕，把一张纸条塞进她掌心。字迹颤抖：别信他没死。同时走廊尽头，一个熟悉的背影正推门进来。",
-    "hook_3s": "轮椅上的老人抬头，眼睛认得她。",
-    "cliffhanger": "走廊那人的手表，是林晚亲手戴进棺材里的。"
-   }
+    "platform": "红果短剧",
+    "total_episodes": 5,
+    "paywall_episode": null,
+    "ai_disclosure": true,
+    "hook_3s": "保单受益人栏赫然写着：陈秀兰（已故三年）。",
+    "cliffhanger": "走廊那人的手表，是林晚亲手戴进棺材里的。",
+    "project": "NOIR",
+    "series_title": "死后三天的签名",
+    "code": "EP03",
+    "ep_no": 3
+  },
+  "spec": {
+    "fps": 25,
+    "width": 1080,
+    "height": 1920,
+    "render_fps": 24,
+    "duration_sec": 60.0,
+    "hook_3s": "",
+    "cliffhanger": ""
+  },
+  "assets": {
+    "characters": [
+      {
+        "id": "女主",
+        "name": "女主",
+        "reference_image": null,
+        "reference_images": [],
+        "voice_id": "serena",
+        "voice_emotions": [],
+        "appearance": "",
+        "personality": ""
+      },
+      {
+        "id": "对手",
+        "name": "对手",
+        "reference_image": null,
+        "reference_images": [],
+        "voice_id": "serena",
+        "voice_emotions": [],
+        "appearance": "",
+        "personality": ""
+      }
+    ],
+    "scenes": [
+      {
+        "id": "1",
+        "title": "储物间·整理遗物",
+        "duration_sec": 21,
+        "reference_image": null,
+        "prompt": "Vertical 9:16. Dim storage room, late afternoon light through a dusty window. A woman in her early thirties, pale, black cardigan, kneels beside an old cardboard box. Close-ups of yellowed papers, dust motes floating in the light beam. Muted desaturated color grade, handheld camera, shallow depth of field."
+      },
+      {
+        "id": "2",
+        "title": "客厅茶几·三份保单",
+        "duration_sec": 16,
+        "reference_image": null,
+        "prompt": "Vertical 9:16. Living room coffee table, three insurance policy documents fanned out. A framed black-and-white portrait on the wall behind, out of focus. Extreme close-ups of the beneficiary field, ink, folds and creases on the paper. Cold blue-grey tones, slow push-in, macro lens detail."
+      },
+      {
+        "id": "3",
+        "title": "客厅·电话对峙",
+        "duration_sec": 23,
+        "reference_image": null,
+        "prompt": "Vertical 9:16. Same living room now in deepening dusk, one warm lamp. Woman holds a phone to her ear, half her face in shadow. Intercut with extreme close-up of the signature field, a pen-written name. Static locked-off framing, strong negative space, quiet tension."
+      }
+    ]
+  },
+  "shots": [
+    {
+      "key": "1",
+      "scene_id": "1",
+      "character_id": "",
+      "type": "atmosphere",
+      "text": "",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "静谧压抑",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "2",
+      "scene_id": "1",
+      "character_id": "女主",
+      "type": "dialogue",
+      "text": "三年了，你留下的东西，我一样都没敢动。",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "克制隐忍",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "3",
+      "scene_id": "1",
+      "character_id": "",
+      "type": "empty",
+      "text": "",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "迟疑",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "4",
+      "scene_id": "1",
+      "character_id": "女主",
+      "type": "dialogue",
+      "text": "三份保单？你什么时候买的……",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "疑惑",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "5",
+      "scene_id": "1",
+      "character_id": "女主",
+      "type": "vo",
+      "text": "第一份，受益人那一栏，写的是我的名字。",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "回忆发酸",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "still",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "6",
+      "scene_id": "1",
+      "character_id": "",
+      "type": "atmosphere",
+      "text": "",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "不祥预感",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "7",
+      "scene_id": "2",
+      "character_id": "",
+      "type": "atmosphere",
+      "text": "",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "震惊",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "8",
+      "scene_id": "2",
+      "character_id": "女主",
+      "type": "dialogue",
+      "text": "第二份……受益人，妈？",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "难以置信",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "9",
+      "scene_id": "2",
+      "character_id": "女主",
+      "type": "dialogue",
+      "text": "可妈三年前就下葬了。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "声音发紧",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "10",
+      "scene_id": "2",
+      "character_id": "女主",
+      "type": "dialogue",
+      "text": "保险公司不可能不知道。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "警觉",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "11",
+      "scene_id": "2",
+      "character_id": "女主",
+      "type": "vo",
+      "text": "签收人三个字，被一道折痕盖住了。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "不安",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "still",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "12",
+      "scene_id": "3",
+      "character_id": "女主",
+      "type": "dialogue",
+      "text": "张哥，是我，林晚。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "强作镇定",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "13",
+      "scene_id": "3",
+      "character_id": "女主",
+      "type": "dialogue",
+      "text": "第二份保单的受益人，为什么改成我妈？",
+      "duration_sec": 5.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "质问",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "14",
+      "scene_id": "3",
+      "character_id": "",
+      "type": "empty",
+      "text": "",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "死寂",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "15",
+      "scene_id": "3",
+      "character_id": "对手",
+      "type": "vo",
+      "text": "签收人……是你本人。",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "对手",
+        "emotion": "低沉迟疑",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "still",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "16",
+      "scene_id": "3",
+      "character_id": "女主",
+      "type": "dialogue",
+      "text": "我？不可能，我从没签过。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "女主",
+        "emotion": "慌乱",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "17",
+      "scene_id": "3",
+      "character_id": "",
+      "type": "atmosphere",
+      "text": "",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "毛骨悚然",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": null,
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    }
   ],
-  "logline": "三份保单揭开亡者签名，林晚发现枕边人正替死人领她的命。"
- },
- "pipeline": {
-  "created_by": "human:ican",
-  "stages_done": [
-   "characters",
-   "create",
-   "outline",
-   "shots"
-  ],
-  "updated": "2026-12-02 11:36:59",
-  "llm_usage": {
-   "prompt_tokens": 320,
-   "completion_tokens": 571,
-   "total_tokens": 891,
-   "prompt_tokens_details": {
-    "cached_tokens": 0
-   },
-   "completion_tokens_details": {
-    "reasoning_tokens": 0
-   },
-   "prompt_cache_hit_tokens": 0,
-   "prompt_cache_miss_tokens": 320
+  "audio_master": {
+    "file": null,
+    "frames": null,
+    "seconds": null,
+    "max_offset_ms": null
+  },
+  "delivery": {
+    "container": "mp4",
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "bgm_lufs": -24,
+    "cover_image": null,
+    "subtitle_file": null
+  },
+  "outline": {
+    "synopsis": "林晚拿到第三份保单，发现受益人变更记录指向已故的婆婆。",
+    "episodes": [
+      {
+        "no": 1,
+        "title": "受益人不是我",
+        "synopsis": "林晚整理亡夫遗物翻出三份保单，第一份受益人写着自己，第二份却被改成婆婆；可婆婆三年前就已下葬。她拨通保险员电话，对方沉默良久只说一句：签收人是你本人。",
+        "hook_3s": "保单受益人栏赫然写着：陈秀兰（已故三年）。",
+        "cliffhanger": "保险员发来一张签收照片——签字的手，戴着她自己的婚戒。"
+      },
+      {
+        "no": 2,
+        "title": "笔迹是我自己",
+        "synopsis": "林晚比对签收单，笔迹与自己几乎一致，日期却是丈夫葬礼当天。她赶去保险公司调档案，被告知第二、三份保单同一天办理，经办人已离职。回家路上，一个陌生男人跟了她三条街。",
+        "hook_3s": "签收单上的字，和她的字迹分毫不差。",
+        "cliffhanger": "陌生男人拦住她：别查第三份，那是你自己的。"
+      },
+      {
+        "no": 3,
+        "title": "第三份保单",
+        "synopsis": "林晚甩开男人冲回家，在吊顶夹层摸出第三份保单。这一次被保险人写的是她自己，受益人仍是那个已死的婆婆，保额翻了三倍。丈夫生前最后一通电话记录，指向一家殡葬服务公司。",
+        "hook_3s": "夹层里还有第三个信封，比前两份都厚。",
+        "cliffhanger": "殡葬公司回电：陈秀兰的骨灰，至今无人认领。"
+      },
+      {
+        "no": 4,
+        "title": "婆婆还活着",
+        "synopsis": "林晚追到殡葬公司，发现婆婆的死亡证明存根是伪造件，签字栏是丈夫的字。跟踪她的男人现身，自称婆婆的护工，说老人被藏在一处疗养院，三年没死，只是不能说话。",
+        "hook_3s": "死亡证明上的医生签名，是丈夫自己写的。",
+        "cliffhanger": "疗养院登记本上，探视人一栏写着她林晚的名字，每月一次。"
+      },
+      {
+        "no": 5,
+        "title": "每月一次是我",
+        "synopsis": "林晚潜入疗养院，见到坐在轮椅上的婆婆。老人抓住她手腕，把一张纸条塞进她掌心。字迹颤抖：别信他没死。同时走廊尽头，一个熟悉的背影正推门进来。",
+        "hook_3s": "轮椅上的老人抬头，眼睛认得她。",
+        "cliffhanger": "走廊那人的手表，是林晚亲手戴进棺材里的。"
+      }
+    ],
+    "logline": "三份保单揭开亡者签名，林晚发现枕边人正替死人领她的命。"
+  },
+  "pipeline": {
+    "created_by": "human:ican",
+    "stages_done": [
+      "characters",
+      "create",
+      "outline",
+      "shots"
+    ],
+    "updated": "2026-12-02 08:13:32",
+    "llm_usage": {
+      "prompt_tokens": 320,
+      "completion_tokens": 571,
+      "total_tokens": 891,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 320
+    }
   }
- }
 }
