@@ -112,6 +112,19 @@ def _find_project_of(code):
     return hits[0] if len(hits) == 1 else None
 
 
+def _mark_stage(ep, stage):
+    """记录阶段完成。EP01 等老数据没有 pipeline 字段，直接下标会 KeyError。"""
+    pl = ep.get("pipeline")
+    if not isinstance(pl, dict):
+        pl = {}
+        ep["pipeline"] = pl
+    done = pl.get("stages_done")
+    if not isinstance(done, list):
+        done = []
+    pl["stages_done"] = sorted(set(done + [stage]))
+    pl["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+
+
 def proj_dir(code, project=None):
     """某一集所在的项目目录。project 缺省时按集号反查两级布局。"""
     if project:
@@ -345,8 +358,7 @@ def stage_outline(code, actor="agent:hermes", episodes=None):
     ep["outline"]["episodes"] = p.get("episodes") or []
     ep["episode"]["hook_3s"] = (p.get("episodes") or [{}])[0].get("hook_3s", "")
     ep["episode"]["cliffhanger"] = (p.get("episodes") or [{}])[-1].get("cliffhanger", "")
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["outline"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "outline")
     ep["pipeline"]["llm_usage"] = r.get("usage")
     write_json(ep_path(code), ep)
 
@@ -410,8 +422,7 @@ def stage_shots(code, actor="agent:hermes"):
             "notes": "",
         })
     ep["shots"] = shots
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["shots"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "shots")
     write_json(ep_path(code), ep)
 
     # 场景卡
@@ -421,6 +432,8 @@ def stage_shots(code, actor="agent:hermes"):
         scenes.append({"id": sid, "title": sc.get("title") or f"场景{sid}",
                        "duration_sec": sc.get("duration_sec"),
                        "reference_image": None, "prompt": sc.get("prompt_hint") or ""})
+    if not isinstance(ep.get("assets"), dict):
+        ep["assets"] = {}
     ep["assets"]["scenes"] = scenes
     write_json(ep_path(code), ep)
 
@@ -442,8 +455,12 @@ def stage_shots(code, actor="agent:hermes"):
 
 def stage_characters(code, actor="agent:hermes"):
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     names = []
     for s in ep.get("shots") or []:
+        if not isinstance(s, dict):
+            continue
         c = s.get("character_id")
         if c and c not in names:
             names.append(c)
@@ -451,9 +468,12 @@ def stage_characters(code, actor="agent:hermes"):
         raise RuntimeError("镜头表里没有角色")
     cards = []
     for n in names:
-        r = LLM.gen_character_card(n, f"短剧《{(ep['episode'] or {}).get('title')}》主要角色")
+        title = ((ep.get("episode") or {}).get("title") or code) if isinstance(ep.get("episode"), dict) else code
+        r = LLM.gen_character_card(n, f"短剧《{title}》主要角色")
         if r.get("ok") and r.get("parsed"):
             c = r["parsed"]
+            if not isinstance(c, dict):
+                c = {"name": n}
             c["id"] = n
             c["reference_image"] = None
             c["reference_images"] = []
@@ -464,9 +484,10 @@ def stage_characters(code, actor="agent:hermes"):
             cards.append({"id": n, "name": n, "reference_image": None,
                           "reference_images": [], "voice_id": "serena",
                           "voice_emotions": [], "appearance": "", "personality": ""})
+    if not isinstance(ep.get("assets"), dict):
+        ep["assets"] = {}
     ep["assets"]["characters"] = cards
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["characters"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "characters")
     write_json(ep_path(code), ep)
     log(f"角色卡 {len(cards)} 个：{[c['name'] for c in cards]}")
     return {"characters": len(cards)}
@@ -481,11 +502,20 @@ def stage_assets(code, actor="agent:hermes"):
     这里走 Phosphene（本地、免费）；ComfyUI 留作可选通道。
     """
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     sd = stills_write_dir(code)
     os.makedirs(sd, exist_ok=True)
     made = []
 
-    for c in ep.get("assets", {}).get("characters") or []:
+    assets = ep.get("assets")
+    if not isinstance(assets, dict):
+        raise RuntimeError("没有角色卡，先跑「角色」")
+    chars = [c for c in (assets.get("characters") or []) if isinstance(c, dict)]
+    if not chars:
+        raise RuntimeError("没有角色卡，先跑「角色」")
+
+    for c in chars:
         if c.get("reference_image") and os.path.exists(
                 os.path.join(ROOT, c["reference_image"])):
             made.append(c["reference_image"])
@@ -505,8 +535,7 @@ def stage_assets(code, actor="agent:hermes"):
         else:
             log(f"定妆照 {c['name']} 失败（引擎未就绪或参数不对）")
 
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["assets"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "assets")
     write_json(ep_path(code), ep)
 
     pid = DB.get_project_by_root(os.path.relpath(proj_dir(code), ROOT))
@@ -607,6 +636,8 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
     静帧给「这个镜头在哪个场景、什么机位」。两者都要，缺一不可。
     """
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     sd = stills_write_dir(code)
     os.makedirs(sd, exist_ok=True)
 
@@ -656,8 +687,7 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
         for sg in segs:
             sg.setdefault("video", {})["first_frame"] = rel
 
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["stills"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "stills")
     write_json(ep_path(code), ep)
     log(f"首帧静帧：{made} 张新出")
     return {"stills": made, "scenes": len(by_scene)}
@@ -741,6 +771,8 @@ def phosphene_tts(text, voice, out_wav, speed=1.0, wait=600, style="natural",
 def stage_voice(code, actor="agent:hermes"):
     """逐句 TTS。语音模型可能没装——如实报告，不假装成功。"""
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     ad = audio_write_dir(code)
     os.makedirs(ad, exist_ok=True)
     voices = phosphene_speech_voices()
@@ -772,8 +804,7 @@ def stage_voice(code, actor="agent:hermes"):
             done += 1
         else:
             s.setdefault("voice", {})["tts_file"] = None
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["voice"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "voice")
     write_json(ep_path(code), ep)
     log(f"配音 {done} 条")
     return {"voices": done, "total_voices": len(voice_ids)}
@@ -788,6 +819,8 @@ def stage_audio_master(code, actor="agent:hermes"):
     在已配好音的成片上叠化会导致切点处声音跳变——画面转场只作用画面。
     """
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     ad = audio_write_dir(code)
     wavs = []
     cursor = 0.0
@@ -832,8 +865,7 @@ def stage_audio_master(code, actor="agent:hermes"):
     ep["audio_master"] = {"file": os.path.relpath(master, ROOT),
                           "frames": int(round(dur * FPS)),
                           "seconds": round(dur, 3), "max_offset_ms": 0.0}
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["audio_master"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "audio_master")
     write_json(ep_path(code), ep)
     log(f"音轨母版 {dur:.2f}s / {ep['audio_master']['frames']} 帧 → {os.path.basename(master)}")
     return {"ok": True, "seconds": round(dur, 3), "clips": len(wavs)}
@@ -858,6 +890,8 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
     否则会静默回落 LTX。提交后回读校验。
     """
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     st = shot_table_path(code)
     stt = read_json(st, {}) or {}
     submitted = done = 0
@@ -891,8 +925,7 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
         s["video"]["status"] = "done"
         done += 1
 
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["render"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "render")
     write_json(ep_path(code), ep)
     log(f"渲染：提交 {submitted}，完成 {done}")
     return {"submitted": submitted, "done": done}
@@ -964,6 +997,8 @@ def _ph_wait(jid, timeout=2400):
 def stage_concat(code, actor="agent:hermes", out_name=None):
     """画面贴音轨。禁止 xfade——叠一次丢 0.3s，镜间台词会整体提前。"""
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     am = ep.get("audio_master") or {}
     if not am.get("file"):
         raise RuntimeError("没有音轨母版，先跑「音轨母版」")
@@ -1009,8 +1044,7 @@ def stage_concat(code, actor="agent:hermes", out_name=None):
         log(f"拼接失败：{pr.stderr[:400]}")
         return {"ok": False, "error": pr.stderr[:300]}
     dur = _wav_dur(out)
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["concat"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "concat")
     write_json(ep_path(code), ep)
 
     pid = DB.get_project_by_root(os.path.relpath(proj_dir(code), ROOT))
@@ -1033,6 +1067,8 @@ def stage_concat(code, actor="agent:hermes", out_name=None):
 def stage_acceptance(code, actor="agent:hermes"):
     """硬校验：分辨率 / 帧率 / 编码 / 音画偏移 / 死帧率。"""
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     od = out_dir(code)
     films = sorted([f for f in os.listdir(od) if f.endswith(".mp4")],
                    key=lambda f: os.path.getmtime(os.path.join(od, f)))
@@ -1067,8 +1103,7 @@ def stage_acceptance(code, actor="agent:hermes"):
                         "status": "pass" if ok else "fail"})
     ep["acceptance"] = {"checked_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                         "delivery": f, "results": results}
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["acceptance"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "acceptance")
     write_json(ep_path(code), ep)
 
     pid = DB.get_project_by_root(os.path.relpath(proj_dir(code), ROOT))
@@ -1091,6 +1126,8 @@ def stage_acceptance(code, actor="agent:hermes"):
 
 def stage_deliver(code, actor="agent:hermes"):
     ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
     if (ep.get("review") or {}).get("status") != "approved":
         raise RuntimeError("交付未放行：请先在验收页完成人工审核并选择「通过」")
     od = out_dir(code)
@@ -1112,8 +1149,7 @@ def stage_deliver(code, actor="agent:hermes"):
         DB.set_final_delivery(eid, did)
         DB.log_activity(pid["id"], eid, actor, "deliver", target=code,
                         detail={"file": f, "seconds": dur}, message=f"交付 {f}")
-    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["delivery"]))
-    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _mark_stage(ep, "delivery")
     write_json(ep_path(code), ep)
     log(f"交付 {f}（{dur:.1f}s）")
     return {"file": f, "seconds": round(dur, 3), "path": p}
