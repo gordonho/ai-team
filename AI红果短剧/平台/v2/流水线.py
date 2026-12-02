@@ -92,10 +92,33 @@ def project_root(project):
     return os.path.join(ROOT, "项目", project)
 
 
+def _find_project_of(code):
+    """两级布局下，按集号反查所属项目（项目/<project>/<code>/）。
+
+    run_stage 只把 code 传进流水线，没带 project；历史调用点也都用
+    ep_path(code) / proj_dir(code) 不传 project。这里自动反查，命中唯一
+    项目时返回项目代号，否则返回 None 交回旧布局逻辑。多个项目同号时不猜，
+    避免写错剧集。
+    """
+    base = os.path.join(ROOT, "项目")
+    if not os.path.isdir(base):
+        return None
+    hits = []
+    for name in os.listdir(base):
+        cand = os.path.join(base, name, code)
+        if os.path.isdir(cand) and os.path.exists(
+                os.path.join(cand, "01-剧本", f"{code}.episode.json")):
+            hits.append(name)
+    return hits[0] if len(hits) == 1 else None
+
+
 def proj_dir(code, project=None):
-    """某一集所在的项目目录。"""
+    """某一集所在的项目目录。project 缺省时按集号反查两级布局。"""
     if project:
         return os.path.join(project_root(project), code)
+    auto = _find_project_of(code)
+    if auto:
+        return os.path.join(project_root(auto), code)
     return os.path.join(ROOT, "项目", code)
 
 
@@ -345,16 +368,18 @@ def stage_shots(code, actor="agent:hermes"):
     ep = read_json(ep_path(code))
     if not ep:
         raise RuntimeError(f"项目 {code} 不存在")
-    eps = (ep.get("outline") or {}).get("episodes") or []
+    outline = ep.get("outline") or {}
+    eps = outline.get("episodes") or []
     if not eps:
         raise RuntimeError("没有大纲，先跑「大纲」")
-    first = eps[0]
-    chars = [c.get("name") for c in (ep.get("assets") or {}).get("characters") or []]
-    r = LLM.gen_shots(first.get("synopsis") or ep["outline"].get("logline") or "",
-                       target_seconds=int(ep["spec"].get("duration_sec") or 60),
+    first = eps[0] or {}
+    chars = [c.get("name") for c in (ep.get("assets") or {}).get("characters") or []
+             if isinstance(c, dict)]
+    r = LLM.gen_shots(first.get("synopsis") or outline.get("logline") or "",
+                       target_seconds=int((ep.get("spec") or {}).get("duration_sec") or 60),
                        characters=chars)
-    if not r.get("ok"):
-        raise RuntimeError(f"LLM 失败：{r.get('error')}")
+    if not r or not r.get("ok"):
+        raise RuntimeError(f"LLM 失败：{(r or {}).get('error')}")
     p = r.get("parsed")
     if not isinstance(p, dict):
         raise RuntimeError(f"拆镜头失败：模型未返回 JSON 对象（得到 {type(p).__name__}，详见任务日志）")
