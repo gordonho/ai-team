@@ -1058,7 +1058,8 @@ function renderShotReview(rows) {
       return bits.join("");
     } },
     { h: "类型", f: (r) => esc(r.type || "—") },
-    { h: "台词", f: (r) => esc(r.text || "—") },
+    { h: "台词", f: (r) => (r.speaker ? `<div class="note">${esc(r.speaker)}</div>` : "")
+      + (r.text ? esc(r.text) : `<span class="badge bad">缺台词</span>`) },
     { h: "状态", f: (r) => `<span class="badge ${r.review.status === "approved" ? "ok" : ""}">${esc(L[r.review.status] || r.review.status)}</span>` },
     { h: "意见", f: (r) => esc(r.review.comment || "—") },
     { h: "口型（人眼）", f: (r) => {

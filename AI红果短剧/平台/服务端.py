@@ -1618,7 +1618,8 @@ def acceptance_page():
         "shots_review": [{
             "key": str(sh.get("key")),
             "type": sh.get("type"),
-            "text": (sh.get("text") or "")[:40],
+            "text": (sh.get("text") or ""),
+            "speaker": ((sh.get("voice") or {}).get("character_id") or sh.get("character_id") or ""),
             "review": ((ep.get("review") or {}).get("shots") or {}).get(str(sh.get("key")),
                        {"status": "pending"}),
             "lipsync": (lhuman.get(str(sh.get("key"))) or
