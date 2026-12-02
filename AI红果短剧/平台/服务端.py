@@ -1454,6 +1454,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, script_page())
         if path == "/api/storyboard":
             return self._send(200, storyboard_page())
+        if path in ("/api/characters", "/api/art"):
+            a = assets_page()
+            if path == "/api/characters":
+                return self._send(200, {"characters": a.get("characters") or [],
+                                        "stills": a.get("stills") or []})
+            return self._send(200, {"scenes": a.get("scenes") or [],
+                                    "stills": a.get("stills") or []})
+
         if path == "/api/assets":
             return self._send(200, assets_page())
         if path == "/api/voice":
