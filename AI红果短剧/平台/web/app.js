@@ -10,7 +10,7 @@ const kb = (n) => n < 1024 ? n + " B" : n < 1048576
   ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
 
 const S = { projects: [], cur: { project: null, episode: null }, page: "script",
-            sub: "outline", wfName: null, wf: null, modal: null };
+            sub: "outline", wfName: null, wf: null, modal: null, treeOpen: {} };
 let pollTimer = null;
 
 function ctxQS() {
@@ -55,6 +55,8 @@ async function loadProjects() {
   const d = await api("/api/projects");
   S.projects = d.projects || [];
   renderProjects();
+  renderTree();
+  renderHome();
 }
 function renderProjects() {
   const q = ($("#projSearch").value || "").trim().toLowerCase();
@@ -78,11 +80,75 @@ function renderProjects() {
   $$("#projGrid .pcard").forEach((c) => c.onclick = () => openProject(c.dataset.proj));
 }
 
+/* ================= 左侧树：项目 → 剧集 ================= */
+function renderHome() {
+  const box = $("#homeStats"); if (!box) return;
+  const eps = S.projects.reduce((a, p) => a + (p.episode_count || 0), 0);
+  const shots = S.projects.reduce((a, p) => a + (p.episodes || [])
+    .reduce((x, e) => x + (e.shots || 0), 0), 0);
+  box.innerHTML = `
+    <div class="hstat"><b>${S.projects.length}</b><span>个项目</span></div>
+    <div class="hstat"><b>${eps}</b><span>部剧集</span></div>
+    <div class="hstat"><b>${shots}</b><span>个镜头</span></div>`;
+}
+function renderTree() {
+  const box = $("#projTree"); if (!box) return;
+  const q = ($("#treeSearch").value || "").trim().toLowerCase();
+  const eps = S.projects.reduce((a, p) => a + (p.episode_count || 0), 0);
+  $("#treeStat").textContent = `${S.projects.length} 项目 · ${eps} 集`;
+
+  const list = S.projects.filter((p) => {
+    if (!q) return true;
+    if ((p.project + " " + (p.title || "")).toLowerCase().includes(q)) return true;
+    return (p.episodes || []).some((e) =>
+      (e.code + " " + (e.title || "")).toLowerCase().includes(q));
+  });
+  if (!list.length) {
+    box.innerHTML = `<div class="tempty">${q ? "没有匹配的项目或剧集" : "还没有项目，点右上 + 新建"}</div>`;
+    return;
+  }
+  box.innerHTML = list.map((p) => {
+    const key = p.project;
+    const open = q ? true : (S.treeOpen[key] !== false);
+    const kids = (p.episodes || []).filter((e) =>
+      !q || (p.project + " " + (p.title || "") + " " + e.code + " " + (e.title || ""))
+        .toLowerCase().includes(q));
+    const kidHtml = kids.map((e) => {
+      const active = S.cur.project === key && S.cur.episode === e.code;
+      const done = (e.rendered || 0) > 0 && (e.rendered || 0) >= (e.shots || 0);
+      return `<div class="tnode tnode-ep ${active ? "active" : ""} ${done ? "done" : ""}"
+        data-proj="${esc(key)}" data-ep="${esc(e.code)}">
+        <div class="trow"><span class="tcaret"></span><span class="tlabel">${esc(e.title || e.code)}</span>
+          <span class="tcount">${esc(e.code)}</span></div>
+      </div>`;
+    }).join("");
+    return `<div class="tgroup tnode tnode-proj" data-proj="${esc(key)}">
+      <div class="trow"><span class="tcaret ${open ? "open" : ""}"></span>
+        <span class="tlabel">${esc(p.title || key)}</span>
+        <span class="tcount">${kids.length}</span></div>
+      <div class="tchildren ${open ? "open" : ""}">${kidHtml || '<div class="tempty">无剧集</div>'}</div>
+    </div>`;
+  }).join("");
+
+  $$("#projTree .tnode-proj > .trow").forEach((row) => {
+    row.onclick = () => {
+      const key = row.parentElement.dataset.proj;
+      S.treeOpen[key] = !(S.treeOpen[key] !== false);
+      row.querySelector(".tcaret").classList.toggle("open", S.treeOpen[key]);
+      row.nextElementSibling.classList.toggle("open", S.treeOpen[key]);
+    };
+  });
+  $$("#projTree .tnode-ep").forEach((node) => {
+    node.onclick = () => openEpisode(node.dataset.proj, node.dataset.ep);
+  });
+}
+
 /* ================= 视图 B：剧集 ================= */
 function openProject(name) {
   S.cur.project = name;
   $("#crumb").innerHTML = `<b>${esc(name)}</b>`;
   renderEpisodes();
+  renderTree();
   showView("v-episodes");
 }
 function renderEpisodes() {
@@ -109,6 +175,7 @@ async function openEpisode(project, episode) {
   $("#crumb").innerHTML = `${esc(project)} / <b>${esc(episode)}</b>`;
   $("#workTitle").textContent = `${episode} · ${r.title || ""}`;
   showView("v-work");
+  renderTree();
   await loadOverview();
   await loadPage(S.page);
 }
@@ -902,8 +969,10 @@ async function submitModal() {
 
 /* ================= 事件绑定 ================= */
 $("#btnHome").onclick = () => {
-  $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
+  $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-home");
 };
+$("#sideNewProj").onclick = () => openModal("project");
+$("#treeSearch").oninput = renderTree;
 $("#btnBackProj").onclick = () => {
   $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
 };

@@ -21,8 +21,30 @@
   </div>
 </header>
 
-<!-- ================= 视图 A：项目列表 ================= -->
-<section class="view active" id="v-projects">
+<!-- ================= 左右布局：左侧项目/剧集树 + 右侧内容 ================= -->
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-head">
+      <span class="side-title">项目 / 剧集</span>
+      <button class="side-add" id="sideNewProj" title="新建项目">+</button>
+    </div>
+    <input class="tree-search" id="treeSearch" placeholder="搜索项目 / 剧集…">
+    <div class="tree" id="projTree"></div>
+    <div class="side-foot"><span id="treeStat">—</span></div>
+  </aside>
+  <div class="main-pane">
+
+  <!-- ================= 概览（默认） ================= -->
+  <section class="view active" id="v-home">
+    <div class="home-hero">
+      <h1>短剧制作平台</h1>
+      <p>从左侧项目树选择一部剧集，进入工作台开始制作。项目可展开查看剧集，点「+」新建项目或剧集。</p>
+      <div class="home-stats" id="homeStats"></div>
+    </div>
+  </section>
+
+  <!-- ================= 视图 A：项目列表 ================= -->
+  <section class="view" id="v-projects">
   <div class="vhead">
     <h1>短剧项目</h1>
     <span class="stat" id="projStat">—</span>
@@ -222,6 +244,9 @@
     </section>
   </main>
 </section>
+
+  </div><!-- /main-pane -->
+</div><!-- /app-shell -->
 
 <!-- ================= 新建弹窗 ================= -->
 <div class="modal" id="modal" hidden>
