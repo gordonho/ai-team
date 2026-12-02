@@ -19,7 +19,52 @@
     "cliffhanger": ""
   },
   "assets": {
-    "characters": [],
+    "characters": [
+      {
+        "name": "女主",
+        "appearance": "三十岁职场女性，齐肩黑发，素色衬衫配深色西装外套，眉眼清冷，面容疲惫但眼神锐利",
+        "personality": "冷静缜密，隐忍坚韧，不轻信他人",
+        "voice_hint": "中低音，语速平稳，克制中带锋芒",
+        "emotions": [
+          "警觉",
+          "隐忍",
+          "悲愤",
+          "决绝"
+        ],
+        "id": "女主",
+        "reference_image": null,
+        "reference_images": [],
+        "voice_id": "serena",
+        "voice_emotions": [
+          "警觉",
+          "隐忍",
+          "悲愤",
+          "决绝"
+        ]
+      },
+      {
+        "name": "对手",
+        "appearance": "四十出头，微胖，油亮背头，浅色夹克配深灰西裤，腕上一块金表，笑起来眼睛不动",
+        "personality": "精明算计，笑面藏刀，擅长迂回施压，从不吃亏",
+        "voice_hint": "中低音，语速偏慢，尾音上扬带笑，压迫感藏在停顿里",
+        "emotions": [
+          "客气",
+          "试探",
+          "威胁",
+          "得意"
+        ],
+        "id": "对手",
+        "reference_image": null,
+        "reference_images": [],
+        "voice_id": "vivian",
+        "voice_emotions": [
+          "客气",
+          "试探",
+          "威胁",
+          "得意"
+        ]
+      }
+    ],
     "scenes": [
       {
         "id": "1",
@@ -631,11 +676,12 @@
   "pipeline": {
     "created_by": "human:ican",
     "stages_done": [
+      "characters",
       "create",
       "outline",
       "shots"
     ],
-    "updated": "2026-12-02 11:18:01",
+    "updated": "2026-12-02 11:36:59",
     "llm_usage": {
       "prompt_tokens": 320,
       "completion_tokens": 571,
