@@ -140,8 +140,12 @@ def build_plan(clips):
     still(f"{STILLS}/STILL-05.png", 0.60, "停 0.60")
     a2v("8");   still(f"{STILLS}/STILL-05.png", 2.00, "纯留白 2.00")
     still(f"{STILLS}/STILL-05.png", 0.50, "切点 0.50（直接切黑）")
+    # 镜2→镜3 亮度落差：大厅 150 → 暗房 40，直接切像"画面黑了"。
+    # 用 0.55s 淡出 + 0.55s 淡入把亮度差摊开，观众读成"光线转暗"而非"故障"。
+    P.append(("fadeout", f"{STILLS}/STILL-05.png", 0.55, "镜2 出口淡出", 0.0))
 
     # ---------- 镜 3 · 26.00s ----------
+    P.append(("fadein", f"{STILLS}/STILL-08_v2.png", 0.55, "镜3 入口淡入", 0.0))
     still(f"{STILLS}/STILL-08_v2.png", 1.00, "镜3 建立 A 面")
     still(f"{STILLS}/STILL-09_v1.png", 1.00, "镜3 建立 B 面")
     a2v("9");   still(f"{STILLS}/STILL-08_v2.png", 1.00, "停 1.00")
@@ -205,7 +209,7 @@ def main():
             if not path or not os.path.exists(path):
                 mark = "  ⚠ 缺文件"
                 miss.append((i, kind, path))
-        if kind == "still" and (not path or not os.path.exists(path)):
+        if kind in ("still", "fadeout", "fadein") and (not path or not os.path.exists(path)):
             mark = "  ⚠ 缺静帧"
             miss.append((i, kind, path))
         print(f"  {i:2d} {kind:5s} {dur:6.2f}s  {note}{mark}")
@@ -219,25 +223,41 @@ def main():
 
 
 
-def still_vf(nf, dur, seed=0):
-    """静帧加运动：慢推 + 呼吸。返回 ffmpeg -vf 链。
+def still_vf(nf, dur, seed=0, progress=None):
+    """静帧加运动：慢推 + 横向漂移 + 呼吸。返回 ffmpeg -vf 链。
 
-    zoompan 在放大的画布上推，避免抖；呼吸用缩放微调制。
-    推镜幅度依剪辑稿：短段 2~3%，长段 4~8%，按段长自适应。
+    为什么改（2026-12-02）：原版推镜 3%，分摊到 24 帧每帧变化 <0.15%，
+    720p 下只有 1-2 像素，实测帧间差低于 0.35 阈值 —— 观感等同死帧，
+    成片里有 24.4s 被判为静帧。推镜幅度必须做大到肉眼可辨。
+
+    新幅度：短段 8%、中段 11%、长段 15%，另加横向漂移，让画面确实在动。
     """
-    # 基准放大倍数：先放大到 2x 再 zoompan，抗锯齿更稳
+    # 幅度按段长自适应：段越长推得越多，但不至于失真
     if dur >= 4.0:
-        z_start, z_end = 1.00, 1.08      # 长段：8% 推
+        z_start, z_end = 1.00, 1.15      # 长段：15% 推（原 8%）
     elif dur >= 2.0:
-        z_start, z_end = 1.00, 1.05      # 中段：5%
+        z_start, z_end = 1.00, 1.11      # 中段：11%（原 5%）
     else:
-        z_start, z_end = 1.00, 1.03      # 短段：3%
-    # 呼吸：±0.4% 缩放，周期约 4s
-    zexpr = (f"{z_start}+({z_end}-{z_start})*on/{max(nf-1,1)}"
-             f"+0.004*sin(on/24/4*2*PI)")
-    vf = (f"scale=1440:2560:force_original_aspect_ratio=increase,"
-          f"crop=1440:2560,"
-          f"zoompan=z='{zexpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+        z_start, z_end = 1.00, 1.08      # 短段：8%（原 3%）
+    # 呼吸：±0.6% 缩放，周期约 3.2s（放大呼吸幅度，让画面有微幅起伏）
+    if progress is not None:
+        # 同一张图被切成多段时，各段用全局进度 p0→p1 接力，
+        # 相邻段的首尾缩放值相等，接起来是连续的，不会突然缩回去。
+        p0, p1 = progress
+        z_from = z_start + (z_end - z_start) * p0
+        z_to = z_start + (z_end - z_start) * p1
+        zexpr = (f"{z_from:.6f}+({z_to - z_from:.6f})*on/{max(nf-1,1)}"
+                 f"+0.006*sin(on/24/3.2*2*PI)")
+    else:
+        zexpr = (f"{z_start}+({z_end}-{z_start})*on/{max(nf-1,1)}"
+                 f"+0.006*sin(on/24/3.2*2*PI)")
+    # 横向漂移：整段缓慢横移 1.5% 画宽，方向交替（seed 控制），
+    # 避免所有静帧都朝同一个方向推，看久了像模板
+    drift = 1 if seed % 2 == 0 else -1
+    xexpr = f"iw/2-(iw/zoom/2)+{drift}*iw*0.015*on/{max(nf-1,1)}"
+    vf = (f"scale=1728:3072:force_original_aspect_ratio=increase,"
+          f"crop=1728:3072,"
+          f"zoompan=z='{zexpr}':x='{xexpr}':y='ih/2-(ih/zoom/2)'"
           f":d=1:s=720x1280:fps=24")
     return vf
 
@@ -271,6 +291,47 @@ def render(plan, out_path):
     # 给不满 nf 帧，必须用 tpad 补。
     # NO_TRANS 时不补 pad（没有转场要抵消）
     pad = {i: (0.0 if no_trans else (TRANS if i in trans_at else 0.0)) for i in range(len(plan))}
+    # ---- 同图连续块：相邻且用同一张图的 still/vo 段组成一块 ----
+    # 这些段如果各推各的镜，接缝处缩放值不一致会跳变（实测 34.0s 处帧差 31-48）。
+    # 给块内每段分配全局进度 p0→p1，使缩放曲线跨段连续。
+    def _img_of(ent):
+        k, pth = ent[0], ent[1]
+        if k == "still":
+            return pth
+        if k == "vo":
+            return pth[0] if isinstance(pth, tuple) else None
+        return None
+
+    blocks = []          # [(start_idx, end_idx_exclusive)]
+    j = 0
+    while j < len(plan):
+        img = _img_of(plan[j])
+        if img is None:
+            j += 1
+            continue
+        k = j + 1
+        while k < len(plan) and _img_of(plan[k]) == img:
+            k += 1
+        blocks.append((j, k))
+        j = k
+
+    # idx → (p0, p1)
+    progress_of = {}
+    for b0, b1 in blocks:
+        if b1 - b0 < 2:
+            continue                     # 单段成块，保持原行为
+        seg_durs = []
+        for t in range(b0, b1):
+            dd = max(1, int(round((plan[t][2] + pad[t]) * 24))) / 24.0
+            seg_durs.append(dd)
+        total_b = sum(seg_durs)
+        acc_b = 0.0
+        for off, t in enumerate(range(b0, b1)):
+            p0 = acc_b / total_b
+            acc_b += seg_durs[off]
+            p1 = acc_b / total_b
+            progress_of[t] = (p0, p1)
+
     parts = []
     for i, ent in enumerate(plan):
         kind, path, dur, note = ent[0], ent[1], ent[2], ent[3]
@@ -290,27 +351,89 @@ def render(plan, out_path):
             # 全错 → 链式 xfade offset 累积错位、视频流被截断。
             # 解法：tpad 把视频补到 nf 帧（克隆末帧），音频靠 apad 补足，
             # 两条流各自定长 d 秒。
-            cmd = [FF, "-y", "-v", "error", "-i", path,
-                   "-vf", f"{vs},tpad=stop_mode=clone:stop_duration={d:.3f}",
-                   "-frames:v", str(nf),
-                   "-af", af,
+            # ---- 方案二：乒乓（正放+倒放）----
+            # 每条 a2v 都从同一张静帧起步，末帧已动出去约 21 个单位。
+            # 直接切到下一条 = 画面被"拉回起点"，即 Owner 看到的"回到第一帧"。
+            # 解法：把源拉长到「正放 + 倒放」，让画面在段内自己退回起点，
+            # 下一条再从起点出发 → 接缝处位置连续，不会瞬移。
+            # 源够长时优先正放+倒放；不够长再退化为原来的 tpad。
+            if os.environ.get("PINGPONG") == "1":
+                # ⚠ 关键：trim 必须在 split **之前**。
+                # 若先 split 再靠 -frames:v 截断，ffmpeg 会在第一条流出完时
+                # 就停，倒放那一半根本不会被读到（实测：79 帧全是单向，
+                # 峰值在第 70 帧、末帧没回到起点）。先 trim 成定长再做乒乓，
+                # 总帧数正好等于目标，-frames:v 才不会截断。
+                try:
+                    pr = subprocess.run([FF.replace("ffmpeg", "ffprobe"), "-v", "error",
+                        "-select_streams", "v:0", "-count_frames",
+                        "-show_entries", "stream=nb_read_frames",
+                        "-of", "csv=p=0", path], capture_output=True, text=True)
+                    src_n = int(pr.stdout.strip() or 0)
+                except Exception:
+                    src_n = 0
+                # 乒乓 N 帧需要 half 帧正放：2*half-1 ≈ N → half = (N+1)//2
+                half = (nf + 1) // 2
+                if src_n >= 4 and half >= 4:
+                    half = min(half, src_n)
+                    pp_vf = (f"{vs},trim=start_frame=0:end_frame={half},setpts=PTS-STARTPTS,"
+                             f"split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0,fps=24")
+                    # 乒乓产出 2*half-1 帧，可能比 nf 少 1 帧，用 tpad 补齐
+                    cmd = [FF, "-y", "-v", "error", "-i", path,
+                           "-f", "lavfi", "-t", f"{d:.6f}", "-i", "anullsrc=r=48000:cl=stereo",
+                           "-vf", f"{pp_vf},tpad=stop_mode=clone:stop_duration={d:.3f}",
+                           "-frames:v", str(nf),
+                           "-af", af,
+                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                           "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
+                else:
+                    cmd = [FF, "-y", "-v", "error", "-i", path,
+                           "-vf", f"{vs},tpad=stop_mode=clone:stop_duration={d:.3f}",
+                           "-frames:v", str(nf),
+                           "-af", af,
+                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                           "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
+            else:
+                cmd = [FF, "-y", "-v", "error", "-i", path,
+                       "-vf", f"{vs},tpad=stop_mode=clone:stop_duration={d:.3f}",
+                       "-frames:v", str(nf),
+                       "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
         elif kind == "vo":
             vpng, vwav = path
             cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{d:.6f}", "-i", vpng,
                    "-i", vwav,
-                   "-vf", still_vf(nf, d), "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-vf", still_vf(nf, d, seed=i, progress=progress_of.get(i)), "-frames:v", str(nf), "-t", f"{d:.6f}",
                    "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
         elif kind == "i2v":
             # 源片 73 帧/3.0417s，目标 nf 帧。短则 tpad 克隆末帧，长则 trim。
             # i2v 没有音轨，用 anullsrc 垫，保证每段「帧数=样本数」不变式。
+            # ⚠ 改（2026-12-02）：原来用 tpad 克隆末帧补足时长，补出来的部分
+            # 是硬冻帧 —— 这是成片里静帧的一大来源。改成 setpts 慢放：
+            # 源 3.04s 要铺到 d 秒，播放速度降为 3.04/d，画面持续在动而非被冻住。
+            # 慢放极限 0.5x（再慢就明显卡顿）；超出部分才用 tpad 兜底。
             st = float(ent[4] or 0.0)
+            src_dur = 3.041667 - st          # 这条 i2v 可用的源时长
+            need = d
+            ratio = (src_dur / need) if need > 0 else 1.0
+            if ratio >= 1.0:
+                # 源比目标长：正常播放再裁尾，无需慢放，也无冻帧
+                slow = "null"
+                pad_part = ""
+            elif ratio >= 0.5:
+                # 源比目标短，需要慢放铺满：setpts 拉伸，画面持续在动
+                slow = f"setpts=PTS/{ratio:.6f}"
+                pad_part = ""
+            else:
+                # 慢放到 0.5x 仍不够：余下用 tpad 兜底（这是唯一会有冻帧的情况）
+                slow = "setpts=PTS/0.5"
+                extra = need - src_dur / 0.5
+                pad_part = f",tpad=stop_mode=clone:stop_duration={max(extra,0):.3f}"
             cmd = [FF, "-y", "-v", "error", "-ss", f"{st:.4f}", "-i", path,
                    "-f", "lavfi", "-t", f"{d:.6f}", "-i", "anullsrc=r=48000:cl=stereo",
-                   "-vf", f"{vs},tpad=stop_mode=clone:stop_duration={d:.3f}",
+                   "-vf", f"scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,{slow},fps=24{pad_part}",
                    "-frames:v", str(nf),
                    "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
@@ -318,7 +441,18 @@ def render(plan, out_path):
         elif kind == "still":
             cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{d:.6f}", "-i", path,
                    "-f", "lavfi", "-t", f"{d:.6f}", "-i", "anullsrc=r=48000:cl=stereo",
-                   "-vf", still_vf(nf, d), "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-vf", still_vf(nf, d, seed=i, progress=progress_of.get(i)), "-frames:v", str(nf), "-t", f"{d:.6f}",
+                   "-af", af,
+                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                   "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]
+        elif kind in ("fadeout", "fadein"):
+            # 淡出：从这张图淡到黑；淡入：从黑淡到这张图。
+            # 底图仍走 zoompan，保证淡变过程中画面也在缓慢推进，不是死图。
+            fade = "fade=t=out" if kind == "fadeout" else "fade=t=in"
+            cmd = [FF, "-y", "-v", "error", "-loop", "1", "-t", f"{d:.6f}", "-i", path,
+                   "-f", "lavfi", "-t", f"{d:.6f}", "-i", "anullsrc=r=48000:cl=stereo",
+                   "-vf", f"{still_vf(nf, d, seed=i)},{fade}:st=0:d={d:.6f}",
+                   "-frames:v", str(nf), "-t", f"{d:.6f}",
                    "-af", af,
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", p]

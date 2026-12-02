@@ -1,0 +1,54 @@
+{
+ "episode": {
+  "id": "WK-002",
+  "title": "替身是我自己",
+  "platform": "红果短剧",
+  "project": "WK-002",
+  "code": "WK-002",
+  "total_episodes": 30,
+  "paywall_episode": null,
+  "ai_disclosure": true,
+  "synopsis": "古画修复师江晚车祸失忆，被神经外科医生陆砚以 “修画委托” 的名义接回家，却在一屋子旧照片里认出自己 “替身” 的身份。她一步步逼近三年前的真相 —— 那场婚礼的新郎是陆砚，新娘是她；而母亲的死，是她不敢想起的那一夜。当她终于记起一切，她只问了一句：“你早就知道是我害死我妈，为什么还要娶我？”",
+  "hook_3s": "",
+  "cliffhanger": ""
+ },
+ "spec": {
+  "fps": 25,
+  "width": 720,
+  "height": 1280,
+  "render_fps": 24,
+  "duration_sec": 60.0,
+  "hook_3s": "",
+  "cliffhanger": ""
+ },
+ "assets": {
+  "characters": [],
+  "scenes": []
+ },
+ "shots": [],
+ "audio_master": {
+  "file": null,
+  "frames": null,
+  "seconds": null,
+  "max_offset_ms": null
+ },
+ "delivery": {
+  "container": "mp4",
+  "video_codec": "h264",
+  "audio_codec": "aac",
+  "bgm_lufs": -24,
+  "cover_image": null,
+  "subtitle_file": null
+ },
+ "outline": {
+  "synopsis": "她砸碎丈夫床头的相框，才发现照片里那个 “白月光”，是她自己失忆前的脸。\n古画修复师江晚车祸失忆，被神经外科医生陆砚以 “修画委托” 的名义接回家，却在一屋子旧照片里认出自己 “替身” 的身份。她一步步逼近三年前的真相 —— 那场婚礼的新郎是陆砚，新娘是她；而母亲的死，是她不敢想起的那一夜。当她终于记起一切，她只问了一句：“你早就知道是我害死我妈，为什么还要娶我？”",
+  "episodes": []
+ },
+ "pipeline": {
+  "created_by": "human:local",
+  "stages_done": [
+   "create"
+  ],
+  "updated": "2026-12-02 09:55:06"
+ }
+}

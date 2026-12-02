@@ -1,0 +1,2640 @@
+{
+ "episode": {
+  "id": "EP01",
+  "title": "第一集",
+  "platform": "红果短剧",
+  "total_episodes": 30,
+  "paywall_episode": null,
+  "ai_disclosure": true,
+  "project": "WK-001",
+  "series_title": "WK-001 副本",
+  "code": "EP01",
+  "ep_no": 1
+ },
+ "spec": {
+  "fps": 25,
+  "width": 720,
+  "height": 1280,
+  "render_fps": 24,
+  "duration_sec": null,
+  "hook_3s": "",
+  "cliffhanger": ""
+ },
+ "assets": {
+  "characters": [
+   {
+    "id": "林晚",
+    "name": "林晚",
+    "reference_image": "02-角色/定妆-林晚.png",
+    "reference_images": [
+     "02-角色/定妆-林晚.png"
+    ],
+    "voice_id": "serena",
+    "voice_emotions": [],
+    "appearance": "",
+    "personality": ""
+   },
+   {
+    "id": "女主",
+    "name": "女主",
+    "reference_image": "02-角色/定妆-林晚.png",
+    "reference_images": [
+     "02-角色/定妆-林晚.png"
+    ],
+    "voice_id": "serena",
+    "voice_emotions": [],
+    "appearance": "",
+    "personality": ""
+   },
+   {
+    "id": "同事",
+    "name": "同事",
+    "reference_image": null,
+    "reference_images": [],
+    "voice_id": "serena",
+    "voice_emotions": [],
+    "appearance": "",
+    "personality": ""
+   },
+   {
+    "id": "镜中人",
+    "name": "镜中人",
+    "reference_image": null,
+    "reference_images": [],
+    "voice_id": "serena",
+    "voice_emotions": [],
+    "appearance": "",
+    "personality": ""
+   }
+  ],
+  "scenes": [
+   {
+    "id": "1",
+    "title": "卧室镜前（林晚）",
+    "duration_sec": 18.0,
+    "reference_image": "03-分镜/stills/out/STILL-01_v1.png",
+    "reference_images": [
+     "03-分镜/stills/out/STILL-01_v1.png",
+     "03-分镜/stills/out/STILL-02_v2.png",
+     "03-分镜/stills/out/STILL-04A_v1.png",
+     "03-分镜/stills/out/STILL-03_v2.png"
+    ],
+    "prompt": "",
+    "segments": 11
+   },
+   {
+    "id": "2",
+    "title": "公司（镜中人上岗）",
+    "duration_sec": 16.0,
+    "reference_image": "03-分镜/stills/out/STILL-05.png",
+    "reference_images": [
+     "03-分镜/stills/out/STILL-05.png"
+    ],
+    "prompt": "",
+    "segments": 11
+   },
+   {
+    "id": "3",
+    "title": "卧室镜前（正反打 + 手穿镜面）",
+    "duration_sec": 26.0,
+    "reference_image": "03-分镜/stills/out/STILL-08_v2.png",
+    "reference_images": [
+     "03-分镜/stills/out/STILL-08_v2.png",
+     "03-分镜/stills/out/STILL-09_v1.png",
+     "03-分镜/stills/out/STILL-11.png",
+     "03-分镜/stills/out/STILL-10_v2.png",
+     "03-分镜/stills/out/STILL-05.png"
+    ],
+    "prompt": "",
+    "segments": 17
+   }
+  ]
+ },
+ "shots": [
+  {
+   "key": "1",
+   "scene_id": "1",
+   "character_id": "林晚",
+   "type": "dialogue",
+   "text": "我丈夫死了四天，警察说是意外。",
+   "duration_sec": 2.96,
+   "start_frame": 38,
+   "end_frame": 109,
+   "voice": {
+    "character_id": "林晚",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/校准-我丈夫死了四天-13字.wav",
+    "audio_duration_sec": 2.96
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-01_v1.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_22_v720p.mp4",
+    "job_id": "j-1a22f3957fe-053",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s02"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜1句1",
+   "shot_anchor": {
+    "scene": "1",
+    "line": "1"
+   },
+   "segments": [
+    {
+     "id": "s01",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 0,
+     "frames": 38,
+     "end_frame": 37,
+     "src": "i2v",
+     "content": "整理领口（无台词）",
+     "motion": "整理领口：双手抬到领口，拉平翻领，左右转肩，换重心，半步行进",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "已有 i2v 段01；切用前 38 帧",
+     "first_frame": {
+      "file": "STILL-01_v1.png",
+      "md5": "4fae9e94835dca41ee7b608521006cbf"
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a230bff823-021",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_16_v720p.mp4",
+      "rendered_frames": 73
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s02",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 38,
+     "frames": 71,
+     "end_frame": 108,
+     "src": "a2v",
+     "content": "句1 我丈夫死了四天，警察说是意外。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-01_v1.png",
+      "md5": "4fae9e94835dca41ee7b608521006cbf"
+     },
+     "audio": {
+      "wav": "校准-我丈夫死了四天-13字.wav",
+      "md5": "3074422012690d7698c416d4e813c704",
+      "line": "我丈夫死了四天，警察说是意外。",
+      "wav_frames": 71,
+      "slot_frames": 71,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a2315d8619-030",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_22_v720p.mp4",
+      "rendered_frames": 71
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s03",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 109,
+     "frames": 19,
+     "end_frame": 127,
+     "src": "still",
+     "content": "停 0.80",
+     "motion": "静置 + 呼吸 ±0.3%",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-01_v1.png",
+      "md5": "4fae9e94835dca41ee7b608521006cbf"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s04",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 128,
+     "frames": 48,
+     "end_frame": 175,
+     "src": "a2v",
+     "content": "句2 可我去公司问一句都不行。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-01_v1.png",
+      "md5": "4fae9e94835dca41ee7b608521006cbf"
+     },
+     "audio": {
+      "wav": "试音-林晚-serena-定制指令-12字.wav",
+      "md5": "972cb5bf6434efa31a4f0da6bb8617cc",
+      "line": "可我去公司问一句都不行。",
+      "wav_frames": 48,
+      "slot_frames": 48,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a231ef1962-041",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_33_v720p.mp4",
+      "rendered_frames": 48
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s05",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 176,
+     "frames": 29,
+     "end_frame": 204,
+     "src": "still",
+     "content": "停 1.20",
+     "motion": "静置 + 呼吸 ±0.3%",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-01_v1.png",
+      "md5": "4fae9e94835dca41ee7b608521006cbf"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s06",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 205,
+     "frames": 44,
+     "end_frame": 248,
+     "src": "a2v",
+     "content": "句3 所以，你来。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-01_v1.png",
+      "md5": "4fae9e94835dca41ee7b608521006cbf"
+     },
+     "audio": {
+      "wav": "校准-所以你来-4字.wav",
+      "md5": "251c6ae7f362c51d6108293ff4f4a0fe",
+      "line": "所以，你来。",
+      "wav_frames": 44,
+      "slot_frames": 44,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a231fbcf80-042",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_34_v720p.mp4",
+      "rendered_frames": 44
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s07",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 249,
+     "frames": 48,
+     "end_frame": 296,
+     "src": "i2v",
+     "content": "停 2.00（倒影晚半拍抬头）",
+     "motion": "倒影抬头：下巴抬起，眼神上抬，颈肩转向镜面，前倾再收回",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "已有 i2v 段02；§3.2 已裁定用此段",
+     "first_frame": {
+      "file": "STILL-02_v2.png",
+      "md5": "219071c44498ac09e9dc673306f82445"
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a230ce4f4e-022",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_17_v720p.mp4",
+      "rendered_frames": 73
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s08",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 297,
+     "frames": 69,
+     "end_frame": 365,
+     "src": "a2v",
+     "content": "句4a 从今天起，你替我去上班。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-04A_v1.png",
+      "md5": "772747fea6b01b196abb01e04a279db0"
+     },
+     "audio": {
+      "wav": "speech_20261130_171335_实测-镜1句4a.wav",
+      "md5": "4559667536468707bf2eeeb3dd30d07e",
+      "line": "从今天起，你替我去上班。",
+      "wav_frames": 69,
+      "slot_frames": 69,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a2316ca34a-031",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_23_v720p.mp4",
+      "rendered_frames": 69
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s09",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 366,
+     "frames": 14,
+     "end_frame": 379,
+     "src": "still",
+     "content": "气口 0.60",
+     "motion": "静置",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-04A_v1.png",
+      "md5": "772747fea6b01b196abb01e04a279db0"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s10",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 380,
+     "frames": 45,
+     "end_frame": 424,
+     "src": "a2v",
+     "content": "句4b 我去查他是怎么死的。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "首帧用 STILL-03 v2（定稿版）",
+     "first_frame": {
+      "file": "STILL-03_v2.png",
+      "md5": "0d9f93305c0b213244b46adc161feacd"
+     },
+     "audio": {
+      "wav": "speech_20261130_171343_实测-镜1句4b.wav",
+      "md5": "8beacb080cd3753749bea77ccdc9b0ec",
+      "line": "我去查他是怎么死的。",
+      "wav_frames": 45,
+      "slot_frames": 45,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a2317d04e1-032",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_24_v720p.mp4",
+      "rendered_frames": 45
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s11",
+     "shot": 1,
+     "shot_name": "镜1 卧室镜前",
+     "start_frame": 425,
+     "frames": 6,
+     "end_frame": 430,
+     "src": "still",
+     "content": "切点 0.26",
+     "motion": "卡在倒影抬头那一帧切",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "结构帧",
+     "first_frame": {
+      "file": "STILL-03_v2.png",
+      "md5": "0d9f93305c0b213244b46adc161feacd"
+     },
+     "accept_ref": "default"
+    }
+   ]
+  },
+  {
+   "key": "2",
+   "scene_id": "1",
+   "character_id": "女主",
+   "type": "dialogue",
+   "text": "顾沉，你的名字，为什么会出现在这里。",
+   "duration_sec": 4.542,
+   "start_frame": 129,
+   "end_frame": 177,
+   "voice": {
+    "character_id": "林晚",
+    "emotion": "压抑、试探（测试）",
+    "tts_file": "04-音频/EP01/试音-林晚-serena-定制指令-12字.wav",
+    "audio_duration_sec": 2.0
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-01_v1.png",
+    "prompt": "",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_33_v720p.mp4",
+    "job_id": "j-1a22f6cf288-006",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s04"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜1句2",
+   "shot_anchor": {
+    "scene": "1",
+    "line": "2"
+   },
+   "segments": []
+  },
+  {
+   "key": "3",
+   "scene_id": "1",
+   "character_id": "林晚",
+   "type": "dialogue",
+   "text": "所以，你来。",
+   "duration_sec": 1.84,
+   "start_frame": 205,
+   "end_frame": 250,
+   "voice": {
+    "character_id": "林晚",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/校准-所以你来-4字.wav",
+    "audio_duration_sec": 1.84
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-01_v1.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_34_v720p.mp4",
+    "job_id": "j-1a22f79db27-007",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s06"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜1句3",
+   "shot_anchor": {
+    "scene": "1",
+    "line": "3"
+   },
+   "segments": []
+  },
+  {
+   "key": "4a",
+   "scene_id": "1",
+   "character_id": "林晚",
+   "type": "dialogue",
+   "text": "从今天起，你替我去上班。",
+   "duration_sec": 2.88,
+   "start_frame": 298,
+   "end_frame": 367,
+   "voice": {
+    "character_id": "林晚",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171335_实测-镜1句4a.wav",
+    "audio_duration_sec": 2.88
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-04A_v1.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_23_v720p.mp4",
+    "job_id": "j-1a22f842a4d-008",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s08"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜1句4a",
+   "shot_anchor": {
+    "scene": "1",
+    "line": "4a"
+   },
+   "segments": []
+  },
+  {
+   "key": "4b",
+   "scene_id": "1",
+   "character_id": "林晚",
+   "type": "dialogue",
+   "text": "我去查他是怎么死的。",
+   "duration_sec": 1.86,
+   "start_frame": 381,
+   "end_frame": 426,
+   "voice": {
+    "character_id": "林晚",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171343_实测-镜1句4b.wav",
+    "audio_duration_sec": 1.86
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-03_v2.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_24_v720p.mp4",
+    "job_id": "j-1a22f9242a8-009",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s10"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜1句4b",
+   "shot_anchor": {
+    "scene": "1",
+    "line": "4b"
+   },
+   "segments": []
+  },
+  {
+   "key": "5",
+   "scene_id": "2",
+   "character_id": "同事",
+   "type": "vo",
+   "text": "林姐？你不是说这周不来了吗。",
+   "duration_sec": 2.56,
+   "start_frame": 531,
+   "end_frame": 592,
+   "voice": {
+    "character_id": "同事（画外）",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171400_实测-镜2句1.wav",
+    "audio_duration_sec": 2.56
+   },
+   "video": {
+    "mode": "still",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-05.png",
+    "prompt": "Live-action, vertical 9:16, a corporate office lobby, the camera inside the lobby facing the entrance. Behind her a glass entrance door set in a dark metal frame boxes her in; empty desks and office chairs sit further back on the right. Flat cold white ceiling light spread evenly overhead, plain pale grey floor. A young Chinese woman in her late twenties, near full-body shot, small in frame with generous headroom above her head, standing still and centred in the doorway: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, deep dark red lips, level shoulders, both arms hanging straight down at her sides, eyes half-lowered. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜2句1画外",
+   "shot_anchor": {
+    "scene": "2",
+    "line": "1"
+   },
+   "segments": [
+    {
+     "id": "s12",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 431,
+     "frames": 99,
+     "end_frame": 529,
+     "src": "still",
+     "content": "进门站定（无台词）",
+     "motion": "静置 + 推 100→103.5% + 呼吸",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "§3.3 已裁定「进门过程不拍」；全片最长冻结，争议中",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s13",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 530,
+     "frames": 61,
+     "end_frame": 590,
+     "src": "vo",
+     "content": "句1（同事画外）林姐？你不是说这周不来了吗。",
+     "motion": "静置；镜中人嘴闭合（画外音规矩）",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "画外音，不做 a2v；静帧+画外音合成",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "audio": {
+      "wav": "speech_20261130_171400_实测-镜2句1.wav",
+      "md5": "c46593399ae61e0c37e6177aa1d2dbbd",
+      "line": "林姐？你不是说这周不来了吗。",
+      "wav_frames": 61,
+      "slot_frames": 61,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "composed",
+      "note": "静帧 + 画外音，无需单独渲染"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s14",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 591,
+     "frames": 19,
+     "end_frame": 609,
+     "src": "still",
+     "content": "停 0.80",
+     "motion": "静置",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s15",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 610,
+     "frames": 17,
+     "end_frame": 626,
+     "src": "still",
+     "content": "空 0.70（慢半拍）",
+     "motion": "呼吸 ±0.2%",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "有戏的静默（全镜最值钱）——保留",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s16",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 627,
+     "frames": 33,
+     "end_frame": 659,
+     "src": "a2v",
+     "content": "句2 我改主意了。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "audio": {
+      "wav": "speech_20261130_171346_实测-镜2句2.wav",
+      "md5": "f3e172e9dc9f73b176dbbf302cd15b7f",
+      "line": "我改主意了。",
+      "wav_frames": 33,
+      "slot_frames": 33,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a2318a48eb-033",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_25_v720p.mp4",
+      "rendered_frames": 33
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s17",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 660,
+     "frames": 29,
+     "end_frame": 688,
+     "src": "still",
+     "content": "停 1.20",
+     "motion": "静置",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s18",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 689,
+     "frames": 36,
+     "end_frame": 724,
+     "src": "vo",
+     "content": "句3（同事画外）你眼睛怎么这么红。",
+     "motion": "静置；镜中人嘴闭合",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "画外音，不做 a2v；静帧+画外音合成",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "audio": {
+      "wav": "speech_20261130_171403_实测-镜2句3.wav",
+      "md5": "2f8a205462d1ae1d6c92e305c9a5824d",
+      "line": "你眼睛怎么这么红。",
+      "wav_frames": 36,
+      "slot_frames": 36,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "composed",
+      "note": "静帧 + 画外音，无需单独渲染"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s19",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 725,
+     "frames": 14,
+     "end_frame": 738,
+     "src": "still",
+     "content": "停 0.60",
+     "motion": "静置",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s20",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 739,
+     "frames": 15,
+     "end_frame": 753,
+     "src": "a2v",
+     "content": "句4 没睡。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "audio": {
+      "wav": "校准-没睡-2字.wav",
+      "md5": "76b1baf1955ad429f9015a9baebbe3c2",
+      "line": "没睡。",
+      "wav_frames": 15,
+      "slot_frames": 15,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a23194a430-034",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_26_v720p.mp4",
+      "rendered_frames": 15
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s21",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 754,
+     "frames": 48,
+     "end_frame": 801,
+     "src": "still",
+     "content": "纯留白 2.00",
+     "motion": "推 109.5→110%（几乎停）",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "有戏的静默（怪异感峰值）——保留",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s22",
+     "shot": 2,
+     "shot_name": "镜2 公司大厅",
+     "start_frame": 802,
+     "frames": 12,
+     "end_frame": 813,
+     "src": "still",
+     "content": "切点 0.50",
+     "motion": "推 110→110.5% 后直接切黑",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "§3.3 已裁定不做转身",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "accept_ref": "default"
+    }
+   ]
+  },
+  {
+   "key": "6",
+   "scene_id": "2",
+   "character_id": "镜中人",
+   "type": "dialogue",
+   "text": "我改主意了。",
+   "duration_sec": 1.36,
+   "start_frame": 628,
+   "end_frame": 661,
+   "voice": {
+    "character_id": "镜中人",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171346_实测-镜2句2.wav",
+    "audio_duration_sec": 1.36
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-05.png",
+    "prompt": "Live-action, vertical 9:16, a corporate office lobby, the camera inside the lobby facing the entrance. Behind her a glass entrance door set in a dark metal frame boxes her in; empty desks and office chairs sit further back on the right. Flat cold white ceiling light spread evenly overhead, plain pale grey floor. A young Chinese woman in her late twenties, near full-body shot, small in frame with generous headroom above her head, standing still and centred in the doorway: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, deep dark red lips, level shoulders, both arms hanging straight down at her sides, eyes half-lowered. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_25_v720p.mp4",
+    "job_id": "j-1a22ff7f262-017",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s16"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜2句2",
+   "shot_anchor": {
+    "scene": "2",
+    "line": "2"
+   },
+   "segments": []
+  },
+  {
+   "key": "7",
+   "scene_id": "2",
+   "character_id": "同事",
+   "type": "vo",
+   "text": "你眼睛怎么这么红。",
+   "duration_sec": 1.52,
+   "start_frame": 690,
+   "end_frame": 726,
+   "voice": {
+    "character_id": "同事（画外）",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171403_实测-镜2句3.wav",
+    "audio_duration_sec": 1.52
+   },
+   "video": {
+    "mode": "still",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-05.png",
+    "prompt": "Live-action, vertical 9:16, a corporate office lobby, the camera inside the lobby facing the entrance. Behind her a glass entrance door set in a dark metal frame boxes her in; empty desks and office chairs sit further back on the right. Flat cold white ceiling light spread evenly overhead, plain pale grey floor. A young Chinese woman in her late twenties, near full-body shot, small in frame with generous headroom above her head, standing still and centred in the doorway: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, deep dark red lips, level shoulders, both arms hanging straight down at her sides, eyes half-lowered. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜2句3画外",
+   "shot_anchor": {
+    "scene": "2",
+    "line": "3"
+   },
+   "segments": []
+  },
+  {
+   "key": "8",
+   "scene_id": "2",
+   "character_id": "镜中人",
+   "type": "dialogue",
+   "text": "没睡。",
+   "duration_sec": 0.64,
+   "start_frame": 741,
+   "end_frame": 756,
+   "voice": {
+    "character_id": "镜中人",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/校准-没睡-2字.wav",
+    "audio_duration_sec": 0.64
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-05.png",
+    "prompt": "Live-action, vertical 9:16, a corporate office lobby, the camera inside the lobby facing the entrance. Behind her a glass entrance door set in a dark metal frame boxes her in; empty desks and office chairs sit further back on the right. Flat cold white ceiling light spread evenly overhead, plain pale grey floor. A young Chinese woman in her late twenties, near full-body shot, small in frame with generous headroom above her head, standing still and centred in the doorway: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, deep dark red lips, level shoulders, both arms hanging straight down at her sides, eyes half-lowered. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_26_v720p.mp4",
+    "job_id": "j-1a22ff80383-018",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s20"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜2句4",
+   "shot_anchor": {
+    "scene": "2",
+    "line": "4"
+   },
+   "segments": []
+  },
+  {
+   "key": "9",
+   "scene_id": "3",
+   "character_id": "林晚",
+   "type": "dialogue",
+   "text": "今天有人问你什么吗。",
+   "duration_sec": 1.4,
+   "start_frame": 864,
+   "end_frame": 898,
+   "voice": {
+    "character_id": "林晚",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171355_实测-镜3句1.wav",
+    "audio_duration_sec": 1.4
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-08_v2.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_27_v720p.mp4",
+    "job_id": "j-1a22fadb3e9-012",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s25"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜3句1",
+   "shot_anchor": {
+    "scene": "3",
+    "line": "1"
+   },
+   "segments": [
+    {
+     "id": "s23",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 814,
+     "frames": 24,
+     "end_frame": 837,
+     "src": "still",
+     "content": "建立 A 面",
+     "motion": "推 100→101%",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-08_v2.png",
+      "md5": "0a3493336faf805743c64d021f4cbecb"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s24",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 838,
+     "frames": 24,
+     "end_frame": 861,
+     "src": "still",
+     "content": "建立 B 面",
+     "motion": "推 100→101%（两面同规格，交代同一间房）",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-09_v1.png",
+      "md5": "245c1b2d4528a27610ad85bf08ed8556"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s25",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 862,
+     "frames": 34,
+     "end_frame": 895,
+     "src": "a2v",
+     "content": "句1 今天有人问你什么吗。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-08_v2.png",
+      "md5": "0a3493336faf805743c64d021f4cbecb"
+     },
+     "audio": {
+      "wav": "speech_20261130_171355_实测-镜3句1.wav",
+      "md5": "1490caed653bb00c58c21483459a4e5e",
+      "line": "今天有人问你什么吗。",
+      "wav_frames": 34,
+      "slot_frames": 34,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a2319c6128-035",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_27_v720p.mp4",
+      "rendered_frames": 34
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s26",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 896,
+     "frames": 24,
+     "end_frame": 919,
+     "src": "still",
+     "content": "停 1.00",
+     "motion": "静置",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-08_v2.png",
+      "md5": "0a3493336faf805743c64d021f4cbecb"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s27",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 920,
+     "frames": 36,
+     "end_frame": 955,
+     "src": "a2v",
+     "content": "句2 问了三句。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-09_v1.png",
+      "md5": "245c1b2d4528a27610ad85bf08ed8556"
+     },
+     "audio": {
+      "wav": "校准-问了三句-4字.wav",
+      "md5": "6ec79042bf93ac0e68ab902d540b8539",
+      "line": "问了三句。",
+      "wav_frames": 36,
+      "slot_frames": 36,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a231b11ef7-037",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_29_v720p.mp4",
+      "rendered_frames": 36
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s28",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 956,
+     "frames": 24,
+     "end_frame": 979,
+     "src": "still",
+     "content": "停 1.00",
+     "motion": "静置",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-09_v1.png",
+      "md5": "245c1b2d4528a27610ad85bf08ed8556"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s29",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 980,
+     "frames": 36,
+     "end_frame": 1015,
+     "src": "a2v",
+     "content": "句3 你都答不上来。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-09_v1.png",
+      "md5": "245c1b2d4528a27610ad85bf08ed8556"
+     },
+     "audio": {
+      "wav": "speech_20261130_171348_实测-镜3句3.wav",
+      "md5": "54883f865ebf80d13afbf55c2f35340c",
+      "line": "你都答不上来。",
+      "wav_frames": 36,
+      "slot_frames": 36,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a231bb4699-038",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_30_v720p.mp4",
+      "rendered_frames": 36
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s30",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1016,
+     "frames": 26,
+     "end_frame": 1041,
+     "src": "still",
+     "content": "停 1.10",
+     "motion": "静置",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "纯垫时间候选",
+     "first_frame": {
+      "file": "STILL-09_v1.png",
+      "md5": "245c1b2d4528a27610ad85bf08ed8556"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s31",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1042,
+     "frames": 23,
+     "end_frame": 1064,
+     "src": "a2v",
+     "content": "句4 什么意思。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-08_v2.png",
+      "md5": "0a3493336faf805743c64d021f4cbecb"
+     },
+     "audio": {
+      "wav": "speech_20261130_171358_实测-镜3句4.wav",
+      "md5": "8b7fe51e12c70cbaa174e29bee4a9cb8",
+      "line": "什么意思。",
+      "wav_frames": 23,
+      "slot_frames": 23,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a231a6f3f5-036",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_28_v720p.mp4",
+      "rendered_frames": 23
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s32",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1065,
+     "frames": 41,
+     "end_frame": 1105,
+     "src": "i2v",
+     "content": "停 1.70（笑僵在脸上）",
+     "motion": "笑僵：嘴角保持、颤抖、垮下，下颌收紧，吞咽，眼神游移，一次呼吸，抬手停脸侧",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "已有 i2v 段11；§3.4 已裁定用「笑已经僵住」的脸",
+     "first_frame": {
+      "file": "STILL-11.png",
+      "md5": "96ea30426086bdd5f53645949463db07"
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a230dd1a78-023",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_18_v720p.mp4",
+      "rendered_frames": 73
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s33",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1106,
+     "frames": 86,
+     "end_frame": 1191,
+     "src": "a2v",
+     "content": "句5 意思是我比你更会当你。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-09_v1.png",
+      "md5": "245c1b2d4528a27610ad85bf08ed8556"
+     },
+     "audio": {
+      "wav": "试音-镜中人-serena-定制指令-10字.wav",
+      "md5": "8fa93b0a8fa75f69c2c70ba64867d754",
+      "line": "意思是我比你更会当你。",
+      "wav_frames": 86,
+      "slot_frames": 86,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a231c5597d-039",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_31_v720p.mp4",
+      "rendered_frames": 86
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s34",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1192,
+     "frames": 36,
+     "end_frame": 1227,
+     "src": "i2v",
+     "content": "抬手，掌心贴镜面内侧",
+     "motion": "缓慢抬手：手从身侧缓慢抬起，掌心平贴镜面，指尖触到玻璃后停住不动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "已有 i2v 段09r（慢版重渲）；干净窗口整段 3.04s",
+     "first_frame": {
+      "file": "STILL-09_v1.png",
+      "md5": "245c1b2d4528a27610ad85bf08ed8556"
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a23133062e-027",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_21_v720p.mp4",
+      "rendered_frames": 73
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s35",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1228,
+     "frames": 48,
+     "end_frame": 1275,
+     "src": "i2v",
+     "content": "掌穿出，越过镜框边缘",
+     "motion": "掌心向前推破镜面，碎玻璃/烟雾环，前臂跟进到腕部与画面齐平",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "已有 i2v 段10a；穿出效果帧24起、26–28成立",
+     "first_frame": {
+      "file": "STILL-10_v2.png",
+      "md5": "be9599436fc99696a8aaffec0a86fc6a"
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a2310a5292-026",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_20_v720p.mp4",
+      "rendered_frames": 73
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s36",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1276,
+     "frames": 43,
+     "end_frame": 1318,
+     "src": "still",
+     "content": "手停在脸侧 3cm，林晚不动不躲",
+     "motion": "推 100→101%",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "有戏的静默（钩子里最冷的一段）——保留",
+     "first_frame": {
+      "file": "STILL-10_v2.png",
+      "md5": "be9599436fc99696a8aaffec0a86fc6a"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s37",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1319,
+     "frames": 84,
+     "end_frame": 1402,
+     "src": "a2v",
+     "content": "句6 明天，我坐你的位置。",
+     "motion": "a2v：口型由音频驱动",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "a2v重渲批次",
+     "first_frame": {
+      "file": "STILL-09_v1.png",
+      "md5": "245c1b2d4528a27610ad85bf08ed8556"
+     },
+     "audio": {
+      "wav": "speech_20261130_171351_实测-镜3句6.wav",
+      "md5": "c34319485e699f562d9cb34a555805fd",
+      "line": "明天，我坐你的位置。",
+      "wav_frames": 84,
+      "slot_frames": 84,
+      "tail_pad_frames": 0,
+      "start_frame_in_seg": 0
+     },
+     "asset": {
+      "status": "rendered",
+      "job_id": "j-1a231db6a5f-040",
+      "output": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_32_v720p.mp4",
+      "rendered_frames": 84
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s38",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1403,
+     "frames": 12,
+     "end_frame": 1414,
+     "src": "black",
+     "content": "同帧黑场 0.50",
+     "motion": "说完同帧黑，不加音效不留尾音",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "⚠ 泄气，建议换悬念镜头（未渲）",
+     "first_frame": {
+      "file": "STILL-05.png",
+      "md5": "bb6a304f9ce6c5d362f0ce1f4de75ed5"
+     },
+     "accept_ref": "default"
+    },
+    {
+     "id": "s39",
+     "shot": 3,
+     "shot_name": "镜3 卧室镜前",
+     "start_frame": 1415,
+     "frames": 22,
+     "end_frame": 1436,
+     "src": "black",
+     "content": "黑场静默 0.92",
+     "motion": "黑场",
+     "transition": {
+      "type": "cut"
+     },
+     "notes": "⚠ 泄气，建议换悬念镜头（未渲）",
+     "accept_ref": "default"
+    }
+   ]
+  },
+  {
+   "key": "10",
+   "scene_id": "3",
+   "character_id": "镜中人",
+   "type": "dialogue",
+   "text": "问了三句。",
+   "duration_sec": 1.52,
+   "start_frame": 922,
+   "end_frame": 958,
+   "voice": {
+    "character_id": "镜中人",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/校准-问了三句-4字.wav",
+    "audio_duration_sec": 1.52
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-09_v1.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_29_v720p.mp4",
+    "job_id": "j-1a22f573da9-005",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s27"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜3句2",
+   "shot_anchor": {
+    "scene": "3",
+    "line": "2"
+   },
+   "segments": []
+  },
+  {
+   "key": "11",
+   "scene_id": "3",
+   "character_id": "镜中人",
+   "type": "dialogue",
+   "text": "你都答不上来。",
+   "duration_sec": 1.48,
+   "start_frame": 982,
+   "end_frame": 1018,
+   "voice": {
+    "character_id": "镜中人",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171348_实测-镜3句3.wav",
+    "audio_duration_sec": 1.48
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-09_v1.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_30_v720p.mp4",
+    "job_id": "j-1a22fb6be0e-013",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s29"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜3句3",
+   "shot_anchor": {
+    "scene": "3",
+    "line": "3"
+   },
+   "segments": []
+  },
+  {
+   "key": "12",
+   "scene_id": "3",
+   "character_id": "林晚",
+   "type": "dialogue",
+   "text": "什么意思。",
+   "duration_sec": 0.96,
+   "start_frame": 1044,
+   "end_frame": 1067,
+   "voice": {
+    "character_id": "林晚",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171358_实测-镜3句4.wav",
+    "audio_duration_sec": 0.96
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-08_v2.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_28_v720p.mp4",
+    "job_id": "j-1a22fbfc7dd-014",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s31"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜3句4",
+   "shot_anchor": {
+    "scene": "3",
+    "line": "4"
+   },
+   "segments": []
+  },
+  {
+   "key": "13",
+   "scene_id": "3",
+   "character_id": "镜中人",
+   "type": "dialogue",
+   "text": "意思是我比你更会当你。",
+   "duration_sec": 3.6,
+   "start_frame": 1108,
+   "end_frame": 1194,
+   "voice": {
+    "character_id": "镜中人",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/试音-镜中人-serena-定制指令-10字.wav",
+    "audio_duration_sec": 3.6
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-09_v1.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_31_v720p.mp4",
+    "job_id": "j-1a22fc8d24b-015",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s33"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜3句5",
+   "shot_anchor": {
+    "scene": "3",
+    "line": "5"
+   },
+   "segments": []
+  },
+  {
+   "key": "14",
+   "scene_id": "3",
+   "character_id": "镜中人",
+   "type": "dialogue",
+   "text": "明天，我坐你的位置。",
+   "duration_sec": 3.52,
+   "start_frame": 1321,
+   "end_frame": 1406,
+   "voice": {
+    "character_id": "镜中人",
+    "emotion": "",
+    "tts_file": "04-音频/EP01/speech_20261130_171351_实测-镜3句6.wav",
+    "audio_duration_sec": 3.52
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": "03-分镜/stills/out/STILL-09_v1.png",
+    "prompt": "Live-action, vertical 9:16, a dim bedroom at night. Low warm yellow side light, a soft haze on the mirror glass. A young Chinese woman in her late twenties, medium shot, in front of a full-length mirror: long straight black centre-parted hair, no fringe, a beige blazer over a crisp white shirt. She speaks quietly, staying in place. Static camera, no camera movement.",
+    "clip_file": "/Users/gordon/Library/Application Support/Phosphene/outputs/Live_action_vertical_9_16_a_h3_32_v720p.mp4",
+    "job_id": "j-1a22fdc1d1a-016",
+    "status": "done",
+    "clip_source": "a2v",
+    "clip_segment": "s37"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": "镜3句6",
+   "shot_anchor": {
+    "scene": "3",
+    "line": "6"
+   },
+   "segments": []
+  }
+ ],
+ "audio_master": {
+  "file": "04-音频/EP01/音轨输出/EP01_音轨_剪辑稿位.wav",
+  "frames": 1437,
+  "seconds": 59.875,
+  "max_offset_ms": 0.0
+ },
+ "delivery": {
+  "container": "mp4",
+  "video_codec": "h264",
+  "audio_codec": "aac",
+  "bgm_lufs": -24,
+  "cover_image": null,
+  "subtitle_file": null
+ },
+ "timeline": {
+  "source": "03-分镜/剪辑稿.md §3",
+  "note": "画面轨 = 静帧段 + a2v 段 + i2v 段。拼接顺序以此为准，不用 shots 数组顺序。",
+  "scenes": [
+   {
+    "scene_id": "1",
+    "title": "卧室镜前（林晚）",
+    "declared_total_sec": 18.0,
+    "parsed_total_sec": 18.0,
+    "beats": [
+     {
+      "start_sec": 0.0,
+      "end_sec": 1.6,
+      "duration_sec": 1.6,
+      "label": "整理领口（无台词）",
+      "kind": "i2v",
+      "shot_key": "",
+      "source": "**i2v 短段**：clip A f0–f38（无声、尺度比≤1.0）",
+      "notes": "源自带微动，不加运镜",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 1.6,
+      "end_sec": 4.56,
+      "duration_sec": 2.96,
+      "label": "句1",
+      "kind": "a2v",
+      "shot_key": "1",
+      "source": "a2v ← STILL-01",
+      "notes": "推 100→102.5% / 2.96s，锚点 (52%,44%)",
+      "episode_shot_key": "1"
+     },
+     {
+      "start_sec": 4.56,
+      "end_sec": 5.36,
+      "duration_sec": 0.8,
+      "label": "停 0.80",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-01 静置",
+      "notes": "呼吸 ±0.3% / 4s",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 5.36,
+      "end_sec": 7.36,
+      "duration_sec": 2.0,
+      "label": "句2",
+      "kind": "a2v",
+      "shot_key": "2",
+      "source": "a2v ← STILL-01",
+      "notes": "推 102.5→104.5% / 2.00s",
+      "episode_shot_key": "2"
+     },
+     {
+      "start_sec": 7.36,
+      "end_sec": 8.56,
+      "duration_sec": 1.2,
+      "label": "停 1.20",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-01 静置",
+      "notes": "呼吸 ±0.3%",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 8.56,
+      "end_sec": 10.4,
+      "duration_sec": 1.84,
+      "label": "句3「所以，你来。」",
+      "kind": "a2v",
+      "shot_key": "3",
+      "source": "a2v ← STILL-01",
+      "notes": "推 104.5→106% / 1.84s",
+      "episode_shot_key": "3"
+     },
+     {
+      "start_sec": 10.4,
+      "end_sec": 12.4,
+      "duration_sec": 2.0,
+      "label": "**停 2.00（倒影晚半拍抬头）**",
+      "kind": "still",
+      "shot_key": "",
+      "source": "静帧 **STILL-02**（过肩，镜中正脸）",
+      "notes": "推 100→102% / 2.00s",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 12.4,
+      "end_sec": 15.28,
+      "duration_sec": 2.88,
+      "label": "句4a",
+      "kind": "a2v",
+      "shot_key": "4a",
+      "source": "a2v ← STILL-04A（口型基准，唇已微张）",
+      "notes": "推 100→102% / 2.88s",
+      "episode_shot_key": "4a"
+     },
+     {
+      "start_sec": 15.28,
+      "end_sec": 15.88,
+      "duration_sec": 0.6,
+      "label": "气口 0.60",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-04A 静置",
+      "notes": "无",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 15.88,
+      "end_sec": 17.74,
+      "duration_sec": 1.86,
+      "label": "句4b",
+      "kind": "a2v",
+      "shot_key": "4b",
+      "source": "a2v ← STILL-03（侧 45° 近景）",
+      "notes": "推 100→102% / 1.86s",
+      "episode_shot_key": "4b"
+     },
+     {
+      "start_sec": 17.74,
+      "end_sec": 18.0,
+      "duration_sec": 0.26,
+      "label": "切点 0.26",
+      "kind": "still",
+      "shot_key": "",
+      "source": "—",
+      "notes": "—",
+      "episode_shot_key": null
+     }
+    ]
+   },
+   {
+    "scene_id": "2",
+    "title": "公司（镜中人上岗）",
+    "declared_total_sec": 16.0,
+    "parsed_total_sec": 16.0,
+    "beats": [
+     {
+      "start_sec": 0.0,
+      "end_sec": 4.12,
+      "duration_sec": 4.12,
+      "label": "进门站定（无台词）",
+      "kind": "still",
+      "shot_key": "",
+      "source": "**静帧 STILL-05**",
+      "notes": "推 100→103.5% / 4.12s + 呼吸 ±0.25% / 5s",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 4.12,
+      "end_sec": 6.68,
+      "duration_sec": 2.56,
+      "label": "句1（同事画外）",
+      "kind": "still",
+      "shot_key": "1",
+      "source": "STILL-05",
+      "notes": "推 103.5→105.5% / 2.56s",
+      "episode_shot_key": "5"
+     },
+     {
+      "start_sec": 6.68,
+      "end_sec": 7.48,
+      "duration_sec": 0.8,
+      "label": "停 0.80",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-05 静置",
+      "notes": "无",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 7.48,
+      "end_sec": 8.18,
+      "duration_sec": 0.7,
+      "label": "空 0.70（慢半拍）",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-05 静置",
+      "notes": "呼吸 ±0.2% / 4s",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 8.18,
+      "end_sec": 9.54,
+      "duration_sec": 1.36,
+      "label": "句2「我改主意了。」",
+      "kind": "a2v",
+      "shot_key": "2",
+      "source": "a2v ← STILL-05",
+      "notes": "推 105.5→107% / 1.36s",
+      "episode_shot_key": "6"
+     },
+     {
+      "start_sec": 9.54,
+      "end_sec": 10.74,
+      "duration_sec": 1.2,
+      "label": "停 1.20",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-05 静置",
+      "notes": "无",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 10.74,
+      "end_sec": 12.26,
+      "duration_sec": 1.52,
+      "label": "句3（同事画外）",
+      "kind": "still",
+      "shot_key": "3",
+      "source": "STILL-05",
+      "notes": "推 107→108.5% / 1.52s",
+      "episode_shot_key": "7"
+     },
+     {
+      "start_sec": 12.26,
+      "end_sec": 12.86,
+      "duration_sec": 0.6,
+      "label": "停 0.60",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-05 静置",
+      "notes": "无",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 12.86,
+      "end_sec": 13.5,
+      "duration_sec": 0.64,
+      "label": "句4「没睡。」",
+      "kind": "a2v",
+      "shot_key": "4",
+      "source": "a2v ← STILL-05",
+      "notes": "推 108.5→109.5% / 0.64s",
+      "episode_shot_key": "8"
+     },
+     {
+      "start_sec": 13.5,
+      "end_sec": 15.5,
+      "duration_sec": 2.0,
+      "label": "**纯留白 2.00**",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-05",
+      "notes": "推 109.5→110% / 2.00s（几乎停）",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 15.5,
+      "end_sec": 16.0,
+      "duration_sec": 0.5,
+      "label": "切点 0.50",
+      "kind": "still",
+      "shot_key": "",
+      "source": "静帧 STILL-05",
+      "notes": "推 110→110.5% / 0.50s 后直接切黑",
+      "episode_shot_key": null
+     }
+    ]
+   },
+   {
+    "scene_id": "3",
+    "title": "卧室镜前（正反打 + 手穿镜面）",
+    "declared_total_sec": 26.0,
+    "parsed_total_sec": 26.0,
+    "beats": [
+     {
+      "start_sec": 0.0,
+      "end_sec": 1.0,
+      "duration_sec": 1.0,
+      "label": "建立 A 面",
+      "kind": "still",
+      "shot_key": "",
+      "source": "静帧 STILL-08（林晚）",
+      "notes": "推 100→101% / 1.00s",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 1.0,
+      "end_sec": 2.0,
+      "duration_sec": 1.0,
+      "label": "建立 B 面",
+      "kind": "still",
+      "shot_key": "",
+      "source": "静帧 STILL-09（镜中人）",
+      "notes": "推 100→101% / 1.00s",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 2.0,
+      "end_sec": 3.4,
+      "duration_sec": 1.4,
+      "label": "句1",
+      "kind": "a2v",
+      "shot_key": "1",
+      "source": "a2v ← STILL-08",
+      "notes": "推 101→102.5% / 1.40s",
+      "episode_shot_key": "9"
+     },
+     {
+      "start_sec": 3.4,
+      "end_sec": 4.4,
+      "duration_sec": 1.0,
+      "label": "停 1.00",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-08 静置",
+      "notes": "无",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 4.4,
+      "end_sec": 5.92,
+      "duration_sec": 1.52,
+      "label": "句2",
+      "kind": "a2v",
+      "shot_key": "2",
+      "source": "a2v ← STILL-09",
+      "notes": "推 100→101.5% / 1.52s",
+      "episode_shot_key": "10"
+     },
+     {
+      "start_sec": 5.92,
+      "end_sec": 6.92,
+      "duration_sec": 1.0,
+      "label": "停 1.00",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-09 静置",
+      "notes": "无",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 6.92,
+      "end_sec": 8.4,
+      "duration_sec": 1.48,
+      "label": "句3",
+      "kind": "a2v",
+      "shot_key": "3",
+      "source": "a2v ← STILL-09",
+      "notes": "推 101.5→103% / 1.48s",
+      "episode_shot_key": "11"
+     },
+     {
+      "start_sec": 8.4,
+      "end_sec": 9.5,
+      "duration_sec": 1.1,
+      "label": "停 1.10",
+      "kind": "still",
+      "shot_key": "",
+      "source": "STILL-09 静置",
+      "notes": "无",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 9.5,
+      "end_sec": 10.46,
+      "duration_sec": 0.96,
+      "label": "句4「什么意思。」",
+      "kind": "a2v",
+      "shot_key": "4",
+      "source": "a2v ← STILL-08",
+      "notes": "推 102.5→103.5% / 0.96s",
+      "episode_shot_key": "12"
+     },
+     {
+      "start_sec": 10.46,
+      "end_sec": 12.16,
+      "duration_sec": 1.7,
+      "label": "**停 1.70（笑僵在脸上，镜头不切）**",
+      "kind": "still",
+      "shot_key": "",
+      "source": "静帧 **STILL-11**（已入库）",
+      "notes": "呼吸 ±0.3% / 4s",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 12.16,
+      "end_sec": 15.76,
+      "duration_sec": 3.6,
+      "label": "句5",
+      "kind": "a2v",
+      "shot_key": "5",
+      "source": "a2v ← STILL-09",
+      "notes": "推 100→102% / 3.60s",
+      "episode_shot_key": "13"
+     },
+     {
+      "start_sec": 15.76,
+      "end_sec": 17.26,
+      "duration_sec": 1.5,
+      "label": "抬手，掌心贴镜面内侧",
+      "kind": "i2v",
+      "shot_key": "",
+      "source": "**i2v 短段**：首帧 STILL-09",
+      "notes": "源自带运动，不加运镜",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 17.26,
+      "end_sec": 19.26,
+      "duration_sec": 2.0,
+      "label": "掌穿出，越过镜框边缘",
+      "kind": "i2v",
+      "shot_key": "",
+      "source": "**i2v 短段**：首帧 STILL-10",
+      "notes": "同上",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 19.26,
+      "end_sec": 21.06,
+      "duration_sec": 1.8,
+      "label": "手停在脸侧 3cm，林晚不动不躲",
+      "kind": "still",
+      "shot_key": "",
+      "source": "静帧 STILL-10",
+      "notes": "推 100→101% / 1.80s",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 21.06,
+      "end_sec": 24.58,
+      "duration_sec": 3.52,
+      "label": "句6「明天，我坐你的位置。」",
+      "kind": "a2v",
+      "shot_key": "6",
+      "source": "a2v ← STILL-09",
+      "notes": "推 100→102% / 3.52s",
+      "episode_shot_key": "14"
+     },
+     {
+      "start_sec": 24.58,
+      "end_sec": 25.08,
+      "duration_sec": 0.5,
+      "label": "同帧黑场 0.50",
+      "kind": "black",
+      "shot_key": "",
+      "source": "—",
+      "notes": "—",
+      "episode_shot_key": null
+     },
+     {
+      "start_sec": 25.08,
+      "end_sec": 26.0,
+      "duration_sec": 0.92,
+      "label": "黑场静默 0.92",
+      "kind": "black",
+      "shot_key": "",
+      "source": "—",
+      "notes": "—",
+      "episode_shot_key": null
+     }
+    ]
+   }
+  ]
+ },
+ "segments_source": "03-分镜/EP01-镜头表.json",
+ "segments_note": "由 merge_segments.py 生成，勿手改；段 id 为执行视角绝对帧位",
+ "accept_thresholds": {
+  "blk_max_min": {
+   "value": 0.008,
+   "unit": "0-1 归一",
+   "method": "32×32 分块，取每帧最大块平均差分的中位数；画幅 270×480",
+   "basis": "死帧 0.0000；交付版 a2v 段 0.0014–0.0067；i2v 段 0.0155–0.1647",
+   "note": "低于此值接近冻图；「慢到不动」与「糊」要分开判，看 clean_window_sec"
+  },
+  "scale_max": {
+   "value": 1.05,
+   "method": "画面顶部 30% 条带 ECC 仿射拟合，取窗口内尺度比最大值",
+   "basis": "i2v 段09r 前29帧 1.0000 / 全段 1.0039；交付版 a2v 段 1.0000"
+  },
+  "static_frame_ratio_max": {
+   "value": 0.15,
+   "unit": "比例",
+   "method": "逐帧 32×32 块最大差分 < 0.5(0-255) 的帧占比；画幅 270×480",
+   "basis": "死帧 1.0000；交付版冻住的 a2v 段 0.6786；正常素材 0.0000–0.0972"
+  },
+  "clean_window_sec": {
+   "method": "帧差持续大小交替（相邻比>4 且连续两次）之前的帧数；见 03-分镜/比干净窗口.py",
+   "note": "拖影没有量化闸门，必须配 03-分镜/看帧.py 的接触表目视判读"
+  },
+  "lipsync": {
+   "method": "逐帧相关 + 2000 次置换检验（验口型-H3b.py）；判据 p<0.05 且 张开事件≥3 且 音节命中≥25%",
+   "status": "13 条仅 4 条已验：053 p=0.0005 过 / 007 p=0.0355 过 / 006 p=0.0705 边缘 / 005 p=0.4908 不过；其余 9 条未验"
+  }
+ },
+ "stills_registry": {
+  "STILL-01_v1.png": "4fae9e94835dca41ee7b608521006cbf",
+  "STILL-02_v1.png": "6b617c3d47bdd51fa513f1c2d3882ab9",
+  "STILL-02_v2.png": "219071c44498ac09e9dc673306f82445",
+  "STILL-03_v1.png": "e3504753bd4a8acc2e5f35a2812000b9",
+  "STILL-03_v2.png": "0d9f93305c0b213244b46adc161feacd",
+  "STILL-04A_v1.png": "772747fea6b01b196abb01e04a279db0",
+  "STILL-04B_v1.png": "b0ef7c74bfd6b1d46112054482ab3663",
+  "STILL-05.png": "bb6a304f9ce6c5d362f0ce1f4de75ed5",
+  "STILL-06.png": "9b60cfd64e535912fef5dac138551be5",
+  "STILL-07.png": "6f046e0313cea343d7c6011ebb8ec806",
+  "STILL-08_v1.png": "a4f7c25f1a907db5e0a0da4376ff7247",
+  "STILL-08_v2.png": "0a3493336faf805743c64d021f4cbecb",
+  "STILL-09_v1.png": "245c1b2d4528a27610ad85bf08ed8556",
+  "STILL-10_v1.png": "9da6ba58941864cb8103bc90a587fd66",
+  "STILL-10_v2.png": "be9599436fc99696a8aaffec0a86fc6a",
+  "STILL-10_v3.png": "8a4a930a2480bfba204422b541ab516b",
+  "STILL-11.png": "96ea30426086bdd5f53645949463db07",
+  "STILL-11_v1-reject.png": "4e4fe73fe61512bab97f235c7288a98a",
+  "STILL-11_v3.png": "cb11fd5d6bd56ca87ec6ec468e96c123"
+ },
+ "wav_registry": {
+  "speech_20261130_171335_实测-镜1句4a.wav": "4559667536468707bf2eeeb3dd30d07e",
+  "speech_20261130_171343_实测-镜1句4b.wav": "8beacb080cd3753749bea77ccdc9b0ec",
+  "speech_20261130_171346_实测-镜2句2.wav": "f3e172e9dc9f73b176dbbf302cd15b7f",
+  "speech_20261130_171348_实测-镜3句3.wav": "54883f865ebf80d13afbf55c2f35340c",
+  "speech_20261130_171351_实测-镜3句6.wav": "c34319485e699f562d9cb34a555805fd",
+  "speech_20261130_171355_实测-镜3句1.wav": "1490caed653bb00c58c21483459a4e5e",
+  "speech_20261130_171358_实测-镜3句4.wav": "8b7fe51e12c70cbaa174e29bee4a9cb8",
+  "speech_20261130_171400_实测-镜2句1.wav": "c46593399ae61e0c37e6177aa1d2dbbd",
+  "speech_20261130_171403_实测-镜2句3.wav": "2f8a205462d1ae1d6c92e305c9a5824d",
+  "校准-我丈夫死了四天-13字.wav": "3074422012690d7698c416d4e813c704",
+  "校准-所以你来-4字.wav": "251c6ae7f362c51d6108293ff4f4a0fe",
+  "校准-没睡-2字.wav": "76b1baf1955ad429f9015a9baebbe3c2",
+  "校准-问了三句-4字.wav": "6ec79042bf93ac0e68ab902d540b8539",
+  "试音-林晚-serena-natural-12字.wav": "6ca02396d1cfedb2690b49eb806aa2c1",
+  "试音-林晚-serena-定制指令-12字.wav": "972cb5bf6434efa31a4f0da6bb8617cc",
+  "试音-林晚-vivian-natural-12字.wav": "2abac44ecfa01ce9f575e237958bcdbc",
+  "试音-镜中人-serena-定制指令-10字.wav": "8fa93b0a8fa75f69c2c70ba64867d754",
+  "试音-镜中人-uncle_fu-dramatic-10字.wav": "411f9c83f5c9b492d4315800b69f9889",
+  "试音-镜中人-vivian-定制指令-10字.wav": "2ba52751b50fc18a96b8ab42b68ffe98",
+  "试音_Tingting.wav": "35a3a35be990f35829326c62b7ef0482"
+ },
+ "index_convention": {
+  "type": "inclusive_0based",
+  "statement": "start_frame 是含首帧的 0-based 序号；end_frame 是含末帧的序号；下一段 start_frame = 上一段 end_frame + 1。",
+  "example": "s01 start=0 end=37（38帧）→ s02 start=38",
+  "warning": "执行器若把 end_frame 当作下一段起点，每段会丢 1 帧，39 段累计丢 39 帧 ≈ 1.63 秒。",
+  "total_frames": 1437,
+  "invariant": "对所有相邻段 i,i+1：segments[i+1].start_frame == segments[i].end_frame + 1"
+ },
+ "accept_profiles": {
+  "default": {
+   "note": "段级验收阈值唯一来源；段内只写 accept_ref，值必须与此一致",
+   "blk_max_min": 0.008,
+   "scale_max": 1.05,
+   "static_frame_ratio_max": 0.15
+  }
+ },
+ "gaps": {
+  "total_without_asset": 21,
+  "needs_decision_static": [
+   {
+    "id": "s03",
+    "shot": 1,
+    "frames": 19,
+    "src": "still",
+    "content": "停 0.80",
+    "notes": "纯垫时间候选",
+    "start_frame": 109,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s05",
+    "shot": 1,
+    "frames": 29,
+    "src": "still",
+    "content": "停 1.20",
+    "notes": "纯垫时间候选",
+    "start_frame": 176,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s09",
+    "shot": 1,
+    "frames": 14,
+    "src": "still",
+    "content": "气口 0.60",
+    "notes": "纯垫时间候选",
+    "start_frame": 366,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s11",
+    "shot": 1,
+    "frames": 6,
+    "src": "still",
+    "content": "切点 0.26",
+    "notes": "结构帧",
+    "start_frame": 425,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s12",
+    "shot": 2,
+    "frames": 99,
+    "src": "still",
+    "content": "进门站定（无台词）",
+    "notes": "§3.3 已裁定「进门过程不拍」；全片最长冻结，争议中",
+    "start_frame": 431,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s14",
+    "shot": 2,
+    "frames": 19,
+    "src": "still",
+    "content": "停 0.80",
+    "notes": "纯垫时间候选",
+    "start_frame": 591,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s15",
+    "shot": 2,
+    "frames": 17,
+    "src": "still",
+    "content": "空 0.70（慢半拍）",
+    "notes": "有戏的静默（全镜最值钱）——保留",
+    "start_frame": 610,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s17",
+    "shot": 2,
+    "frames": 29,
+    "src": "still",
+    "content": "停 1.20",
+    "notes": "纯垫时间候选",
+    "start_frame": 660,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s19",
+    "shot": 2,
+    "frames": 14,
+    "src": "still",
+    "content": "停 0.60",
+    "notes": "纯垫时间候选",
+    "start_frame": 725,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s21",
+    "shot": 2,
+    "frames": 48,
+    "src": "still",
+    "content": "纯留白 2.00",
+    "notes": "有戏的静默（怪异感峰值）——保留",
+    "start_frame": 754,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s22",
+    "shot": 2,
+    "frames": 12,
+    "src": "still",
+    "content": "切点 0.50",
+    "notes": "§3.3 已裁定不做转身",
+    "start_frame": 802,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s23",
+    "shot": 3,
+    "frames": 24,
+    "src": "still",
+    "content": "建立 A 面",
+    "notes": "纯垫时间候选",
+    "start_frame": 814,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s24",
+    "shot": 3,
+    "frames": 24,
+    "src": "still",
+    "content": "建立 B 面",
+    "notes": "纯垫时间候选",
+    "start_frame": 838,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s26",
+    "shot": 3,
+    "frames": 24,
+    "src": "still",
+    "content": "停 1.00",
+    "notes": "纯垫时间候选",
+    "start_frame": 896,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s28",
+    "shot": 3,
+    "frames": 24,
+    "src": "still",
+    "content": "停 1.00",
+    "notes": "纯垫时间候选",
+    "start_frame": 956,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s30",
+    "shot": 3,
+    "frames": 26,
+    "src": "still",
+    "content": "停 1.10",
+    "notes": "纯垫时间候选",
+    "start_frame": 1016,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   },
+   {
+    "id": "s36",
+    "shot": 3,
+    "frames": 43,
+    "src": "still",
+    "content": "手停在脸侧 3cm，林晚不动不躲",
+    "notes": "有戏的静默（钩子里最冷的一段）——保留",
+    "start_frame": 1276,
+    "needs": "决定：保留静帧+推镜，还是换成动态素材（B 组候选）"
+   }
+  ],
+  "needs_new_asset": [
+   {
+    "id": "s38",
+    "shot": 3,
+    "frames": 12,
+    "src": "black",
+    "content": "同帧黑场 0.50",
+    "notes": "⚠ 泄气，建议换悬念镜头（未渲）",
+    "start_frame": 1403,
+    "needs": "新素材（悬念镜头）—— 当前是黑场，泄气，待 ican 定"
+   },
+   {
+    "id": "s39",
+    "shot": 3,
+    "frames": 22,
+    "src": "black",
+    "content": "黑场静默 0.92",
+    "notes": "⚠ 泄气，建议换悬念镜头（未渲）",
+    "start_frame": 1415,
+    "needs": "新素材（悬念镜头）—— 当前是黑场，泄气，待 ican 定"
+   }
+  ],
+  "composed_no_render_needed": [
+   {
+    "id": "s13",
+    "shot": 2,
+    "frames": 61,
+    "src": "vo",
+    "content": "句1（同事画外）林姐？你不是说这周不来了吗。",
+    "notes": "画外音，不做 a2v；静帧+画外音合成",
+    "start_frame": 530
+   },
+   {
+    "id": "s18",
+    "shot": 2,
+    "frames": 36,
+    "src": "vo",
+    "content": "句3（同事画外）你眼睛怎么这么红。",
+    "notes": "画外音，不做 a2v；静帧+画外音合成",
+    "start_frame": 689
+   }
+  ],
+  "frames_without_asset": 602,
+  "legend": {
+   "needs_decision_static": "静帧段：资产就是 STILL 本身（可合成），但要不要换动态素材需要拍板",
+   "needs_new_asset": "连静帧都不是，必须新渲（当前为片尾黑场，建议换悬念镜头）",
+   "composed_no_render_needed": "静帧+画外音合成，不需要单独渲染"
+  },
+  "frames_needs_decision_static": 471,
+  "frames_needs_new_asset": 34,
+  "frames_rendered": 835
+ },
+ "authority": {
+  "note": "本文件是 EP01 画面与声音的唯一事实来源。剪辑稿 §3 的表格、台账的时长字段都由它派生；任何改动只改这里。",
+  "hard_rules": [
+   "索引是含首含末的闭区间：start_frame/end_frame 均为含端点的 0-based 序号，下一段 start_frame = 上一段 end_frame + 1。执行器不得把 end_frame 当下一段起点。",
+   "段级验收阈值只在 accept_profiles 里定义一份，段内只写 accept_ref；执行器必须校验引用能解析且与 profile 一致。",
+   "缺口清单在顶层 gaps 里（不只是各段 notes）；执行器读 gaps 决定该渲哪些段。",
+   "段长一律用 frames 整数（1/24 秒）。执行器读到 duration 字段必须直接报错退出。",
+   "时间轴不用十进制秒：十进制与帧格对不齐会累积（实测 交付版相对十进制偏 −17~−103ms，相对帧格 0.00ms）。",
+   "禁止 xfade：叠一次丢 0.3 秒，镜2/镜3 台词整体提前。镜间过渡用 J-cut/L-cut（待拍板）。",
+   "整条音轨最后只编一次 AAC：分段各编一次会累积 21.3ms/段的编码器延迟。",
+   "a2v 车道才有 audio=；keyframe 车道没有，镜间接续与音轨驱动互斥。",
+   "报产物路径必须 realpath + exists + 字节数三项验证过再报，不按编号推。"
+  ],
+  "counts": {
+   "segments_total": 39,
+   "rendered": 18,
+   "composed_no_render_needed": 2,
+   "needs_decision_static": 17,
+   "needs_new_asset": 2,
+   "note": "四类互斥且穷尽：rendered + composed_no_render_needed + needs_decision_static + needs_new_asset = segments_total"
+  },
+  "single_source": "平台/01-剧本/EP01.episode.json 是唯一事实来源；03-分镜/EP01-镜头表.json 是它的派生产物。"
+ },
+ "pipeline": {
+  "stages_done": [
+   "characters"
+  ],
+  "updated": "2026-12-02 08:29:05"
+ },
+ "lipsync": {
+  "script": {},
+  "human": {
+   "1": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:43:50"
+   },
+   "2": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:52:06"
+   },
+   "3": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:46:03"
+   },
+   "4a": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:46:29"
+   },
+   "4b": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:46:50"
+   },
+   "9": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:49:51"
+   },
+   "10": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:50:10"
+   },
+   "11": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:50:26"
+   },
+   "12": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:50:41"
+   },
+   "13": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:50:59"
+   },
+   "14": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:51:12"
+   },
+   "6": {
+    "status": "fail",
+    "by": "human:local",
+    "note": "太短",
+    "at": "2026-12-02 16:54:56"
+   }
+  },
+  "summary": {
+   "dialogue": 13,
+   "pass": 11,
+   "fail": 1,
+   "pending": 1,
+   "rule": "人眼判定为准，数值脚本只作参考",
+   "updated_at": "2026-12-02 16:54:56"
+  }
+ },
+ "review": {
+  "status": "rejected",
+  "comment": "有几个不行，不能用图片，要重新做。",
+  "reviewer": "human:local",
+  "updated_at": "2026-12-02 16:52:30",
+  "history": [
+   {
+    "status": "rejected",
+    "comment": "有几个不行，不能用图片，要重新做。",
+    "reviewer": "human:local",
+    "at": "2026-12-02 16:52:30"
+   }
+  ],
+  "content_hash": "bb0c7a2a189dfbe7a6e908c40479ab4c673e732df3988fa6bfef907d974a2b0a",
+  "shots": {
+   "6": {
+    "status": "rejected",
+    "comment": "太短。",
+    "at": "2026-12-02 16:55:23"
+   },
+   "8": {
+    "status": "rejected",
+    "comment": "太短。",
+    "at": "2026-12-02 16:55:29"
+   }
+  }
+ }
+}

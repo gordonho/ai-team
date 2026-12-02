@@ -17,7 +17,13 @@ set -uo pipefail
 
 PY=/opt/homebrew/bin/python3
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPTS="/Users/gordon/Library/Application Support/Phosphene/app/v5.0.96/scripts"
+# Phosphene 升级会挪版本目录，绑死版本号必失效（2026-12-02 v5.0.96 → v5.0.103 实测）。
+# 跟随 current 软链，找不到再退回最新版本目录。
+PH_APP="/Users/gordon/Library/Application Support/Phosphene/app"
+SCRIPTS="$PH_APP/current/scripts"
+if [[ ! -f "$SCRIPTS/lipsync_check.py" ]]; then
+  SCRIPTS="$(ls -d "$PH_APP"/v*/scripts 2>/dev/null | sort -V | tail -1)"
+fi
 export LTX_FFMPEG=/opt/homebrew/bin/ffmpeg   # join_smooth 用它定位 ffprobe
 
 CLIP="${1:-}"
