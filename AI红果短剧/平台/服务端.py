@@ -161,6 +161,22 @@ def load_json(p, default=None):
         return default
 
 
+def md5(path, chunk=1 << 20):
+    """文件 md5（资产台账用）。"""
+    import hashlib
+    h = hashlib.md5()
+    try:
+        with open(path, "rb") as f:
+            while True:
+                b = f.read(chunk)
+                if not b:
+                    break
+                h.update(b)
+    except Exception:
+        return ""
+    return h.hexdigest()
+
+
 def episode():
     return load_json(ep_json_path(), {}) or {}
 
@@ -372,10 +388,10 @@ def assets_page():
     wavs = st.get("wav_registry") or {}
 
     still_rows = []
-    for fn, md5 in sorted(stills.items()):
+    for fn, _md5 in sorted(stills.items()):
         p = STILLS / fn
         still_rows.append({
-            "file": fn, "md5": md5, "exists": p.exists(),
+            "file": fn, "md5": _md5, "exists": p.exists(),
             "size": p.stat().st_size if p.exists() else 0,
             "url": f"/media/still/{fn}" if p.exists() else None,
             "used_by": [s.get("id") for s in (st.get("segments") or [])
@@ -383,15 +399,39 @@ def assets_page():
         })
 
     wav_rows = []
-    for fn, md5 in sorted(wavs.items()):
+    for fn, _md5 in sorted(wavs.items()):
         p = AUDIO_DIR / fn
         wav_rows.append({
-            "file": fn, "md5": md5, "exists": p.exists(),
+            "file": fn, "md5": _md5, "exists": p.exists(),
             "size": p.stat().st_size if p.exists() else 0,
             "used_by": [s.get("id") for s in (st.get("segments") or [])
                         if s.get("src") == "a2v"
                         and fn.replace(".wav", "") in str(s.get("content", ""))],
         })
+
+    # v2 布局的项目没有镜头表台账（stills_registry/wav_registry），
+    # 资产只落在磁盘目录 + episode.json 里 —— 直接扫目录补上。
+    if not still_rows and STILLS.exists():
+        for f in sorted(STILLS.glob("*")):
+            if f.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+                continue
+            still_rows.append({
+                "file": f.name, "md5": md5(f), "exists": True,
+                "size": f.stat().st_size,
+                "url": f"/media/still/{f.name}",
+                "used_by": [c.get("name") for c in (ep.get("assets") or {}).get("characters") or []
+                            if (c.get("reference_image") or "").endswith(f.name)],
+            })
+    if not wav_rows and AUDIO_DIR.exists():
+        for f in sorted(AUDIO_DIR.glob("*.wav")):
+            if f.name.endswith("_音轨.wav"):
+                continue
+            wav_rows.append({
+                "file": f.name, "md5": md5(f), "exists": True,
+                "size": f.stat().st_size,
+                "used_by": [s.get("key") for s in (ep.get("shots") or [])
+                            if str((s.get("voice") or {}).get("tts_file") or "").endswith(f.name)],
+            })
 
     return {
         "characters": (ep.get("assets") or {}).get("characters") or [],

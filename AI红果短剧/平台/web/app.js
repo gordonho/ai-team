@@ -220,7 +220,9 @@ function renderCharacters() {
   $("#charBox").innerHTML = chars.length ? `<div class="panel"><h3>角色卡</h3>
     <table><thead><tr><th>ID</th><th>名称</th><th>参考图</th><th>音色</th><th>情绪</th></tr></thead><tbody>
     ${chars.map(c => `<tr><td>${esc(c.id)}</td><td>${esc(c.name)}</td>
-      <td class="mono">${esc((c.reference_image || "").split("/").pop())}</td>
+      <td class="mono">${c.reference_image
+        ? `<img class="char-thumb" src="/media/still/${encodeURIComponent((c.reference_image||"").split("/").pop())}" alt="${esc(c.name)}" loading="lazy">`
+        : "—"}</td>
       <td>${esc(c.voice_id || "—")}</td><td>${esc((c.voice_emotions || []).join(", "))}</td></tr>`).join("")}
     </tbody></table></div>` :
     `<div class="empty">角色卡待录入。schema 已预留 assets.characters：id / name / reference_image / voice_id / voice_emotions</div>`;

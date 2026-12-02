@@ -200,3 +200,7 @@ tbody tr:hover td{background:rgba(74,158,255,.05)}
 .ep-switch:hover{border-color:var(--gold)}
 .ep-switch:focus{outline:1px solid var(--gold);outline-offset:1px}
 .ep-switch option{background:var(--panel2);color:var(--fg)}
+
+/* 角色卡参考图缩略图 */
+.char-thumb{height:72px;border-radius:5px;border:1px solid var(--line2);
+  object-fit:cover;display:block;background:#0e1626}
