@@ -129,7 +129,7 @@
    "character_id": "女主",
    "type": "vo",
    "text": "顾沉，你的名字，为什么会出现在这里。",
-   "duration_sec": 5.0,
+   "duration_sec": 4.542,
    "start_frame": 0,
    "end_frame": 108,
    "voice": {
@@ -143,7 +143,7 @@
     "engine": "h3",
     "tier": "draft_10s",
     "first_frame": null,
-    "prompt": null,
+    "prompt": "",
     "clip_file": null,
     "job_id": null,
     "status": "pending"

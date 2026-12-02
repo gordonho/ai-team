@@ -387,6 +387,56 @@ def script_page():
     }
 
 
+def resolve_ctx(q):
+    """按请求参数解析项目/剧集上下文。
+
+    之前 CURRENT 是模块级全局：容器重启就没了，多人同时开两个项目也会串。
+    现在优先用 URL 参数，其次回落到 CURRENT。
+    """
+    proj = (q.get("project") or [None])[0] or CURRENT["project"]
+    ep = (q.get("episode") or [None])[0] or CURRENT["episode"]
+    if ep and ep != (CURRENT["episode"] or ""):
+        try:
+            select(proj, ep)
+        except Exception:
+            pass
+    return proj, ep
+
+
+def _match_shot(seg):
+    """把执行段对应到 episode.json 里的镜。
+
+    优先按台词原文匹配（最准），其次按镜号 + 顺序。
+    返回 (key, shot_row)；找不到时 key 为 None。
+    """
+    eps = episode()
+    shots = eps.get("shots") or []
+    if not shots:
+        return None, {}
+    txt = (seg.get("content") or "").strip()
+    if txt:
+        for sh_ in shots:
+            if (sh_.get("text") or "").strip() == txt:
+                return str(sh_.get("key")), sh_
+    # 台词对不上就按镜号顺序兜底（段 id 形如 s2 → 镜号 2）
+    try:
+        n = int(str(seg.get("id") or "").lstrip("sS"))
+    except Exception:
+        n = None
+    if n is not None:
+        for sh_ in shots:
+            if str(sh_.get("key")) == str(n):
+                return str(sh_.get("key")), sh_
+    # 镜号是 4a/4b 这种（同一镜拆两段）：取该镜号下第一个未匹配的镜
+    shot_no = seg.get("shot")
+    if shot_no is not None:
+        cands = [sh_ for sh_ in shots if str(sh_.get("key")).startswith(str(shot_no))
+                 and not str(sh_.get("key")).endswith("b")]
+        if cands:
+            return str(cands[0].get("key")), cands[0]
+    return None, {}
+
+
 def storyboard_page():
     """分镜页：进度 + T1–T5 参数 + 镜头图网格（照 ref2）。"""
     ep = episode()
@@ -421,6 +471,8 @@ def storyboard_page():
             fn = ff.get("file")
             if fn and (STILLS / fn).exists():
                 cover = "/media/still/" + fn
+        # 段 → episode.json 的镜：按镜号 + 台词匹配，找到就能逐镜编辑
+        shot_key, shot_row = _match_shot(s)
         cards.append({
             "id": s.get("id"), "shot": s.get("shot"), "src": s.get("src"),
             "content": s.get("content") or "", "motion": s.get("motion") or "",
@@ -429,6 +481,11 @@ def storyboard_page():
             "asset": (s.get("asset") or {}).get("status") or "",
             "transition": (s.get("transition") or {}).get("type", "cut"),
             "notes": s.get("notes") or "",
+            # 逐镜编辑用：key 命中 episode.json 的 shots[]
+            "shot_key": shot_key,
+            "prompt": (shot_row.get("video") or {}).get("prompt") or "",
+            "character_id": shot_row.get("character_id") or "",
+            "emotion": (shot_row.get("voice") or {}).get("emotion") or "",
         })
 
     return {
@@ -1276,6 +1333,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        # 按请求参数切换项目/剧集上下文（不再只靠模块级 CURRENT）
+        resolve_ctx(q)
         # **必须先 unquote**：浏览器发来的中文文件名是 %E7%AC%AC... 形式，
         # 不解码的话 os.path.basename 拿到的是编码串，去磁盘上必然找不到 → 404。
         # （这与软链无关：软链路径能正常 open，读不到是文件名没解码。）
@@ -1428,6 +1487,11 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(n) or b"{}")
         except Exception:
             payload = {}
+        if payload.get("project") and payload.get("episode"):
+            try:
+                select(payload["project"], payload["episode"])
+            except Exception:
+                pass
 
         if path == "/api/episode/edit":
             # 修剧本事实：梗概/标题/钩子/时长。写回 episode.json。
@@ -1462,6 +1526,12 @@ class Handler(BaseHTTPRequestHandler):
                 hit["duration_sec"] = float(payload["duration_sec"])
             if payload.get("prompt") is not None:
                 hit.setdefault("video", {})["prompt"] = payload["prompt"]
+            if payload.get("emotion") is not None:
+                hit.setdefault("voice", {})["emotion"] = payload["emotion"]
+            if payload.get("character_id") is not None:
+                hit["character_id"] = payload["character_id"]
+            if payload.get("type") is not None:
+                hit["type"] = payload["type"]
             pth = ep_json_path()
             pth.write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
             return self._send(200, {"ok": True, "key": key})

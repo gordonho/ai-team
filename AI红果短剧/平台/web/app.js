@@ -13,14 +13,26 @@ const S = { projects: [], cur: { project: null, episode: null }, page: "script",
             sub: "outline", wfName: null, wf: null, modal: null };
 let pollTimer = null;
 
+function ctxQS() {
+  const q = new URLSearchParams();
+  if (S.cur.project) q.set("project", S.cur.project);
+  if (S.cur.episode) q.set("episode", S.cur.episode);
+  const s = q.toString();
+  return s ? "&" + s : "";
+}
 async function api(p) {
-  try { const r = await fetch(p); return await r.json(); }
-  catch (e) { return { error: String(e) }; }
+  try {
+    const url = p.indexOf("?") >= 0 ? p + ctxQS() : p + "?" + ctxQS().slice(1);
+    const r = await fetch(url); return await r.json();
+  } catch (e) { return { error: String(e) }; }
 }
 async function post(p, b) {
   try {
+    const body = Object.assign({}, b || {});
+    if (body.project == null && S.cur.project) body.project = S.cur.project;
+    if (body.episode == null && S.cur.episode) body.episode = S.cur.episode;
     const r = await fetch(p, { method: "POST",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     return await r.json();
   } catch (e) { return { error: String(e) }; }
 }
@@ -352,13 +364,71 @@ async function loadStoryboard() {
     `<span class="ps-item"><i class="ps-dot ${String(v).includes("/") && !String(v).startsWith("0/") ? "ok" : ""}"></i>${esc(k)} <b>${esc(v)}</b></span>`).join("");
   const cards = d.cards || [];
   $("#sbGrid").innerHTML = cards.length ? cards.map((c) => `
-    <div class="scard">
-      <div class="scard-top"><span class="sidx">${esc(c.key || c.id || "")}</span>
+    <div class="scard" data-sid="${esc(c.id || "")}">
+      <div class="scard-top"><span class="sidx">${esc(c.shot_key || c.id || "")}</span>
         <span class="badge ${c.state === "done" ? "ok" : ""}">${esc(c.state || "")}</span></div>
-      <div class="stype">${esc(c.type || "")}</div>
+      <div class="stype">${esc(c.src || "")}</div>
       <div class="stext">${esc((c.content || c.text || "").slice(0, 90) || "（无台词）")}</div>
-      <div class="smeta">${esc(c.frames ?? "—")}f · ${esc(c.sec ?? "—")}s</div>
+      <div class="smeta">${esc(c.frames ?? "—")}f · ${esc(c.sec ?? "—")}s
+        ${c.character_id ? " · " + esc(c.character_id) : ""}</div>
+      <div class="shot-edit">
+        <label class="fld wide"><span>台词</span>
+          <textarea rows="2" data-se="text">${esc(c.content || "")}</textarea></label>
+        <div class="pf-row">
+          <label class="fld"><span>时长(秒)</span>
+            <input type="number" step="0.1" data-se="duration_sec" value="${esc(c.sec ?? "")}"></label>
+          <label class="fld"><span>角色</span>
+            <input data-se="character_id" value="${esc(c.character_id || "")}"></label>
+          <label class="fld"><span>情绪</span>
+            <input data-se="emotion" value="${esc(c.emotion || "")}"></label>
+        </div>
+        <label class="fld wide"><span>画面提示词（渲染用）</span>
+          <textarea rows="2" data-se="prompt">${esc(c.prompt || "")}</textarea></label>
+        <div class="pf-row">
+          <div class="spacer"></div>
+          <button class="btn ghost" data-shot-save>保存本镜</button>
+          <span class="stat" data-shot-msg></span>
+        </div>
+      </div>
     </div>`).join("") : `<div class="empty">还没有分镜。先点「生成分镜」。</div>`;
+
+  $$("#sbGrid .scard").forEach((card) => {
+    // 点卡片空白处展开/收起编辑区（点按钮不触发展开）
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("button") || e.target.closest("input")
+          || e.target.closest("textarea") || e.target.closest("select")) return;
+      card.classList.toggle("open");
+    });
+    const btn = card.querySelector("[data-shot-save]");
+    const msg = card.querySelector("[data-shot-msg]");
+    const sid = card.dataset.sid;
+    btn.onclick = async () => {
+      const card0 = cards.find((c) => c.id === sid);
+      const key = card0 && card0.shot_key;
+      if (!key) { msg.textContent = "这一段没有对应的镜（可能来自镜头表而非 episode.json）"; return; }
+      const body = { key };
+      card.querySelectorAll("[data-se]").forEach((el) => {
+        const f = el.dataset.se;
+        body[f] = f === "duration_sec" ? parseFloat(el.value || 0) : el.value;
+      });
+      msg.textContent = "保存中…";
+      const r = await post("/api/shot/edit", body);
+      msg.textContent = r.ok ? "已保存 ✓" : ("失败：" + (r.error || ""));
+      if (r.ok) {
+        // 只更新这一卡的摘要，不整页重载（否则提示和编辑中的输入都会被冲掉）
+        const c0 = card0 || {};
+        const tEl = card.querySelector("[data-se=text]");
+        const stEl = card.querySelector(".stext");
+        if (tEl && stEl) stEl.textContent = (tEl.value || "").slice(0, 90) || "（无台词）";
+        const secEl = card.querySelector("[data-se=duration_sec]");
+        const metaEl = card.querySelector(".smeta");
+        if (secEl && metaEl) {
+          const f2 = (c0.frames || 0), sv = parseFloat(secEl.value || 0);
+          metaEl.textContent = `${f2}f · ${sv}s` + (c0.character_id ? " · " + c0.character_id : "");
+        }
+      }
+    };
+  });
 }
 
 /* ================= 出图页 ================= */

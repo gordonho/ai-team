@@ -346,3 +346,11 @@ tbody tr:hover td{background:rgba(74,158,255,.05)}
 .histimgs{display:flex;gap:6px;flex-wrap:wrap}
 .histimgs img{height:64px;border-radius:4px;border:1px solid var(--line2);display:block}
 a{color:var(--accent);text-decoration:none}
+
+/* 逐镜编辑：默认收起，点卡片展开 */
+.scard{cursor:pointer}
+.shot-edit{display:none;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+.scard.open .shot-edit{display:block}
+.scard.open{border-color:var(--gold)}
+.shot-edit .pf-row{background:none;border:none;padding:6px 0}
+.shot-edit textarea{font-size:12px}

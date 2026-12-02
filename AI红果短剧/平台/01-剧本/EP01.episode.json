@@ -460,15 +460,15 @@
   {
    "key": "2",
    "scene_id": "1",
-   "character_id": "林晚",
+   "character_id": "女主",
    "type": "dialogue",
-   "text": "",
-   "duration_sec": 2.0,
+   "text": "顾沉，你的名字，为什么会出现在这里。",
+   "duration_sec": 4.542,
    "start_frame": 129,
    "end_frame": 177,
    "voice": {
     "character_id": "林晚",
-    "emotion": "",
+    "emotion": "压抑、试探（测试）",
     "tts_file": "04-音频/EP01/试音-林晚-serena-定制指令-12字.wav",
     "audio_duration_sec": 2.0
    },
@@ -477,7 +477,7 @@
     "engine": "h3",
     "tier": "draft_10s",
     "first_frame": "03-分镜/stills/out/STILL-01_v1.png",
-    "prompt": "Live-action, vertical 9:16, a dim bedroom at night, 23:40. Low warm yellow side light from the left rear, a table lamp filling her right cheek, a soft haze on the mirror glass, the rest of the room in darkness. A young Chinese woman in her late twenties, medium shot, standing three-quarters to camera in front of a full-length mirror: long straight black centre-parted hair past the shoulders, no fringe, a beige blazer over a crisp white shirt buttoned to the second button, the collar standing flat and unwrinkled, cool muted dusty-rose lips, shoulders relaxed and uneven, one lower than the other. She faces the mirror and speaks quietly, staying in place. Static camera, no camera movement.",
+    "prompt": "",
     "clip_file": null,
     "job_id": "j-1a22f6cf288-006",
     "status": "done"
