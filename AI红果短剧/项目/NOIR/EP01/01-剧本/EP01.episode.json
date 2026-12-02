@@ -13,8 +13,8 @@
  },
  "spec": {
   "fps": 25,
-  "width": 1080,
-  "height": 1920,
+  "width": 720,
+  "height": 1280,
   "render_fps": 24,
   "duration_sec": null,
   "hook_3s": "",

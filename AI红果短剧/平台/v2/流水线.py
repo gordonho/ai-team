@@ -247,7 +247,7 @@ def log(msg):
 # ---------- 阶段 1：建项目 ----------
 
 def stage_create(code, title, story, actor="system", platform="红果短剧",
-                 total_episodes=30, width=1080, height=1920, fps=25, render_fps=24,
+                 total_episodes=30, width=720, height=1280, fps=25, render_fps=24,
                  project=None):
     """建一集。
 
@@ -1072,6 +1072,9 @@ def stage_concat(code, actor="agent:hermes", out_name=None):
         raise RuntimeError(f"音轨不存在：{master}")
     out = os.path.join(out_dir(code), out_name or f"{code}_成片.mp4")
     os.makedirs(out_dir(code), exist_ok=True)
+    spec_ = ep.get("spec") or {}
+    want_w = int(spec_.get("width") or 720)
+    want_h = int(spec_.get("height") or 1280)
 
     # 收集有片段的镜头
     clips = []
@@ -1090,17 +1093,17 @@ def stage_concat(code, actor="agent:hermes", out_name=None):
     for i, (s, p) in enumerate(clips):
         st_f = s.get("start_frame") or 0
         dur = (s.get("duration_sec") or 2)
-        vf.append(f"[{i}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-                  f"crop=1080:1920,setsar=1,fps={FPS},trim=duration={dur:.3f},"
+        vf.append(f"[{i}:v]scale={want_w}:{want_h}:force_original_aspect_ratio=increase,"
+                  f"crop={want_w}:{want_h},setsar=1,fps={FPS},trim=duration={dur:.3f},"
                   f"setpts=PTS-STARTPTS+{st_f}/{FPS}/TB[v{i}]")
     # 背景（黑）
-    vf.insert(0, f"color=c=black:s=1080x1920:r={FPS}[bg]")
+    vf.insert(0, f"color=c=black:s={want_w}x{want_h}:r={FPS}[bg]")
     total = (am.get("frames") or 0) / FPS
     streams = "".join(f"[v{i}]" for i in range(len(clips)))
     vf.append(f"{streams}concat=n={len(clips)}:v=1:a=0[cat]")
     vf.append(f"[cat]fps={FPS}[vout]")
     cmd = ["/opt/homebrew/bin/ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
-           f"color=c=black:s=1080x1920:r={FPS}"] + inputs + ["-i", master] + \
+           f"color=c=black:s={want_w}x{want_h}:r={FPS}"] + inputs + ["-i", master] + \
           ["-filter_complex", ";".join(vf[1:] + [f"[vout]"], ), "-map", "[vout]",
            "-map", f"{len(clips)}:a", "-c:v", "libx264", "-pix_fmt", "yuv420p",
            "-r", "25", "-c:a", "aac", "-b:a", "192k", "-shortest", out]
@@ -1153,9 +1156,14 @@ def stage_acceptance(code, actor="agent:hermes"):
         st, dur = {}, 0
 
     am = ep.get("audio_master") or {}
+    # 交付画幅以 episode.spec 为准（2026-12-02 ican 定 720x1280），
+    # 不再写死；spec 缺字段时才回落到 720x1280 这个已确认的交付规格。
+    spec_ = ep.get("spec") or {}
+    want_w = int(spec_.get("width") or 720)
+    want_h = int(spec_.get("height") or 1280)
     checks = [
-        ("width", "画幅宽度", 1080, st.get("width")),
-        ("height", "画幅高度", 1920, st.get("height")),
+        ("width", "画幅宽度", want_w, st.get("width")),
+        ("height", "画幅高度", want_h, st.get("height")),
         ("fps", "帧率", 25, st.get("r_frame_rate")),
         ("codec", "视频编码", "h264", st.get("codec_name")),
         ("duration", "时长秒", round(am.get("seconds") or dur, 1), round(dur, 1)),

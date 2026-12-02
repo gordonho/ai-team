@@ -218,9 +218,13 @@ def shot_table_path(code=None, proj=None):
     return CFG.shot_table_path(code)
 
 
-def _proj_sub(code, sub):
-    """集内的子目录。新布局 项目/<项目>/<集>/<sub>，旧布局 项目/<集>/<sub>。"""
-    proj = CURRENT["project"]
+def _proj_sub(code, sub, project=None):
+    """集内的子目录。新布局 项目/<项目>/<集>/<sub>，旧布局 项目/<集>/<sub>。
+
+    project 显式传入时必须用它，不能读全局 CURRENT —— 否则 select() 刚
+    设置 CURRENT 前调用的路径会落到旧布局空目录上。
+    """
+    proj = project if project is not None else CURRENT["project"]
     if proj:
         d = PROJECTS_DIR / proj / code / sub
         if d.exists():
@@ -256,9 +260,9 @@ def _root_legacy(kind, code):
     return None
 
 
-def stills_dir(code=None):
+def stills_dir(code=None, project=None):
     code = code or CURRENT["episode"] or EP_NAME
-    d = _proj_sub(code, "03-分镜/stills/out")
+    d = _proj_sub(code, "03-分镜/stills/out", project)
     if d.exists():
         return d
     legacy = PROJECTS_DIR / code / "03-分镜" / "stills" / "out"
@@ -268,9 +272,9 @@ def stills_dir(code=None):
     return r if r and r.exists() else CFG.STILLS_DIR
 
 
-def audio_dir(code=None):
+def audio_dir(code=None, project=None):
     code = code or CURRENT["episode"] or EP_NAME
-    d = _proj_sub(code, f"04-音频/{code}")
+    d = _proj_sub(code, f"04-音频/{code}", project)
     if d.exists():
         return d
     legacy = PROJECTS_DIR / code / "04-音频" / code
@@ -280,9 +284,9 @@ def audio_dir(code=None):
     return r if r and r.exists() else CFG.audio_dir(code)
 
 
-def out_dir(code=None):
+def out_dir(code=None, project=None):
     code = code or CURRENT["episode"] or EP_NAME
-    d = _proj_sub(code, "05-成片")
+    d = _proj_sub(code, "05-成片", project)
     if d.exists():
         return d
     legacy = PROJECTS_DIR / code / "05-成片"
@@ -290,10 +294,10 @@ def out_dir(code=None):
 
 
 # 当前项目的路径全局（select 会改它们）
-SHOT_TABLE = shot_table_path(EP_NAME)
-STILLS = stills_dir(EP_NAME)
-AUDIO_DIR = audio_dir(EP_NAME)
-OUT_DIR = out_dir(EP_NAME)
+SHOT_TABLE = shot_table_path(EP_NAME, CURRENT.get("project"))
+STILLS = stills_dir(EP_NAME, CURRENT.get("project"))
+AUDIO_DIR = audio_dir(EP_NAME, CURRENT.get("project"))
+OUT_DIR = out_dir(EP_NAME, CURRENT.get("project"))
 
 
 def select(project, episode):
@@ -305,10 +309,12 @@ def select(project, episode):
     CURRENT["project"] = project
     CURRENT["episode"] = episode
     EP_NAME = episode
+    # 必须带上 project：不带就会按集号反查，旧布局 项目/EP01/ 一旦存在
+    # 就会把镜头表和资产目录指到那边的空壳上（2026-12-02 实测踩到）。
     SHOT_TABLE = shot_table_path(episode, project)
-    STILLS = stills_dir(episode)
-    AUDIO_DIR = audio_dir(episode)
-    OUT_DIR = out_dir(episode)
+    STILLS = stills_dir(episode, project)
+    AUDIO_DIR = audio_dir(episode, project)
+    OUT_DIR = out_dir(episode, project)
     return {"project": project, "episode": episode,
             "title": _ep_title(load_json(pth, {}))}
 
