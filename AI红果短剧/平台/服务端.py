@@ -1477,10 +1477,19 @@ def acceptance_page():
         })
 
     lip = thr.get("lipsync") or {}
+    ls = ep.get("lipsync") or {}
+    lsum = ls.get("summary") or {}
+    lhuman = ls.get("human") or {}
     checks.append({
-        "key": "lipsync", "label": "口型", "threshold": "p<0.05 且 张开事件≥3 且 音节命中≥25%",
+        "key": "lipsync", "label": "口型",
+        "threshold": "人眼判定为准（数值脚本只作参考，不作放行闸门）",
         "method": lip.get("method"), "basis": lip.get("status"),
-        "measured": None, "state": "partial",
+        "measured": (f"人眼：通过 {lsum.get('pass', 0)} / 不通过 {lsum.get('fail', 0)} / 待判 {lsum.get('pending', 0)}"
+                     if lsum else None),
+        "state": ("known" if lsum and not lsum.get("pending") else
+                  ("manual" if not lsum else "pending")),
+        "note": ("脚本口径已判定不可靠（同一批片两套脚本结论相反），"
+                 "放行只取人眼判定；判不通过才重渲。") if not lsum else None,
     })
 
     cw = thr.get("clean_window_sec") or {}
@@ -1552,7 +1561,11 @@ def acceptance_page():
             "text": (sh.get("text") or "")[:40],
             "review": ((ep.get("review") or {}).get("shots") or {}).get(str(sh.get("key")),
                        {"status": "pending"}),
+            "lipsync": (lhuman.get(str(sh.get("key"))) or
+                        ({"status": "pending"} if sh.get("type") == "dialogue" else None)),
+            "lip_script": ((ls.get("script") or {}).get(str(sh.get("key"))) or {}),
         } for sh in (ep.get("shots") or [])],
+        "lipsync": {"summary": lsum, "script_note": "数值读数仅供参考，不作放行依据"},
         "fix_pages": {
             "blk_max_min": "segments", "scale_max": "segments",
             "static_frame_ratio_max": "segments", "lipsync": "voice",
@@ -1582,6 +1595,47 @@ def per_shot_review(key, status, comment):
                   "at": time.strftime("%Y-%m-%d %H:%M:%S")}
     write_json_atomic(ep_json_path(), ep)
     return shots[key]
+
+
+def lipsync_review(key, status, comment, reviewer="human:local"):
+    """口型人眼判定：写 episode.json.lipsync.human。
+
+    规则（ican 2026-12-02 拍板）：最终结果以人眼判定为准，数值脚本只作参考。
+    所以这里只接受人给的结论，不采信任何自动读数；脚本读数单独存在
+    lipsync.script.readings 里，永远不影响放行。
+    status: pass / fail / pending。
+    """
+    allowed = {"pass", "fail", "pending"}
+    if status not in allowed:
+        raise ValueError(f"未知判定 {status}（只允许 pass/fail/pending）")
+    key = str(key)
+    ep = episode()
+    shots = ep.get("shots") or []
+    sh = next((x for x in shots if str(x.get("key")) == key), None)
+    if sh is None:
+        raise ValueError(f"没有镜 {key}")
+    if sh.get("type") != "dialogue":
+        raise ValueError(f"镜 {key} 不是对白镜，无需判口型")
+    if status == "fail" and not str(comment or "").strip():
+        raise ValueError("判不通过必须写原因（重渲还是改音频）")
+    ls = ep.setdefault("lipsync", {"script": {}, "human": {}})
+    ls.setdefault("script", {})
+    ls.setdefault("human", {})
+    ls["human"][key] = {"status": status, "by": str(reviewer),
+                        "note": str(comment or "").strip(),
+                        "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    dial = [str(x.get("key")) for x in shots if x.get("type") == "dialogue"]
+    ls["summary"] = {
+        "dialogue": len(dial),
+        "pass": sum(1 for k in dial if (ls["human"].get(k) or {}).get("status") == "pass"),
+        "fail": sum(1 for k in dial if (ls["human"].get(k) or {}).get("status") == "fail"),
+        "pending": sum(1 for k in dial
+                       if (ls["human"].get(k) or {}).get("status") not in ("pass", "fail")),
+        "rule": "人眼判定为准，数值脚本只作参考",
+        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    write_json_atomic(ep_json_path(), ep)
+    return {"key": key, "human": ls["human"][key], "summary": ls["summary"]}
 
 
 def apply_review(payload):
@@ -2583,6 +2637,16 @@ class Handler(BaseHTTPRequestHandler):
                 r = project_clone(
                     str(payload.get("source") or S.cur.project or ""),
                     str(payload.get("new_code") or ""), payload.get("title"))
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r})
+
+        if path == "/api/lipsync/review":
+            try:
+                r = lipsync_review(
+                    str(payload.get("key") or ""), str(payload.get("status") or ""),
+                    payload.get("comment") or "",
+                    str(payload.get("reviewer") or "human:local"))
             except ValueError as e:
                 return self._send(400, {"ok": False, "error": str(e)})
             return self._send(200, {"ok": True, **r})

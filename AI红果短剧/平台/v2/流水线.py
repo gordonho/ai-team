@@ -992,6 +992,71 @@ def _ph_wait(jid, timeout=2400):
     return "timeout"
 
 
+# ---------- 阶段 8.5：口型人眼判定（脚本只做辅助，放行以人眼为准）----------
+
+def stage_lipsync(code, actor="human", verdicts=None):
+    """口型判定：人眼为准，脚本读数只落盘做参考。
+
+    为什么单独成阶段（2026-12-02 实测）：两套数值脚本对同一批 a2v 片子
+    结论互相矛盾（a2v验收.py 判 s02 不过、验口型-H3b 判「对得上」），
+    而 Owner 看片认可是「对得上」。数值门槛在人眼认可的画面上判失败，
+    说明它不能当放行闸门。所以：
+      · 脚本读数写进 lipsync.script（仅供参考，永不作放行依据）
+      · 放行结论只取人眼判定 lipsync.human
+      · 没做人眼判定的段落 = pending，不许当通过
+    verdicts: {段id: {"status": "pass"|"fail"|"pending", "by": 人名, "note": ...}}
+    传 None 时只读现状，不修改。
+    """
+    ep = read_json(ep_path(code))
+    if not ep:
+        raise RuntimeError(f"项目 {code} 不存在")
+    ls = ep.setdefault("lipsync", {"script": {}, "human": {}})
+    ls.setdefault("script", {})
+    ls.setdefault("human", {})
+
+    # 脚本体只登记「有哪些段有片子可判」，不在这里跑数值脚本：
+    # 数值脚本耗时长且结论不做闸门，由人工/独立脚本按需跑完再回填。
+    pending = []
+    for s in ep.get("shots") or []:
+        if s.get("type") != "dialogue":
+            continue
+        k = str(s.get("key"))
+        has_clip = bool((s.get("video") or {}).get("clip_file"))
+        ls["script"].setdefault(k, {"clip": bool(has_clip), "readings": {},
+                                    "note": "数值读数仅参考，不作放行依据"})
+        if verdicts is None:
+            if (ls["human"].get(k) or {}).get("status") != "pass":
+                pending.append(k)
+
+    if verdicts is not None:
+        allowed = {"pass", "fail", "pending"}
+        for k, v in (verdicts or {}).items():
+            k = str(k)
+            stt = str((v or {}).get("status") or "pending")
+            if stt not in allowed:
+                raise ValueError(f"段 {k} 判定值非法：{stt}（只允许 pass/fail/pending）")
+            ls["human"][k] = {"status": stt,
+                              "by": str((v or {}).get("by") or actor),
+                              "note": str((v or {}).get("note") or ""),
+                              "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+    dial = [str(s.get("key")) for s in (ep.get("shots") or [])
+            if s.get("type") == "dialogue"]
+    passed = [k for k in dial if (ls["human"].get(k) or {}).get("status") == "pass"]
+    failed = [k for k in dial if (ls["human"].get(k) or {}).get("status") == "fail"]
+    undecided = [k for k in dial if (ls["human"].get(k) or {}).get("status") not in ("pass", "fail")]
+    ls["summary"] = {"dialogue": len(dial), "pass": len(passed), "fail": len(failed),
+                     "pending": len(undecided), "rule": "人眼判定为准，数值脚本只作参考",
+                     "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+    if verdicts is not None:
+        _mark_stage(ep, "lipsync")
+        write_json(ep_path(code), ep)
+        log(f"口型人眼判定：通过 {len(passed)} / 不通过 {len(failed)} / 待判 {len(undecided)}")
+    return {"summary": ls["summary"], "pending": undecided,
+            "failed": failed, "passed": passed}
+
+
 # ---------- 阶段 9：拼接 ----------
 
 def stage_concat(code, actor="agent:hermes", out_name=None):
@@ -1167,6 +1232,7 @@ ALL_STAGES = [
     ("音轨母版", stage_audio_master),
     ("渲染", stage_render),
     ("拼接", stage_concat),
+    ("口型人眼判定", stage_lipsync),
     ("验收", stage_acceptance),
     ("交付", stage_deliver),
 ]
@@ -1207,7 +1273,8 @@ def main():
         fn = {
             "大纲": stage_outline, "拆镜头": stage_shots, "角色": stage_characters,
             "资产": stage_assets, "配音": stage_voice, "音轨母版": stage_audio_master,
-            "渲染": stage_render, "拼接": stage_concat, "验收": stage_acceptance,
+            "渲染": stage_render, "拼接": stage_concat, "口型人眼判定": stage_lipsync,
+            "验收": stage_acceptance,
             "交付": stage_deliver,
         }.get(args.stage)
         if args.stage == "全流程":

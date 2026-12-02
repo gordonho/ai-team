@@ -1043,15 +1043,25 @@ function renderReview(review) {
 }
 function renderShotReview(rows) {
   if (!rows.length) { $("#shotReview").innerHTML = `<div class="empty">还没有镜头。</div>`; return; }
-  const L = { pending: "待审", approved: "通过", rejected: "驳回" };
+  const L = { pending: "待审", approved: "通过", rejected: "驳回", "—": "—" };
+  const LIP = { pending: "待判", pass: "通过", fail: "不通过" };
   $("#shotReview").innerHTML = tbl([
     { h: "镜", k: "key" },
     { h: "类型", f: (r) => esc(r.type || "—") },
     { h: "台词", f: (r) => esc(r.text || "—") },
     { h: "状态", f: (r) => `<span class="badge ${r.review.status === "approved" ? "ok" : ""}">${esc(L[r.review.status] || r.review.status)}</span>` },
     { h: "意见", f: (r) => esc(r.review.comment || "—") },
+    { h: "口型（人眼）", f: (r) => {
+      if (!r.lipsync) return "—";
+      const s = r.lipsync.status || "pending";
+      const cls = s === "pass" ? "ok" : (s === "fail" ? "bad" : "");
+      return `<span class="badge ${cls}">${esc(LIP[s] || s)}</span>` + (r.lipsync.by ? `<div class="note">${esc(r.lipsync.by)}</div>` : "");
+    } },
     { h: "操作", f: (r) => `<button class="btn ghost sm" data-sr="${esc(r.key)}" data-sv="approved">通过</button>
-       <button class="btn ghost sm" data-sr="${esc(r.key)}" data-sv="rejected">驳回</button>` },
+       <button class="btn ghost sm" data-sr="${esc(r.key)}" data-sv="rejected">驳回</button>`
+       + (r.lipsync ? `<div class="pf-row" style="margin-top:6px">
+         <button class="btn ghost sm" data-lip="${esc(r.key)}" data-lv="pass">口型对得上</button>
+         <button class="btn ghost sm" data-lip="${esc(r.key)}" data-lv="fail">口型不行</button></div>` : "") },
   ], rows, "无镜头");
   $$("#shotReview [data-sr]").forEach((b) => b.onclick = async () => {
     let comment = "";
@@ -1060,6 +1070,16 @@ function renderShotReview(rows) {
       if (!comment) return;
     }
     const r = await post("/api/review/shot", { key: b.dataset.sr, status: b.dataset.sv, comment });
+    if (!r.ok) alert("失败：" + (r.error || "")); else loadAcceptance();
+  });
+  $$("#shotReview [data-lip]").forEach((b) => b.onclick = async () => {
+    const status = b.dataset.lv;
+    let comment = "";
+    if (status === "fail") {
+      comment = prompt(`镜 ${b.dataset.lip} 口型判不过，怎么处理？（重渲 / 改音频 / 删句）`) || "";
+      if (!comment) { alert("判不通过必须写明处理方式"); return; }
+    }
+    const r = await post("/api/lipsync/review", { key: b.dataset.lip, status, comment });
     if (!r.ok) alert("失败：" + (r.error || "")); else loadAcceptance();
   });
 }
