@@ -546,11 +546,31 @@ def timeline_edit(op, seg_id, params):
         if at <= 0 or at >= fr:
             raise ValueError(f"切点须在 1..{fr - 1} 之间")
         import copy
-        left = segs[idx]
-        right = copy.deepcopy(left)
-        right["id"] = f"{left.get('id')}b"
+        left = copy.deepcopy(segs[idx])
+        right = copy.deepcopy(segs[idx])
+        base = str(left.get("id") or "")
+        # 已经切过一次的段（s07b）再切要能延续编号，不能生成 s07bb 后又被覆盖
+        stem = base.rstrip("abcdefghijklmnopqrstuvwxyz") or base
+        used = {str(s.get("id")) for s in segs}
+        suffix = "abcdefghijklmnopqrstuvwxyz"
+        new_id = None
+        for ch in suffix:
+            cand = f"{stem}{ch}"
+            if cand not in used:
+                new_id = cand
+                break
+        if new_id is None:
+            n = 2
+            while f"{stem}-{n}" in used:
+                n += 1
+            new_id = f"{stem}-{n}"
+        right["id"] = new_id
         right["frames"] = fr - at
         left["frames"] = at
+        # 剪辑后左段已有的音轨/静帧/成片只覆盖原有时长，右段必须重新渲染
+        right.pop("audio", None)
+        right.pop("asset", None)
+        segs[idx] = left
         segs.insert(idx + 1, right)
     else:
         raise ValueError(f"未知剪辑操作 {op}")
@@ -1680,7 +1700,15 @@ def start_stage(project, ep_code, stage, params):
             _action_log("✓ 完成：" + json.dumps(r, ensure_ascii=False)[:1500])
         except Exception as e:
             rc = 1
-            _action_log(f"✗ {type(e).__name__}: {e}", "error")
+            # 带上出错位置，别只留一行类型名，否则只能靠猜
+            import traceback
+            tb = traceback.extract_tb(e.__traceback__)
+            where = ""
+            for fr in reversed(tb):
+                if fr.filename.endswith("服务端.py") or "/v2/" in fr.filename:
+                    where = f"（{os.path.basename(fr.filename)}:{fr.lineno} {fr.name}）"
+                    break
+            _action_log(f"✗ {type(e).__name__}: {e}{where}", "error")
         finally:
             with ACTION_LOCK:
                 ACTION_STATE["running"] = False

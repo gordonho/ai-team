@@ -355,7 +355,11 @@ def stage_shots(code, actor="agent:hermes"):
                        characters=chars)
     if not r.get("ok"):
         raise RuntimeError(f"LLM 失败：{r.get('error')}")
-    p = r.get("parsed") or {}
+    p = r.get("parsed")
+    if not isinstance(p, dict):
+        raise RuntimeError(f"拆镜头失败：模型未返回 JSON 对象（得到 {type(p).__name__}，详见任务日志）")
+    if not isinstance(p.get("shots"), list) or not p.get("shots"):
+        raise RuntimeError("拆镜头失败：模型返回的 shots 为空，请重试或调整梗概")
 
     shots = []
     for i, s in enumerate(p.get("shots") or [], 1):

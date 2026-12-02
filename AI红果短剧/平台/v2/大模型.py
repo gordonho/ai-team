@@ -281,7 +281,22 @@ def gen_shots(ep_synopsis, target_seconds=60, characters=None):
 - 台词按 ≈5 字/秒，单句不超过 70 字
 - 至少留 2 个非台词镜头（停顿/空镜），全片不能只有说话
 - 第一个镜头是 3 秒钩子，最后一个镜头留悬念"""
-    return chat_json(prompt, system=SYS_SCRIPT, max_tokens=4000)
+    r = chat_json(prompt, system=SYS_SCRIPT, max_tokens=4000)
+    # 大模型返回合法 JSON 但结构不对时，把 None 传下去会在流水线里炸成
+    # AttributeError: 'NoneType' object has no attribute 'get'，查不到真因。
+    # 在源头断言，错误信息直接指向模型输出问题。
+    if r.get("ok"):
+        p = r.get("parsed")
+        if not isinstance(p, dict):
+            return {"ok": False, "error": f"模型未返回 JSON 对象（得到 {type(p).__name__}）",
+                    "content": r.get("content"), "usage": r.get("usage")}
+        if not isinstance(p.get("shots"), list) or not p.get("shots"):
+            return {"ok": False, "error": "模型返回的 JSON 缺 shots 数组或为空",
+                    "content": r.get("content"), "usage": r.get("usage"), "parsed": p}
+        if not isinstance(p.get("scenes") or [], list):
+            return {"ok": False, "error": "模型返回的 scenes 不是数组",
+                    "content": r.get("content"), "usage": r.get("usage"), "parsed": p}
+    return r
 
 
 def gen_dialogue(shot_context, shot_type="dialogue", max_seconds=15,
