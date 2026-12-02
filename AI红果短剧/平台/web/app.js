@@ -543,6 +543,8 @@ async function loadComfy() {
   renderForm("comfy");
   const st = await api("/api/comfy/status");
   S.comfy = st;
+  const bu = comfyIframeUrl();
+  if (bu) $("#btnComfyOpen").href = bu;
   $("#comfyStat").textContent = st.online
     ? `在线 · ${st.version || ""}` : "离线";
   if (!st.online) {
@@ -570,6 +572,43 @@ async function loadComfy() {
   renderComfyHist(st.history || []);
   if (S.wfName && list.some((x) => x.name === S.wfName)) openWorkflow(S.wfName);
 }
+/* ---------- ComfyUI 嵌入 ---------- */
+function comfyIframeUrl() {
+  // 浏览器要能直连的地址（不是容器里的 host.docker.internal）
+  return (S.comfy && S.comfy.browser_url) || "";
+}
+async function toggleEmbed(force) {
+  const box = $("#comfyEmbedBox");
+  const show = force !== undefined ? force : box.hidden;
+  if (show) {
+    const u = comfyIframeUrl();
+    if (!u) { $("#embedNote").textContent = "拿不到 ComfyUI 的浏览器地址（引擎离线？）"; return; }
+    const fr = $("#comfyFrame");
+    if (!fr.src) fr.src = u;
+    box.hidden = false;
+    $("#embedNote").textContent =
+      "下面是 ComfyUI 原生界面：可直接拖节点、连线、改参数、点「运行」。" +
+      "平台的工作流模板、参数表单与运行记录在下方 —— 两边跑同一个引擎。";
+  } else {
+    box.hidden = true;
+  }
+}
+async function pushToComfy() {
+  if (!S.wfName) { $("#wfRunStat").textContent = "先选一个工作流"; return; }
+  $("#wfRunStat").textContent = "推送中…";
+  const r = await post("/api/comfy/push", { name: S.wfName });
+  if (!r.ok) { $("#wfRunStat").textContent = "推送失败：" + (r.error || ""); return; }
+  // 推送 = 写进 ComfyUI 的 userdata/workflows/（图格式），
+  // ComfyUI 侧栏「工作流（w）」里就能看到并点开编辑。
+  // 跨域 iframe 不能直接调 ComfyUI 的 loadGraphData（实测它会开新标签页），
+  // 所以这里把编辑器显示出来并指路，而不是假装能自动打开。
+  const box = $("#comfyEmbedBox");
+  if (box.hidden) await toggleEmbed(true);
+  $("#wfRunStat").textContent =
+    `已推送到 ComfyUI：${r.file}　→ 在上面 ComfyUI 左侧点「工作流（w）」，选中它即可编辑`;
+  if (S.comfy) S.comfy.pushed = r.file;
+}
+
 async function openWorkflow(name) {
   S.wfName = name;
   $$("#wfList .wfitem").forEach((el) => el.classList.toggle("active", el.dataset.wf === name));
@@ -578,6 +617,8 @@ async function openWorkflow(name) {
   S.wf = d;
   const meta = d.meta || {};
   $("#wfTitle").textContent = meta.title || name;
+  const bu = comfyIframeUrl();
+  if (bu) $("#btnComfyOpen").href = bu;
   $("#wfMeta").textContent = (meta.note || "") + (meta.enabled === false ? "  【未启用：仅作备份通道】" : "");
   $("#wfGraph").innerHTML = graphHTML(d.workflow || {});
   $("#wfParams").innerHTML = paramsHTML(d.params || []);
@@ -797,6 +838,8 @@ $("#nav2").addEventListener("click", (e) => {
 });
 $("#btnComfyReload").onclick = () => loadComfy();
 $("#btnWfRun").onclick = submitWorkflow;
+$("#btnComfyEmbed").onclick = () => toggleEmbed();
+$("#btnComfyPush").onclick = pushToComfy;
 setInterval(() => {
   $("#clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
 }, 1000);

@@ -151,6 +151,18 @@
         <button class="btn ghost" id="btnComfyReload">刷新</button>
       </div>
       <div class="panel"><h3>引擎</h3><div class="kv" id="comfyEng"></div></div>
+      <!-- 嵌入 ComfyUI 真实编辑器：节点可拖、连线、改参数、直接点运行 -->
+      <div class="panel">
+        <h3>ComfyUI 编辑器
+          <button class="btn ghost sm" id="btnComfyEmbed">嵌入 / 收起</button>
+          <a class="btn ghost sm" id="btnComfyOpen" target="_blank" rel="noopener">新窗口打开</a>
+        </h3>
+        <div class="note" id="embedNote">下面是 ComfyUI 原生界面：可以直接拖节点、连线、改参数、点「运行」。
+          平台这边的工作流模板、参数表单和运行记录在下方，两边跑的是同一个引擎。</div>
+        <div class="embed" id="comfyEmbedBox" hidden>
+          <iframe id="comfyFrame" title="ComfyUI" loading="lazy"></iframe>
+        </div>
+      </div>
       <div class="two">
         <div class="panel">
           <h3>工作流模板</h3>
@@ -163,6 +175,8 @@
           <div id="wfParams"></div>
           <div class="toolbar" style="margin-top:10px">
             <button class="btn primary" id="btnWfRun">提交到 ComfyUI</button>
+            <button class="btn ghost" id="btnComfyPush">推送到 ComfyUI（可在其侧栏打开编辑）</button>
+            <div class="spacer"></div>
             <span class="stat" id="wfRunStat"></span>
           </div>
         </div>

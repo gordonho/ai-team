@@ -73,6 +73,11 @@ services:
       # 容器不能直连 8188（ComfyUI 只 LISTEN 127.0.0.1，且校验 Host 头）。
       # 走转发器 8189：宿主 fwd.py 8189 8188，转发时把 Host 改写成 127.0.0.1:8188。
       COMFY_API: "${COMFY_API:-http://host.docker.internal:8189}"
+      # 浏览器（用户的机器）打开 ComfyUI 用**宿主机真实局域网 IP**：
+      # 容器里 socket 探测只能拿到 docker 网桥 172.x（浏览器访问不了），
+      # host.docker.internal 在 Docker Desktop 上是 192.168.65.254（也不通）。
+      # 所以由宿主启动时算出真实 IP 传进来。
+      COMFY_BROWSER_URL: "${COMFY_BROWSER_URL:-http://127.0.0.1:8189/}"
       # DB（compose 网络内用服务名）
       DB_HOST: mysql
       DB_PORT: "3306"
@@ -127,6 +132,11 @@ services:
       DB_PASSWORD: "${MYSQL_PASSWORD:-aiteampw}"
       PHOSPHENE_API: "${PHOSPHENE_API:-http://host.docker.internal:8931}"
       COMFY_API: "${COMFY_API:-http://host.docker.internal:8189}"
+      # 浏览器（用户的机器）打开 ComfyUI 用**宿主机真实局域网 IP**：
+      # 容器里 socket 探测只能拿到 docker 网桥 172.x（浏览器访问不了），
+      # host.docker.internal 在 Docker Desktop 上是 192.168.65.254（也不通）。
+      # 所以由宿主启动时算出真实 IP 传进来。
+      COMFY_BROWSER_URL: "${COMFY_BROWSER_URL:-http://127.0.0.1:8189/}"
       LLM_PROVIDER: "${LLM_PROVIDER:-deepseek}"
       # 容器里 Hermes 配置的挂载点（家目录是 /app，不是 /root）
       HERMES_HOME: /app/.hermes

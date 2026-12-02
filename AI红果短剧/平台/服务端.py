@@ -22,6 +22,7 @@
 import argparse
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -1338,17 +1339,139 @@ def _comfy_history_rows(h, limit=12):
     return rows
 
 
+def api_to_graph(api_wf):
+    """API 格式 → ComfyUI 的图格式（nodes/links 数组）。
+
+    ComfyUI 的工作流文件存的是**图格式**，而我们平台存的是 API 格式
+    （class_type + inputs）。要让人在 ComfyUI 里打开我们的工作流，
+    必须转成图格式。
+
+    节点字段按 ComfyUI 惯例填：
+      id / type / pos / size / flags / order / mode / inputs / outputs
+      / properties{"Node name for S&R": type} / widgets_values / title
+    链接输入 = inputs 里 [src_id, src_slot] 的项。
+    """
+    import urllib.parse as _up
+    ids = [k for k in (api_wf or {}) if not k.startswith("_")]
+    types = {}
+    for nid in ids:
+        types[nid] = (api_wf.get(nid) or {}).get("class_type") or ""
+
+    # 收集链接
+    links = []
+    node_inputs = {nid: [] for nid in ids}
+    node_outputs = {nid: [] for nid in ids}
+    widget_vals = {nid: [] for nid in ids}
+    link_id = 0
+    for nid in ids:
+        spec = api_wf.get(nid) or {}
+        ins = spec.get("inputs") or {}
+        for k, v in ins.items():
+            if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) \
+                    and v[0] in types:
+                link_id += 1
+                src, src_slot = v[0], int(v[1])
+                links.append({"id": link_id, "origin_id": src,
+                              "origin_slot": src_slot, "target_id": nid,
+                              "target_slot": len(node_inputs[nid]), "type": "IMAGE"})
+                node_inputs[nid].append({"name": k, "type": "IMAGE", "link": link_id})
+                node_outputs.setdefault(src, []).append(
+                    {"name": k, "type": "IMAGE", "links": [link_id], "slot_index": 0})
+            else:
+                widget_vals[nid].append(v)
+
+    nodes = []
+    for i, nid in enumerate(ids):
+        spec = api_wf.get(nid) or {}
+        meta = spec.get("_meta") or {}
+        ct = types[nid]
+        nodes.append({
+            "id": int(nid) if str(nid).isdigit() else i + 1,
+            "type": ct,
+            "pos": [80 + i * 340, 80],
+            "size": [300, 140],
+            "flags": {},
+            "order": i,
+            "mode": 0,
+            "inputs": node_inputs[nid],
+            "outputs": node_outputs.get(nid, []),
+            "properties": {"Node name for S&R": ct},
+            "widgets_values": widget_vals[nid],
+            "title": meta.get("title") or ct,
+        })
+    return {"last_node_id": len(nodes), "last_link_id": link_id,
+            "nodes": nodes, "links": links, "groups": [], "config": {},
+            "extra": {}, "version": 0.4}
+
+
+def comfy_push_workflow(name, api_wf):
+    """把平台的工作流写进 ComfyUI 的 userdata/workflows/。
+
+    写进去之后，ComfyUI 前端的「工作流」列表里就能看到并打开编辑 ——
+    那才是真正的 ComfyUI 流程编辑界面。
+
+    注意路径里的斜杠要 URL 编码：直接 POST /api/userdata/workflows/x.json
+    会 405，编码成 workflows%2Fx.json 才通（实测）。
+    """
+    import urllib.parse as _up
+    graph = api_to_graph(api_wf)
+    fname = name if name.endswith(".json") else name + ".json"
+    path = "/api/userdata/workflows%2F" + _up.quote(fname)
+    body = json.dumps(graph, ensure_ascii=False).encode()
+    req = urllib.request.Request(COMFY + path, data=body,
+                                 headers={"Content-Type": "application/json"},
+                                 method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return {"ok": True, "file": fname, "path": path,
+                    "resp": r.read().decode()[:120]}
+    except urllib.error.HTTPError as e:
+        return {"ok": False, "error": f"HTTP{e.code}: {e.read().decode()[:200]}"}
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
+def comfy_browser_url():
+    """浏览器能直接打开的 ComfyUI 地址（给 iframe 用）。
+
+    容器里的 host.docker.internal 浏览器访问不了 —— 那是容器内的名字。
+    要给的是**宿主机的局域网地址**：转发口 8189 监听在 *:8189，
+    ComfyUI 本身只听 127.0.0.1（校验 Host 头必须是 loopback）。
+    所以浏览器走 http://<本机IP>:8189/。
+    """
+    # 容器里 socket 探测拿到的是 **docker 网桥 IP**（172.x），浏览器访问不了。
+    # 宿主 IP 用 host.docker.internal 反查（Docker 内置 DNS）。
+    # 环境变量 COMFY_BROWSER_URL 可直接覆盖（比如内网穿透地址）。
+    env_url = os.environ.get("COMFY_BROWSER_URL")
+    if env_url:
+        return env_url if env_url.endswith("/") else env_url + "/"
+    ip = "127.0.0.1"
+    try:
+        ip = socket.gethostbyname("host.docker.internal")
+    except Exception:
+        try:
+            s_ = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s_.connect(("192.0.2.1", 80))   # 不发包，只为拿出口网卡 IP
+            ip = s_.getsockname()[0]
+            s_.close()
+        except Exception:
+            pass
+    port = os.environ.get("COMFY_BROWSER_PORT") or "8189"
+    return f"http://{ip}:{port}/"
+
+
 def comfy_status():
     st = _http_json(f"{COMFY}/system_stats", timeout=8)
     if "__error__" in st:
         return {"online": False, "api": COMFY, "error": st["__error__"],
+                "browser_url": comfy_browser_url(),
                 "queue": {"running": 0, "pending": 0}, "history": [],
                 "devices": [], "version": None}
     sysd = st.get("system") or {}
     q = _http_json(f"{COMFY}/queue", timeout=8)
     h = _http_json(f"{COMFY}/history?max_items=12", timeout=12)
     return {
-        "online": True, "api": COMFY,
+        "online": True, "api": COMFY, "browser_url": comfy_browser_url(),
         "version": sysd.get("comfyui_version"),
         "python": sysd.get("python_version"),
         "devices": [{"name": d.get("name"), "type": d.get("type"),
@@ -1561,6 +1684,15 @@ class Handler(BaseHTTPRequestHandler):
                                     "params": workflow_params(wf),
                                     "meta": wf.get("_meta") or {}})
 
+        if path == "/api/comfy/graph":
+            name = (q.get("name") or [""])[0]
+            try:
+                wf = read_workflow(name)
+            except FileNotFoundError as e:
+                return self._send(404, {"error": str(e)})
+            return self._send(200, {"name": name, "graph": api_to_graph(wf),
+                                    "browser_url": comfy_browser_url()})
+
         if path == "/api/comfy/view":
             fn = (q.get("filename") or [""])[0]
             sub = (q.get("subfolder") or [""])[0]
@@ -1699,6 +1831,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200 if ok else 409,
                               {"ok": ok, "msg": msg,
                                "state": snapshot()})
+
+        if path == "/api/comfy/push":
+            name = payload.get("name") or ""
+            try:
+                wf = read_workflow(name)
+            except FileNotFoundError as e:
+                return self._send(404, {"ok": False, "error": str(e)})
+            r = comfy_push_workflow(name, wf)
+            return self._send(200 if r.get("ok") else 400,
+                              {**r, "browser_url": comfy_browser_url()})
 
         if path == "/api/comfy/run":
             try:

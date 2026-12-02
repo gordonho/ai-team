@@ -357,3 +357,11 @@ a{color:var(--accent);text-decoration:none}
 .scover{margin:6px 0;border-radius:8px;overflow:hidden;background:#111;max-height:180px}
 .scover img{width:100%;height:180px;object-fit:cover;display:block}
 .sedit-tip{font-size:11px;color:var(--muted,#888);margin:4px 0 2px}
+
+/* 嵌入 ComfyUI 编辑器 */
+.embed{margin-top:10px;border:1px solid var(--line);border-radius:7px;overflow:hidden;
+  background:var(--bg)}
+.embed[hidden]{display:none}
+.embed iframe{width:100%;height:72vh;min-height:520px;border:0;display:block;background:#141414}
+.btn.sm{padding:3px 10px;font-size:11.5px;margin-left:8px;vertical-align:middle}
+.panel h3 .btn{float:right}
