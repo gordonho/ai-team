@@ -85,28 +85,90 @@ FPS = 24
 
 
 # ---------- 路径 ----------
-def proj_dir(code):
+# 布局：**项目/<项目代号>/<集号>/**。一部剧 = 一个项目目录，下面多集。
+# 旧布局 项目/<集号>/ 仍支持（存在性回退），老数据不搬家也能读。
+def project_root(project):
+    """项目根目录。"""
+    return os.path.join(ROOT, "项目", project)
+
+
+def proj_dir(code, project=None):
+    """某一集所在的项目目录。"""
+    if project:
+        return os.path.join(project_root(project), code)
     return os.path.join(ROOT, "项目", code)
 
 
-def ep_path(code):
-    return os.path.join(proj_dir(code), "01-剧本", f"{code}.episode.json")
+def _ep_file(code, project=None):
+    """集的 episode.json 路径：新布局优先，旧布局回退。"""
+    p = os.path.join(proj_dir(code, project), "01-剧本", f"{code}.episode.json")
+    if os.path.exists(p):
+        return p
+    legacy = os.path.join(ROOT, "项目", code, "01-剧本", f"{code}.episode.json")
+    return legacy if os.path.exists(legacy) else p
 
 
-def shot_table_path(code):
-    return os.path.join(proj_dir(code), "03-分镜", f"{code}-镜头表.json")
+def ep_path(code, project=None):
+    return _ep_file(code, project)
 
 
-def stills_dir(code):
-    return os.path.join(proj_dir(code), "03-分镜", "stills", "out")
+def shot_table_path(code, project=None):
+    p = os.path.join(proj_dir(code, project), "03-分镜", f"{code}-镜头表.json")
+    if os.path.exists(p):
+        return p
+    legacy = os.path.join(ROOT, "项目", code, "03-分镜", f"{code}-镜头表.json")
+    return legacy if os.path.exists(legacy) else p
 
 
-def audio_dir(code):
-    return os.path.join(proj_dir(code), "04-音频", code)
+# 旧布局兜底：EP0x 的资产还在仓库根的 03-分镜/ 与 04-音频/EP0x/ 下。
+# 注意这只能**读**；写入一律走新布局（项目/<项目>/<集>/），否则又会出现
+# 「资产在根、episode.json 在集目录」的分叉。
+_LEGACY = {
+    "03-分镜": lambda c: os.path.join(ROOT, "03-分镜"),
+    "04-音频": lambda c: os.path.join(ROOT, "04-音频", c),
+}
 
 
-def out_dir(code):
-    return os.path.join(proj_dir(code), "05-成片")
+def _pick(code, project, kind, sub):
+    sub = sub or ""
+    p = os.path.join(proj_dir(code, project), kind, sub)
+    if os.path.exists(p):
+        return p
+    legacy_ep = os.path.join(ROOT, "项目", code, kind, sub)
+    if os.path.exists(legacy_ep):
+        return legacy_ep
+    base = _LEGACY[kind](code)
+    return base if os.path.exists(base) else p
+
+
+def _real(code, project, kind, sub):
+    """可写目录：新布局优先，否则返回新布局路径（由调用方 mkdir）。"""
+    sub = sub or ""
+    p = os.path.join(proj_dir(code, project), kind, sub)
+    if os.path.exists(p):
+        return p
+    legacy_ep = os.path.join(ROOT, "项目", code, kind, sub)
+    return legacy_ep if os.path.exists(legacy_ep) else p
+
+
+def stills_dir(code, project=None):
+    return _pick(code, project, "03-分镜", os.path.join("stills", "out"))
+
+
+def stills_write_dir(code, project=None):
+    return _real(code, project, "03-分镜", os.path.join("stills", "out"))
+
+
+def audio_dir(code, project=None):
+    return _pick(code, project, "04-音频", "")
+
+
+def audio_write_dir(code, project=None):
+    return _real(code, project, "04-音频", "")
+
+
+def out_dir(code, project=None):
+    return _pick(code, project, "05-成片", "")
 
 
 def read_json(p, default=None):
@@ -149,13 +211,49 @@ def log(msg):
 # ---------- 阶段 1：建项目 ----------
 
 def stage_create(code, title, story, actor="system", platform="红果短剧",
-                 total_episodes=30, width=1080, height=1920, fps=25, render_fps=24):
-    d = proj_dir(code)
+                 total_episodes=30, width=1080, height=1920, fps=25, render_fps=24,
+                 project=None):
+    """建一集。
+
+    project 给定时 = 往已有项目里加一集（不新建 project 行，ep_no 递增）；
+    不给时 = 新建项目并建它的第一集。
+    目录：项目/<项目代号>/<集号>/
+    """
+    project = project or code
+    d = proj_dir(code, project)
     for sub in ("01-剧本", "03-分镜/stills/out", f"04-音频/{code}", "05-成片"):
         os.makedirs(os.path.join(d, sub), exist_ok=True)
 
+    # 已存在的集：只补缺，绝不覆盖（否则一次误操作就把做好的集清空）
+    existing = read_json(ep_path(code, project))
+    if existing:
+        ep = existing
+        ep.setdefault("episode", {}).update(
+            {"id": code, "title": title, "platform": platform,
+             "project": project, "total_episodes": total_episodes,
+             "paywall_episode": None, "ai_disclosure": True})
+        log(f"剧集 {code} 已存在，只补字段不覆盖 → {d}")
+        write_json(ep_path(code, project), ep)
+        root = os.path.relpath(project_root(project), ROOT)
+        pid, created = DB.create_project(project, root, title=title,
+                                         platform=platform,
+                                         total_episodes=total_episodes,
+                                         width=width, height=height, fps=fps,
+                                         render_fps=render_fps, created_by=actor,
+                                         synopsis=story)
+        rows = DB.list_episodes(pid)
+        exist_ep = next((r for r in rows if r.get("code") == code), None)
+        eid = exist_ep["id"] if exist_ep else DB.upsert_episode(
+            pid, DB.count_episodes(pid) + 1,
+            os.path.relpath(ep_path(code, project), ROOT),
+            code=code, title=title, status="scripting", stage="script")
+        return {"project_id": pid, "episode_id": eid, "project": project,
+                "ep_no": exist_ep["ep_no"] if exist_ep else None,
+                "dir": d, "created": created, "existed": True}
+
     ep = {
         "episode": {"id": code, "title": title, "platform": platform,
+                    "project": project, "code": code,
                     "total_episodes": total_episodes, "paywall_episode": None,
                     "ai_disclosure": True},
         "spec": {"fps": fps, "width": width, "height": height,
@@ -172,20 +270,32 @@ def stage_create(code, title, story, actor="system", platform="红果短剧",
         "pipeline": {"created_by": actor, "stages_done": ["create"],
                      "updated": time.strftime("%Y-%m-%d %H:%M:%S")},
     }
-    write_json(ep_path(code), ep)
+    write_json(ep_path(code, project), ep)
 
-    pid, created = DB.create_project(code, os.path.relpath(d, ROOT), title=title,
+    # 项目行：root_dir = 项目根目录（一部剧一个），所以加集时命中同一行
+    root = os.path.relpath(project_root(project), ROOT)
+    pid, created = DB.create_project(project, root, title=title,
                                      platform=platform, total_episodes=total_episodes,
                                      width=width, height=height, fps=fps,
                                      render_fps=render_fps, created_by=actor,
                                      synopsis=story)
-    eid = DB.upsert_episode(pid, 1, os.path.relpath(ep_path(code), ROOT),
+    # ep_no = 该项目下已有集数 + 1（不能恒为 1：唯一键是 project_id+ep_no）
+    # 但若这一集已在库里（同 code），沿用原 ep_no，避免重复插一行。
+    rows = DB.list_episodes(pid)
+    old = next((r for r in rows if r.get("code") == code), None)
+    ep_no = old["ep_no"] if old else DB.count_episodes(pid) + 1
+    eid = DB.upsert_episode(pid, ep_no,
+                            os.path.relpath(ep_path(code, project), ROOT),
                             code=code, title=title, status="scripting", stage="script")
-    DB.log_activity(pid, eid, actor, "create_project", target=code,
-                    detail={"title": title, "story_len": len(story or "")},
-                    message=f"新建项目 {code}")
-    log(f"项目 {code} 建好（project_id={pid} episode_id={eid}）→ {d}")
-    return {"project_id": pid, "episode_id": eid, "dir": d, "created": created}
+    DB.log_activity(pid, eid, actor,
+                    "create_project" if created else "create_episode", target=code,
+                    detail={"title": title, "story_len": len(story or ""),
+                            "project": project, "ep_no": ep_no},
+                    message=(f"新建项目 {project}" if created else f"在 {project} 下建第 {ep_no} 集"))
+    log(f"{'项目' if created else '剧集'} {code} 建好（project={project} "
+        f"project_id={pid} ep_no={ep_no} episode_id={eid}）→ {d}")
+    return {"project_id": pid, "episode_id": eid, "project": project,
+            "ep_no": ep_no, "dir": d, "created": created}
 
 
 # ---------- 阶段 2：出大纲（LLM）----------
@@ -342,7 +452,7 @@ def stage_assets(code, actor="agent:hermes"):
     这里走 Phosphene（本地、免费）；ComfyUI 留作可选通道。
     """
     ep = read_json(ep_path(code))
-    sd = stills_dir(code)
+    sd = stills_write_dir(code)
     os.makedirs(sd, exist_ok=True)
     made = []
 
@@ -468,7 +578,7 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
     静帧给「这个镜头在哪个场景、什么机位」。两者都要，缺一不可。
     """
     ep = read_json(ep_path(code))
-    sd = stills_dir(code)
+    sd = stills_write_dir(code)
     os.makedirs(sd, exist_ok=True)
 
     # 按 scene_id 分组（同场景同机位 → 同一张静帧）
@@ -602,7 +712,7 @@ def phosphene_tts(text, voice, out_wav, speed=1.0, wait=600, style="natural",
 def stage_voice(code, actor="agent:hermes"):
     """逐句 TTS。语音模型可能没装——如实报告，不假装成功。"""
     ep = read_json(ep_path(code))
-    ad = audio_dir(code)
+    ad = audio_write_dir(code)
     os.makedirs(ad, exist_ok=True)
     voices = phosphene_speech_voices()
     voice_ids = [v.get("id") for v in voices]
@@ -649,7 +759,7 @@ def stage_audio_master(code, actor="agent:hermes"):
     在已配好音的成片上叠化会导致切点处声音跳变——画面转场只作用画面。
     """
     ep = read_json(ep_path(code))
-    ad = audio_dir(code)
+    ad = audio_write_dir(code)
     wavs = []
     cursor = 0.0
     for s in ep.get("shots") or []:

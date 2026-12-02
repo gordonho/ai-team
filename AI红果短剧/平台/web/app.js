@@ -357,6 +357,8 @@ async function loadScriptSubs() {
 /* ================= 分镜页 ================= */
 async function loadStoryboard() {
   renderForm("storyboard");
+  // api() 会自动带 project/episode（ctxQS）——服务端靠它定位到具体一集，
+  // 否则只能猜项目，EP01/EP02 会串到别集的镜。
   const d = await api("/api/storyboard");
   if (d.error) { $("#sbGrid").innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
   const pr = d.progress || {};
@@ -368,10 +370,15 @@ async function loadStoryboard() {
       <div class="scard-top"><span class="sidx">${esc(c.shot_key || c.id || "")}</span>
         <span class="badge ${c.state === "done" ? "ok" : ""}">${esc(c.state || "")}</span></div>
       <div class="stype">${esc(c.src || "")}</div>
+      ${c.cover ? `<div class="scover"><img loading="lazy" src="${esc(c.cover)}" alt=""></div>` : ""}
       <div class="stext">${esc((c.content || c.text || "").slice(0, 90) || "（无台词）")}</div>
       <div class="smeta">${esc(c.frames ?? "—")}f · ${esc(c.sec ?? "—")}s
-        ${c.character_id ? " · " + esc(c.character_id) : ""}</div>
+        ${c.character_id ? " · " + esc(c.character_id) : ""}
+        ${c.shot_key ? " · 可编辑" : " · 无对应镜"}</div>
       <div class="shot-edit">
+        <div class="sedit-tip">${c.shot_key
+          ? "编辑「" + esc(c.shot_key) + "」号镜，保存写回 episode.json"
+          : "本段来自镜头表，episode.json 里没有对应镜，暂不能编辑"}</div>
         <label class="fld wide"><span>台词</span>
           <textarea rows="2" data-se="text">${esc(c.content || "")}</textarea></label>
         <div class="pf-row">

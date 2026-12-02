@@ -5,7 +5,11 @@
   "platform": "红果短剧",
   "total_episodes": 30,
   "paywall_episode": null,
-  "ai_disclosure": true
+  "ai_disclosure": true,
+  "project": "NOIR",
+  "series_title": "死后三天的签名",
+  "code": "EP01",
+  "ep_no": 1
  },
  "spec": {
   "fps": 25,

@@ -68,7 +68,10 @@ def _ep_row(code, ep, layout):
     frames = sum(int(s.get("duration_sec") or 0) * 24 for s in shots)
     rendered = sum(1 for s in shots
                    if ((s.get("video") or {}).get("clip_file")))
-    return {"code": code, "title": _ep_title(ep), "layout": layout,
+    ee = (ep or {}).get("episode") or {}
+    return {"code": code, "title": _ep_title(ep),
+            "series_title": ee.get("series_title") or "",
+            "ep_no": ee.get("ep_no"), "layout": layout,
             "shots": len(shots), "seconds": round(frames / 24.0, 2),
             "rendered": rendered,
             "stage": ((ep or {}).get("pipeline") or {}).get("stages_done") or []}
@@ -90,47 +93,114 @@ def list_episodes(proj=None):
     return eps
 
 
+def _project_of(ep, fallback):
+    """一集属于哪个项目。
+
+    优先读 episode.json 的 episode.project（迁移后写入）；没有就退回
+    旧布局的「目录名即集名」推断。
+    """
+    e = (ep or {}).get("episode") or {}
+    return e.get("project") or fallback
+
+
 def list_projects():
-    """所有项目（含各自的剧集）。"""
-    out = []
+    """所有项目（含各自的剧集）。
+
+    遍历两套布局：
+      新：项目/<项目代号>/<集号>/01-剧本/<集号>.episode.json
+      旧：项目/<集号>/01-剧本/<集号>.episode.json 与 平台/01-剧本/*.episode.json
+    同一项目下的集按 episode.project 归组 —— **不能把目录名当项目名**，
+    否则一部剧的 N 集会被显示成 N 个项目。
+    """
+    groups = {}
+
+    def add(proj, row):
+        g = groups.setdefault(proj, {"project": proj, "title": proj,
+                                     "episodes": [], "episode_count": 0})
+        g["episodes"].append(row)
+
     if PROJECTS_DIR.exists():
         for d in sorted(PROJECTS_DIR.iterdir()):
             if not d.is_dir():
                 continue
-            eps = list_episodes(d.name)
-            if not eps:
+            # 新布局：d 下面是集目录
+            sub_eps = []
+            for sd in sorted(d.iterdir()):
+                if not sd.is_dir():
+                    continue
+                f = sd / "01-剧本" / f"{sd.name}.episode.json"
+                if f.exists():
+                    sub_eps.append((sd.name, load_json(f, {}), sd.name))
+            if sub_eps:
+                for code, ep, _ in sub_eps:
+                    add(_project_of(ep, d.name),
+                        _ep_row(code, ep, "project"))
                 continue
-            meta = {}
-            f0 = d / "01-剧本" / f"{eps[0]['code']}.episode.json"
-            if f0.exists():
-                meta = (load_json(f0, {}) or {}).get("episode") or {}
-            out.append({"project": d.name,
-                        "title": meta.get("title") or d.name,
-                        "episodes": eps,
-                        "episode_count": len(eps)})
+            # 旧布局：d 本身是一集
+            f = d / "01-剧本" / f"{d.name}.episode.json"
+            if f.exists():
+                ep = load_json(f, {})
+                add(_project_of(ep, d.name), _ep_row(d.name, ep, "project"))
     if EP_DIR.exists():
-        flat = [_ep_row(f.name.replace(".episode.json", ""), load_json(f, {}), "flat")
-                for f in sorted(EP_DIR.glob("*.episode.json"))]
-        for row in flat:
-            if any(p0["project"] == row["code"] for p0 in out):
-                continue
-            out.append({"project": row["code"], "title": row["title"] or row["code"],
-                        "episodes": [row], "episode_count": 1})
+        for f in sorted(EP_DIR.glob("*.episode.json")):
+            code = f.name.replace(".episode.json", "")
+            ep = load_json(f, {})
+            add(_project_of(ep, code), _ep_row(code, ep, "flat"))
+
+    # 项目名以 DB 的 projects.title 为准（那是剧名，不是某一集的标题）
+    db_titles = {}
+    try:
+        for row in DB.list_projects():
+            # 视图 v_project_overview 的列名是 project_name/project_title
+            nm = row.get("project_name") or row.get("name")
+            ti = row.get("project_title") or row.get("title")
+            if nm:
+                db_titles[nm] = ti
+    except Exception:
+        pass
+
+    out = []
+    for proj, g in groups.items():
+        g["episodes"].sort(key=lambda r: _ep_sort_key(r["code"]))
+        g["episode_count"] = len(g["episodes"])
+        # 剧名优先：集里的 series_title → 库里项目标题 → 第一集标题 → 代号。
+        # 不能只用第一集标题——第一集叫「第一集」，显示出来像没起名。
+        g["title"] = (g["episodes"][0].get("series_title")
+                      or db_titles.get(proj)
+                      or g["episodes"][0]["title"] or proj)
+        out.append(g)
+    out.sort(key=lambda g: g["project"])
     return out
 
 
+def _ep_sort_key(code):
+    """EP02 → (2, '')，EP02A → (2, 'A')，用于集号排序。"""
+    import re as _re
+    m = _re.match(r"([A-Za-z]*)(\d+)(.*)$", code or "")
+    if not m:
+        return (9999, code or "")
+    return (int(m.group(2)), m.group(1) + m.group(3))
+
+
 def ep_json_path(code=None, proj=None):
-    """某一集的 episode.json。项目优先，其次旧的「项目名即集名」，最后扁平。"""
+    """某一集的 episode.json。
+
+    候选顺序（存在性回退，新布局优先）：
+      项目/<项目代号>/<集号>/01-剧本/<集号>.episode.json
+      项目/<集号>/01-剧本/<集号>.episode.json      （旧布局）
+      平台/01-剧本/<集号>.episode.json            （更旧）
+    """
     code = code or CURRENT["episode"] or EP_NAME
     proj = proj or CURRENT["project"]
     cands = []
     if proj:
-        cands.append(project_dir(proj) / "01-剧本" / f"{code}.episode.json")
+        cands.append(PROJECTS_DIR / proj / code / "01-剧本" / f"{code}.episode.json")
     cands.append(PROJECTS_DIR / code / "01-剧本" / f"{code}.episode.json")
+    cands.append(EP_DIR / f"{code}.episode.json")
     for c in cands:
         if c.exists():
             return c
-    return EP_DIR / f"{code}.episode.json"
+    return cands[0] if cands else EP_DIR / f"{code}.episode.json"
 
 
 def shot_table_path(code=None, proj=None):
@@ -138,8 +208,9 @@ def shot_table_path(code=None, proj=None):
     proj = proj or CURRENT["project"]
     cands = []
     if proj:
-        cands.append(project_dir(proj) / "03-分镜" / f"{code}-镜头表.json")
+        cands.append(PROJECTS_DIR / proj / code / "03-分镜" / f"{code}-镜头表.json")
     cands.append(PROJECTS_DIR / code / "03-分镜" / f"{code}-镜头表.json")
+    cands.append(ROOT / "03-分镜" / f"{code}-镜头表.json")
     for c in cands:
         if c.exists():
             return c
@@ -147,14 +218,41 @@ def shot_table_path(code=None, proj=None):
 
 
 def _proj_sub(code, sub):
-    """项目内的子目录；退回旧的「项目名即集名」目录。"""
+    """集内的子目录。新布局 项目/<项目>/<集>/<sub>，旧布局 项目/<集>/<sub>。"""
     proj = CURRENT["project"]
     if proj:
-        d = project_dir(proj) / sub
+        d = PROJECTS_DIR / proj / code / sub
         if d.exists():
             return d
+        d2 = PROJECTS_DIR / code / sub
+        if d2.exists():
+            return d2
         return d
-    return PROJECTS_DIR / code / sub
+    # 没选项目（CURRENT 为空）时按目录实测找：项目/<任一项目>/<集>/<sub>
+    if PROJECTS_DIR.exists():
+        for pd in PROJECTS_DIR.iterdir():
+            if pd.is_dir():
+                d = pd / code / sub
+                if d.exists():
+                    return d
+    d = PROJECTS_DIR / code / sub
+    if d.exists():
+        return d
+    return d
+
+
+def _root_legacy(kind, code):
+    """EP0x 的资产还在仓库根（03-分镜/、04-音频/EP0x/）时的兜底。
+
+    只读兜底：资产当初就落在这里，搬走会破坏别的脚本按根路径引用的约定。
+    """
+    if kind == "03-分镜/stills/out":
+        return ROOT / "03-分镜" / "stills" / "out"
+    if kind == "04-音频":
+        return ROOT / "04-音频" / code
+    if kind == "05-成片":
+        return CFG.OUT_DIR
+    return None
 
 
 def stills_dir(code=None):
@@ -163,7 +261,10 @@ def stills_dir(code=None):
     if d.exists():
         return d
     legacy = PROJECTS_DIR / code / "03-分镜" / "stills" / "out"
-    return legacy if legacy.exists() else CFG.STILLS_DIR
+    if legacy.exists():
+        return legacy
+    r = _root_legacy("03-分镜/stills/out", code)
+    return r if r and r.exists() else CFG.STILLS_DIR
 
 
 def audio_dir(code=None):
@@ -172,7 +273,10 @@ def audio_dir(code=None):
     if d.exists():
         return d
     legacy = PROJECTS_DIR / code / "04-音频" / code
-    return legacy if legacy.exists() else CFG.audio_dir(code)
+    if legacy.exists():
+        return legacy
+    r = _root_legacy("04-音频", code)
+    return r if r and r.exists() else CFG.audio_dir(code)
 
 
 def out_dir(code=None):
@@ -211,6 +315,13 @@ def select(project, episode):
 def switch_ep(code):
     """老调用点兼容：只给集名时，项目名按集名猜。"""
     return select(code, code)
+
+
+# 数据层（MySQL）：项目/集的权威账本
+_spec_db = importlib.util.spec_from_file_location(
+    "platform_db", PLATFORM / "v2" / "数据层.py")
+DB = importlib.util.module_from_spec(_spec_db)
+_spec_db.loader.exec_module(DB)
 
 
 _spec2 = importlib.util.spec_from_file_location("engine_adapter", ENGINE_DIR / "引擎适配.py")
@@ -1163,9 +1274,21 @@ def _new_episode(pl, project, code, title, story):
                      "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
     d["audio_master"] = {}
     d["assets"] = d.get("assets") or {}
-    out = project_dir(project) / "01-剧本" / f"{code}.episode.json"
+    # 新布局：项目/<项目>/<集号>/01-剧本/<集号>.episode.json
+    ep_dir = project_dir(project) / code
+    out = ep_dir / "01-剧本" / f"{code}.episode.json"
     out.parent.mkdir(parents=True, exist_ok=True)
+    for sub in ("03-分镜/stills/out", f"04-音频/{code}", "05-成片"):
+        (ep_dir / sub).mkdir(parents=True, exist_ok=True)
+    d["episode"].update({"project": project, "code": code,
+                         "ep_no": len(src) + 1})
     out.write_text(_json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    # 回读校验：写完必须能读回来，且项目/集号对得上
+    back = load_json(out, {}) or {}
+    be = back.get("episode") or {}
+    if not back or be.get("project") != project or be.get("code") != code:
+        raise RuntimeError(f"回读校验失败：{out}（project={be.get('project')} "
+                           f"code={be.get('code')}）")
     return {"ok": True, "project": project, "episode": code,
             "file": str(out.relative_to(ROOT))}
 

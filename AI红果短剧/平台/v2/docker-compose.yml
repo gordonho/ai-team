@@ -88,6 +88,8 @@ services:
       - ../../项目:/app/项目
       - ../../03-分镜:/app/03-分镜
       - ../../04-音频:/app/04-音频
+      # 项目目录（含每个项目的各集资产）
+      - ../../项目:/app/项目
       - /Users/gordon/.artifacts/ai-team/05-成片:/app/05-成片
     extra_hosts:
       - "host.docker.internal:host-gateway"

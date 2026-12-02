@@ -219,11 +219,19 @@ def delete_project(pid):
 # ---------- 业务：分集 ----------
 
 def list_episodes(pid):
+    """项目下的集（按集号排）。"""
     return query("SELECT * FROM episodes WHERE project_id=%s ORDER BY ep_no", (pid,))
 
 
 def get_episode(eid):
     return query_one("SELECT * FROM episodes WHERE id=%s", (eid,))
+
+
+def count_episodes(project_id):
+    """项目下已有多少集。加新集时算 ep_no 用。"""
+    row = query_one("SELECT COUNT(*) AS n FROM episodes WHERE project_id=%s",
+                    (project_id,))
+    return int(row["n"]) if row else 0
 
 
 def upsert_episode(pid, ep_no, episode_json_path, code="", title="",

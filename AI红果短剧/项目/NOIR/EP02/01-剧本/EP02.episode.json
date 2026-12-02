@@ -7,7 +7,11 @@
   "paywall_episode": null,
   "ai_disclosure": true,
   "hook_3s": "三年前，我亲眼看着丈夫从这栋楼顶坠落；今天，我坐进了他隔壁的工位。",
-  "cliffhanger": "相拥的下一秒，她手机亮起匿名短信：“合同还有第二份，被保险人是沈墨白。”"
+  "cliffhanger": "相拥的下一秒，她手机亮起匿名短信：“合同还有第二份，被保险人是沈墨白。”",
+  "project": "NOIR",
+  "series_title": "死后三天的签名",
+  "code": "EP02",
+  "ep_no": 2
  },
  "spec": {
   "fps": 25,
@@ -32,9 +36,9 @@
      "释然"
     ],
     "id": "女主",
-    "reference_image": "项目/EP02/03-分镜/stills/out/CHAR-女主.png",
+    "reference_image": "项目/NOIR/EP02/03-分镜/stills/out/CHAR-女主.png",
     "reference_images": [
-     "项目/EP02/03-分镜/stills/out/CHAR-女主.png"
+     "项目/NOIR/EP02/03-分镜/stills/out/CHAR-女主.png"
     ],
     "voice_id": "serena",
     "voice_emotions": [
@@ -135,7 +139,7 @@
    "voice": {
     "character_id": "女主",
     "emotion": "压抑、颤抖",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句2.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜1句2.wav",
     "audio_duration_sec": 4.48
    },
    "video": {
@@ -166,7 +170,7 @@
    "voice": {
     "character_id": "对手",
     "emotion": "试探、温和压迫",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句3.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜1句3.wav",
     "audio_duration_sec": 2.56
    },
    "video": {
@@ -197,7 +201,7 @@
    "voice": {
     "character_id": "女主",
     "emotion": "强装镇定",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句4.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜1句4.wav",
     "audio_duration_sec": 2.0
    },
    "video": {
@@ -290,7 +294,7 @@
    "voice": {
     "character_id": "女主",
     "emotion": "冷静、笃定",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句7.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜2句7.wav",
     "audio_duration_sec": 2.96
    },
    "video": {
@@ -352,7 +356,7 @@
    "voice": {
     "character_id": "女主",
     "emotion": "疑惑、警觉",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句9.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜2句9.wav",
     "audio_duration_sec": 3.2
    },
    "video": {
@@ -383,7 +387,7 @@
    "voice": {
     "character_id": "女主",
     "emotion": "震惊、怒意上涌",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句10.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜2句10.wav",
     "audio_duration_sec": 4.8
    },
    "video": {
@@ -445,7 +449,7 @@
    "voice": {
     "character_id": "女主",
     "emotion": "低声祈祷",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句12.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜3句12.wav",
     "audio_duration_sec": 2.66
    },
    "video": {
@@ -476,7 +480,7 @@
    "voice": {
     "character_id": "对手",
     "emotion": "平静、致命",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句13.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜3句13.wav",
     "audio_duration_sec": 2.08
    },
    "video": {
@@ -507,7 +511,7 @@
    "voice": {
     "character_id": "女主",
     "emotion": "僵住、呼吸停滞",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句14.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜3句14.wav",
     "audio_duration_sec": 0.72
    },
    "video": {
@@ -569,7 +573,7 @@
    "voice": {
     "character_id": "对手",
     "emotion": "意味深长、威胁",
-    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句16.wav",
+    "tts_file": "项目/NOIR/EP02/04-音频/EP02/EP02-镜3句16.wav",
     "audio_duration_sec": 3.84
    },
    "video": {
@@ -590,7 +594,7 @@
   }
  ],
  "audio_master": {
-  "file": "项目/EP02/04-音频/EP02/EP02_音轨.wav",
+  "file": "项目/NOIR/EP02/04-音频/EP02/EP02_音轨.wav",
   "frames": 729,
   "seconds": 30.38,
   "max_offset_ms": 0.0
