@@ -1,0 +1,47 @@
+{
+ "_meta": {
+  "title": "静帧规整 1080×1920",
+  "stage": "出图",
+  "note": "把任意静帧裁切缩放到竖屏交付尺寸。用于把 Phosphene 出的 720p 静帧统一到 1080×1920，不涉及模型推理。",
+  "enabled": true
+ },
+ "1": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "载入静帧"
+  },
+  "inputs": {
+   "image": "STILL-01_v1.png",
+   "upload": "image"
+  }
+ },
+ "2": {
+  "class_type": "ImageScale",
+  "_meta": {
+   "title": "缩放裁切"
+  },
+  "inputs": {
+   "image": [
+    "1",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "width": 1080,
+   "height": 1920,
+   "crop": "center"
+  }
+ },
+ "3": {
+  "class_type": "SaveImage",
+  "_meta": {
+   "title": "保存"
+  },
+  "inputs": {
+   "images": [
+    "2",
+    0
+   ],
+   "filename_prefix": "AI红果短剧/规整"
+  }
+ }
+}

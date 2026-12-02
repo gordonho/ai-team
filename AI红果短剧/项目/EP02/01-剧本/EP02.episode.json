@@ -647,6 +647,7 @@
  "pipeline": {
   "created_by": "human:ican",
   "stages_done": [
+   "assets",
    "audio_master",
    "characters",
    "create",
@@ -654,7 +655,7 @@
    "shots",
    "voice"
   ],
-  "updated": "2026-12-02 11:50:00",
+  "updated": "2026-12-02 11:56:17",
   "llm_usage": {
    "prompt_tokens": 331,
    "completion_tokens": 3027,

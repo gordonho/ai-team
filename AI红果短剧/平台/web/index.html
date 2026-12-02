@@ -8,17 +8,11 @@
 </head>
 <body>
 
-<!-- 顶栏 -->
+<!-- ================= 顶栏 ================= -->
 <header class="top">
   <div class="top-l">
-    <div class="ep-badge" id="epBadge">EP01</div>
-    <!-- 多项目切换：下拉来自 /api/projects（扫 项目/<code>/ 与 平台/01-剧本/） -->
-    <select class="ep-switch" id="epSwitch" title="切换短剧项目"></select>
-    <div class="ep-meta">
-      <div class="ep-title" id="epTitle">第一集</div>
-      <div class="ep-sub" id="epSub">—</div>
-    </div>
-    <div class="card-badge" title="要素卡">要素卡 <b id="cardVer">v0.72</b></div>
+    <button class="home" id="btnHome" title="回到项目列表">⌂ 项目</button>
+    <div class="crumb" id="crumb">全部项目</div>
   </div>
   <div class="top-r">
     <span class="eng" id="engPhos"><i></i>Phosphene</span>
@@ -27,141 +21,194 @@
   </div>
 </header>
 
-<!-- 一级导航（照 ref2/ref3） -->
-<nav class="nav1" id="nav1">
-  <button class="n1 active" data-p="script">剧本</button>
-  <button class="n1" data-p="storyboard">分镜</button>
-  <button class="n1" data-p="assets">出图</button>
-  <button class="n1" data-p="segments">段落</button>
-  <button class="n1" data-p="voice">配音</button>
-  <button class="n1" data-p="characters">角色</button>
-  <button class="n1" data-p="art">美术</button>
-  <button class="n1" data-p="acceptance">验收</button>
-  <button class="n1" data-p="delivery">发布</button>
-</nav>
+<!-- ================= 视图 A：项目列表 ================= -->
+<section class="view active" id="v-projects">
+  <div class="vhead">
+    <h1>短剧项目</h1>
+    <span class="stat" id="projStat">—</span>
+    <div class="spacer"></div>
+    <input class="search" id="projSearch" placeholder="搜索项目…">
+    <button class="btn primary" id="btnNewProject">+ 新建项目</button>
+  </div>
+  <div class="proj-grid" id="projGrid"></div>
+  <div class="empty" id="projEmpty" hidden>还没有项目。点右上角「新建项目」开始。</div>
+</section>
 
-<!-- 二级导航（照 ref3：家谱/大纲/角色/美术/分集） -->
-<nav class="nav2" id="nav2">
-  <button class="n2 active" data-s="outline">大纲</button>
-  <button class="n2" data-s="roles">角色</button>
-  <button class="n2" data-s="art">美术</button>
-  <button class="n2" data-s="episodes">分集</button>
-</nav>
+<!-- ================= 视图 B：项目内剧集 ================= -->
+<section class="view" id="v-episodes">
+  <div class="vhead">
+    <button class="btn ghost" id="btnBackProj">← 项目</button>
+    <h1 id="epProjTitle">—</h1>
+    <span class="stat" id="epProjMeta"></span>
+    <div class="spacer"></div>
+    <button class="btn primary" id="btnNewEpisode">+ 新建剧集</button>
+  </div>
+  <div class="ep-grid" id="epGrid"></div>
+</section>
 
-<main>
-  <!-- ========== 剧本页 ========== -->
-  <section class="page active" id="p-script">
-    <div class="toolbar">
-      <label class="fld">
-        <span>写作模型</span>
-        <select id="modelSel"></select>
-      </label>
-      <label class="fld">
-        <span>时长版本</span>
-        <select id="durSel"></select>
-      </label>
-      <button class="btn primary" id="btnGenScript">生成这集台词</button>
-      <button class="btn ghost" id="btnSync">同步事实源</button>
+<!-- ================= 视图 C：剧集工作台 ================= -->
+<section class="view" id="v-work">
+  <div class="vhead work">
+    <button class="btn ghost" id="btnBackEps">← 剧集</button>
+    <h1 id="workTitle">—</h1>
+    <span class="stat" id="workMeta"></span>
+    <div class="spacer"></div>
+    <span class="stat-ok" id="workStage"></span>
+  </div>
+
+  <nav class="nav1" id="nav1">
+    <button class="n1 active" data-p="script">剧本</button>
+    <button class="n1" data-p="storyboard">分镜</button>
+    <button class="n1" data-p="assets">出图</button>
+    <button class="n1" data-p="segments">段落</button>
+    <button class="n1" data-p="voice">配音</button>
+    <button class="n1" data-p="characters">角色</button>
+    <button class="n1" data-p="art">美术</button>
+    <button class="n1" data-p="comfy">工作流</button>
+    <button class="n1" data-p="acceptance">验收</button>
+    <button class="n1" data-p="delivery">发布</button>
+  </nav>
+
+  <!-- 二级导航：只在剧本页出现 -->
+  <nav class="nav2" id="nav2">
+    <button class="n2 active" data-s="outline">大纲</button>
+    <button class="n2" data-s="roles">角色</button>
+    <button class="n2" data-s="art">美术</button>
+    <button class="n2" data-s="episodes">分集</button>
+  </nav>
+
+  <main>
+    <!-- ========== 剧本 ========== -->
+    <section class="page active" id="p-script">
+      <div class="pform" id="form-script"></div>
+      <div class="sub active" id="sub-outline">
+        <div class="panel"><h3>本集大纲</h3><div id="outlineBox"></div></div>
+        <div class="panel"><h3>梗概与钩子（可直接改，改完点保存）</h3><div id="outlineEdit"></div></div>
+      </div>
+      <div class="sub" id="sub-roles">
+        <div class="panel"><h3>角色（剧本视角）</h3><div id="scriptRoles"></div></div>
+      </div>
+      <div class="sub" id="sub-art">
+        <div class="panel"><h3>美术设定</h3><div id="scriptArt"></div></div>
+      </div>
+      <div class="sub" id="sub-episodes">
+        <div class="panel"><h3>本项目的剧集</h3><div id="scriptEps"></div></div>
+      </div>
+      <div id="scriptBody"></div>
+    </section>
+
+    <!-- ========== 分镜 ========== -->
+    <section class="page" id="p-storyboard">
+      <div class="pform" id="form-storyboard"></div>
+      <div class="progress-strip" id="sbProg"></div>
+      <div class="grid" id="sbGrid"></div>
+    </section>
+
+    <!-- ========== 出图 ========== -->
+    <section class="page" id="p-assets">
+      <div class="pform" id="form-assets"></div>
+      <h2 class="sec">静帧资产 <span class="stat" id="stillStat"></span></h2>
+      <div class="grid stills" id="stillGrid"></div>
+      <h2 class="sec">音频资产 <span class="stat" id="wavStat"></span></h2>
+      <div id="wavTable"></div>
+    </section>
+
+    <!-- ========== 段落 ========== -->
+    <section class="page" id="p-segments">
+      <div class="toolbar"><h2 class="tb-title">执行段落（帧级）</h2>
+        <div class="spacer"></div><span class="stat" id="segStat"></span></div>
+      <div class="timeline" id="tl"></div>
+      <div class="legend" id="tlLegend"></div>
+      <div id="segBody"></div>
+    </section>
+
+    <!-- ========== 配音 ========== -->
+    <section class="page" id="p-voice">
+      <div class="pform" id="form-voice"></div>
+      <div class="panel"><h3>TTS 引擎</h3><div class="kv" id="ttsBox"></div></div>
+      <div class="panel"><h3>音轨母版</h3><div class="kv" id="masterBox"></div></div>
+      <div id="voiceBox"></div>
+    </section>
+
+    <!-- ========== 角色 ========== -->
+    <section class="page" id="p-characters">
+      <div class="pform" id="form-characters"></div>
+      <div id="charBox"></div>
+    </section>
+
+    <!-- ========== 美术 ========== -->
+    <section class="page" id="p-art">
+      <div class="pform" id="form-art"></div>
+      <div id="artBox"></div>
+    </section>
+
+    <!-- ========== 工作流（ComfyUI） ========== -->
+    <section class="page" id="p-comfy">
+      <div class="toolbar">
+        <h2 class="tb-title">工作流 · ComfyUI</h2>
+        <div class="spacer"></div>
+        <span class="stat" id="comfyStat"></span>
+        <button class="btn ghost" id="btnComfyReload">刷新</button>
+      </div>
+      <div class="panel"><h3>引擎</h3><div class="kv" id="comfyEng"></div></div>
+      <div class="two">
+        <div class="panel">
+          <h3>工作流模板</h3>
+          <div id="wfList"></div>
+        </div>
+        <div class="panel">
+          <h3 id="wfTitle">选一个工作流</h3>
+          <div id="wfMeta" class="note"></div>
+          <div id="wfGraph" class="graph"></div>
+          <div id="wfParams"></div>
+          <div class="toolbar" style="margin-top:10px">
+            <button class="btn primary" id="btnWfRun">提交到 ComfyUI</button>
+            <span class="stat" id="wfRunStat"></span>
+          </div>
+        </div>
+      </div>
+      <div class="panel"><h3>运行记录</h3><div id="comfyHist"></div></div>
+    </section>
+
+    <!-- ========== 验收 ========== -->
+    <section class="page" id="p-acceptance">
+      <div class="pform" id="form-acceptance"></div>
+      <div class="panel"><h3>验收项</h3><div id="accChecks"></div></div>
+      <div class="panel"><h3>成片版本</h3><div id="accFilms"></div></div>
+    </section>
+
+    <!-- ========== 发布 ========== -->
+    <section class="page" id="p-delivery">
+      <div class="pform" id="form-delivery"></div>
+      <div class="two">
+        <div class="panel"><h3>成片版本</h3><div id="filmList"></div></div>
+        <div class="panel"><h3>交付规格</h3><div class="kv" id="delivBox"></div></div>
+      </div>
+      <div class="panel"><h3>缺口清单</h3><div id="delivGaps"></div></div>
+    </section>
+  </main>
+</section>
+
+<!-- ================= 新建弹窗 ================= -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-head"><span id="modalTitle">新建</span>
+      <button class="x" id="modalClose">×</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot">
+      <span class="stat" id="modalStat"></span>
       <div class="spacer"></div>
-      <span class="stat-ok" id="scriptStat">完成</span>
-      <span class="stat-warn" id="scriptWarn"></span>
+      <button class="btn ghost" id="modalCancel">取消</button>
+      <button class="btn primary" id="modalOk">创建</button>
     </div>
+  </div>
+</div>
 
-    <div class="progress-strip" id="scriptProgress"></div>
-
-    <div id="scriptBody"></div>
-  </section>
-
-  <!-- ========== 分镜页 ========== -->
-  <section class="page" id="p-storyboard">
-    <div class="toolbar">
-      <div class="progress-strip inline" id="sbProgress"></div>
-      <div class="spacer"></div>
-      <button class="btn primary" id="btnPipeline">生成流水线</button>
-      <button class="btn ghost" id="btnRender">渲染未完成段</button>
-      <button class="btn ghost" id="btnConcat">拼接成片</button>
-    </div>
-    <div class="param-row" id="sbParams"></div>
-    <div class="grid" id="sbGrid"></div>
-  </section>
-
-  <!-- ========== 出图页 ========== -->
-  <section class="page" id="p-assets">
-    <div class="toolbar">
-      <h2 class="tb-title">出图资产</h2>
-      <span class="stat" id="assetStat"></span>
-    </div>
-    <div class="grid stills" id="stillGrid"></div>
-    <h2 class="sec">音频资产</h2>
-    <div id="wavTable"></div>
-  </section>
-
-  <!-- ========== 段落页 ========== -->
-  <section class="page" id="p-segments">
-    <div class="toolbar">
-      <h2 class="tb-title">执行段落（帧级）</h2>
-      <div class="spacer"></div>
-      <span class="stat" id="segStat"></span>
-    </div>
-    <div class="timeline" id="tl"></div>
-    <div class="legend" id="tlLegend"></div>
-    <div id="segTable"></div>
-  </section>
-
-  <!-- ========== 配音页 ========== -->
-  <section class="page" id="p-voice">
-    <div class="toolbar">
-      <h2 class="tb-title">配音 · 台词音频台账</h2>
-      <div class="spacer"></div>
-      <span class="stat" id="voiceStat"></span>
-    </div>
-    <div class="panel"><h3>TTS 引擎</h3><div class="kv" id="ttsBox"></div></div>
-    <div id="voiceTable"></div>
-  </section>
-
-  <!-- ========== 角色页 ========== -->
-  <section class="page" id="p-characters">
-    <div class="toolbar"><h2 class="tb-title">角色</h2></div>
-    <div id="charBox"></div>
-  </section>
-
-  <!-- ========== 美术页 ========== -->
-  <section class="page" id="p-art">
-    <div class="toolbar"><h2 class="tb-title">美术 · 场景与风格</h2></div>
-    <div id="artBox"></div>
-  </section>
-
-  <!-- ========== 验收页 ========== -->
-  <section class="page" id="p-acceptance">
-    <div class="toolbar">
-      <h2 class="tb-title">验收 · 交付硬校验</h2>
-      <div class="spacer"></div>
-      <span class="stat" id="accStat"></span>
-    </div>
-    <div class="panel"><h3>验收项</h3><div id="accChecks"></div></div>
-    <div class="panel"><h3>成片版本</h3><div id="accFilms"></div></div>
-  </section>
-
-  <!-- ========== 发布页 ========== -->
-  <section class="page" id="p-delivery">
-    <div class="toolbar">
-      <h2 class="tb-title">发布 · 成片与交付</h2>
-      <div class="spacer"></div>
-      <button class="btn primary" id="btnVerify">自动验收</button>
-    </div>
-    <div class="two">
-      <div class="panel"><h3>成片版本</h3><div id="filmList"></div></div>
-      <div class="panel"><h3>交付规格</h3><div class="kv" id="delivBox"></div></div>
-    </div>
-    <div class="panel"><h3>缺口清单</h3><div id="delivGaps"></div></div>
-  </section>
-</main>
-
-<!-- 动作日志抽屉 -->
+<!-- ================= 动作日志抽屉 ================= -->
 <div class="drawer" id="drawer">
   <div class="drawer-head">
     <span id="drawerTitle">执行中</span>
-    <button class="x" onclick="closeDrawer()">×</button>
+    <button class="x" id="drawerClose">×</button>
   </div>
   <pre id="drawerLog"></pre>
 </div>

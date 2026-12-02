@@ -26,6 +26,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -46,104 +47,170 @@ PY = CFG.PY
 EP_NAME = CFG.EP_NAME
 FPS = CFG.FPS
 
-# ---------------- 多项目 ----------------
-# 布局有两种：
-#   EP01（旧）—— 扁平：平台/01-剧本/EP01.episode.json、03-分镜/EP01-镜头表.json
-#   EP02+（新）—— 每项目独立：项目/<code>/01-剧本/<code>.episode.json
-# 统一成按 code 解析，EP01 走特例回退。多项目切换 = 改这几个全局。
+# ---------------- 项目 / 剧集（两级） ----------------
+# 项目 = 项目/<项目名>/ 目录；剧集 = 该项目 01-剧本/<集名>.episode.json
+# 兼容旧的扁平布局：平台/01-剧本/EP01.episode.json → 视作项目 EP01 的唯一一集
 PROJECTS_DIR = ROOT / "项目"
+CURRENT = {"project": None, "episode": None}
 
 
-def _proj_dir(code):
-    return PROJECTS_DIR / code
+def project_dir(name=None):
+    return PROJECTS_DIR / (name or CURRENT["project"] or "")
 
 
-def ep_json_path(code=None):
-    code = code or EP_NAME
-    p = _proj_dir(code) / "01-剧本" / f"{code}.episode.json"
-    if p.exists():
-        return p
-    return EP_DIR / f"{code}.episode.json"
+def _ep_title(ep):
+    return ((ep or {}).get("episode") or {}).get("title") or ""
 
 
-def shot_table_path(code=None):
-    code = code or EP_NAME
-    p = _proj_dir(code) / "03-分镜" / f"{code}-镜头表.json"
-    if p.exists():
-        return p
-    return CFG.shot_table_path(code)
+def _ep_row(code, ep, layout):
+    """一集的摘要行（列表/卡片用）。"""
+    shots = (ep or {}).get("shots") or []
+    frames = sum(int(s.get("duration_sec") or 0) * 24 for s in shots)
+    rendered = sum(1 for s in shots
+                   if ((s.get("video") or {}).get("clip_file")))
+    return {"code": code, "title": _ep_title(ep), "layout": layout,
+            "shots": len(shots), "seconds": round(frames / 24.0, 2),
+            "rendered": rendered,
+            "stage": ((ep or {}).get("pipeline") or {}).get("stages_done") or []}
 
 
-def stills_dir(code=None):
-    code = code or EP_NAME
-    p = _proj_dir(code) / "03-分镜" / "stills" / "out"
-    if p.exists():
-        return p
-    return CFG.STILLS_DIR
-
-
-def audio_dir(code=None):
-    code = code or EP_NAME
-    p = _proj_dir(code) / "04-音频" / code
-    if p.exists():
-        return p
-    return CFG.audio_dir(code)
-
-
-def out_dir(code=None):
-    code = code or EP_NAME
-    p = _proj_dir(code) / "05-成片"
-    if p.exists():
-        return p
-    return CFG.OUT_DIR
+def list_episodes(proj=None):
+    """某项目下的所有剧集。"""
+    proj = proj or CURRENT["project"]
+    eps = []
+    d = project_dir(proj) / "01-剧本"
+    if d.exists():
+        for f in sorted(d.glob("*.episode.json")):
+            eps.append(_ep_row(f.name.replace(".episode.json", ""),
+                               load_json(f, {}), "project"))
+    if not eps and EP_DIR.exists():
+        for f in sorted(EP_DIR.glob("*.episode.json")):
+            eps.append(_ep_row(f.name.replace(".episode.json", ""),
+                               load_json(f, {}), "flat"))
+    return eps
 
 
 def list_projects():
-    """扫出所有可用项目（目录里有 episode.json 就算一个）。"""
+    """所有项目（含各自的剧集）。"""
     out = []
-    for d in sorted(PROJECTS_DIR.glob("*")) if PROJECTS_DIR.exists() else []:
-        code = d.name
-        ep = load_json(ep_json_path(code), {}) or {}
-        meta = ep.get("episode") or {}
-        out.append({
-            "code": code,
-            "title": meta.get("title") or code,
-            "episodes": meta.get("total_episodes"),
-            "layout": "project" if (d / "01-剧本").exists() else "flat",
-            "shots": len(ep.get("shots") or []),
-        })
-    if EP_DIR.exists():
-        for f in sorted(EP_DIR.glob("*.episode.json")):
-            code = f.name.replace(".episode.json", "")
-            if any(x["code"] == code for x in out):
+    if PROJECTS_DIR.exists():
+        for d in sorted(PROJECTS_DIR.iterdir()):
+            if not d.is_dir():
                 continue
-            ep = load_json(f, {}) or {}
-            meta = ep.get("episode") or {}
-            out.append({"code": code, "title": meta.get("title") or code,
-                        "episodes": meta.get("total_episodes"), "layout": "flat",
-                        "shots": len(ep.get("shots") or [])})
+            eps = list_episodes(d.name)
+            if not eps:
+                continue
+            meta = {}
+            f0 = d / "01-剧本" / f"{eps[0]['code']}.episode.json"
+            if f0.exists():
+                meta = (load_json(f0, {}) or {}).get("episode") or {}
+            out.append({"project": d.name,
+                        "title": meta.get("title") or d.name,
+                        "episodes": eps,
+                        "episode_count": len(eps)})
+    if EP_DIR.exists():
+        flat = [_ep_row(f.name.replace(".episode.json", ""), load_json(f, {}), "flat")
+                for f in sorted(EP_DIR.glob("*.episode.json"))]
+        for row in flat:
+            if any(p0["project"] == row["code"] for p0 in out):
+                continue
+            out.append({"project": row["code"], "title": row["title"] or row["code"],
+                        "episodes": [row], "episode_count": 1})
     return out
 
 
-# 当前项目的路径全局（switch_ep 会改它们）
+def ep_json_path(code=None, proj=None):
+    """某一集的 episode.json。项目优先，其次旧的「项目名即集名」，最后扁平。"""
+    code = code or CURRENT["episode"] or EP_NAME
+    proj = proj or CURRENT["project"]
+    cands = []
+    if proj:
+        cands.append(project_dir(proj) / "01-剧本" / f"{code}.episode.json")
+    cands.append(PROJECTS_DIR / code / "01-剧本" / f"{code}.episode.json")
+    for c in cands:
+        if c.exists():
+            return c
+    return EP_DIR / f"{code}.episode.json"
+
+
+def shot_table_path(code=None, proj=None):
+    code = code or CURRENT["episode"] or EP_NAME
+    proj = proj or CURRENT["project"]
+    cands = []
+    if proj:
+        cands.append(project_dir(proj) / "03-分镜" / f"{code}-镜头表.json")
+    cands.append(PROJECTS_DIR / code / "03-分镜" / f"{code}-镜头表.json")
+    for c in cands:
+        if c.exists():
+            return c
+    return CFG.shot_table_path(code)
+
+
+def _proj_sub(code, sub):
+    """项目内的子目录；退回旧的「项目名即集名」目录。"""
+    proj = CURRENT["project"]
+    if proj:
+        d = project_dir(proj) / sub
+        if d.exists():
+            return d
+        return d
+    return PROJECTS_DIR / code / sub
+
+
+def stills_dir(code=None):
+    code = code or CURRENT["episode"] or EP_NAME
+    d = _proj_sub(code, "03-分镜/stills/out")
+    if d.exists():
+        return d
+    legacy = PROJECTS_DIR / code / "03-分镜" / "stills" / "out"
+    return legacy if legacy.exists() else CFG.STILLS_DIR
+
+
+def audio_dir(code=None):
+    code = code or CURRENT["episode"] or EP_NAME
+    d = _proj_sub(code, f"04-音频/{code}")
+    if d.exists():
+        return d
+    legacy = PROJECTS_DIR / code / "04-音频" / code
+    return legacy if legacy.exists() else CFG.audio_dir(code)
+
+
+def out_dir(code=None):
+    code = code or CURRENT["episode"] or EP_NAME
+    d = _proj_sub(code, "05-成片")
+    if d.exists():
+        return d
+    legacy = PROJECTS_DIR / code / "05-成片"
+    return legacy if legacy.exists() else CFG.OUT_DIR
+
+
+# 当前项目的路径全局（select 会改它们）
 SHOT_TABLE = shot_table_path(EP_NAME)
 STILLS = stills_dir(EP_NAME)
 AUDIO_DIR = audio_dir(EP_NAME)
 OUT_DIR = out_dir(EP_NAME)
 
 
-def switch_ep(code):
-    """切换当前项目。返回切换后的基本信息。"""
+def select(project, episode):
+    """选项目 + 剧集，切当前上下文。"""
     global EP_NAME, SHOT_TABLE, STILLS, AUDIO_DIR, OUT_DIR
-    p = ep_json_path(code)
-    if not p.exists():
-        raise FileNotFoundError(f"没有 {code}")
-    EP_NAME = code
-    SHOT_TABLE = shot_table_path(code)
-    STILLS = stills_dir(code)
-    AUDIO_DIR = audio_dir(code)
-    OUT_DIR = out_dir(code)
-    return {"code": code, "title": (episode().get("episode") or {}).get("title") or code}
+    pth = ep_json_path(episode, project)
+    if not pth.exists():
+        raise FileNotFoundError(f"没有 {project}/{episode}")
+    CURRENT["project"] = project
+    CURRENT["episode"] = episode
+    EP_NAME = episode
+    SHOT_TABLE = shot_table_path(episode, project)
+    STILLS = stills_dir(episode)
+    AUDIO_DIR = audio_dir(episode)
+    OUT_DIR = out_dir(episode)
+    return {"project": project, "episode": episode,
+            "title": _ep_title(load_json(pth, {}))}
+
+
+def switch_ep(code):
+    """老调用点兼容：只给集名时，项目名按集名猜。"""
+    return select(code, code)
 
 
 _spec2 = importlib.util.spec_from_file_location("engine_adapter", ENGINE_DIR / "引擎适配.py")
@@ -801,6 +868,37 @@ ACTION_LOCK = threading.Lock()
 ACTION_STATE = {"running": False, "action": "", "started": "", "log": [], "rc": None}
 
 
+def start_stage(project, episode, stage, params):
+    """后台跑一个阶段，日志进 ACTION_STATE（前端抽屉轮询同一份）。"""
+    with ACTION_LOCK:
+        if ACTION_STATE["running"]:
+            return False, f"已有动作在跑：{ACTION_STATE['action']}"
+        ACTION_STATE.update({"running": True,
+                             "action": f"{project}/{episode} · {stage}",
+                             "started": time.strftime("%H:%M:%S"),
+                             "log": [], "rc": None})
+
+    def worker():
+        rc = 0
+        try:
+            ACTION_STATE["log"].append(f"→ {stage}  {project}/{episode}")
+            if params:
+                ACTION_STATE["log"].append(f"  参数 {json.dumps(params, ensure_ascii=False)}")
+            r = run_stage(project, episode, stage, params)
+            ACTION_STATE["log"].append("✓ 完成：" +
+                                       json.dumps(r, ensure_ascii=False)[:1500])
+        except Exception as e:
+            rc = 1
+            ACTION_STATE["log"].append(f"✗ {type(e).__name__}: {e}")
+        finally:
+            with ACTION_LOCK:
+                ACTION_STATE["running"] = False
+                ACTION_STATE["rc"] = rc
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True, f"已启动 {stage}"
+
+
 def snapshot():
     with ACTION_LOCK:
         return {k: (list(v) if isinstance(v, list) else v) for k, v in ACTION_STATE.items()}
@@ -904,6 +1002,243 @@ def start_action(name, payload=None):
 
 # ---------------- HTTP ----------------
 
+# ================= 真实动作：直接调 v2 流水线 =================
+# 控制台与 v2 服务共用同一份 平台/ 代码与同一个 MySQL，所以这里就地 import
+# 流水线，不必绕 HTTP。懒加载：启动时不付这笔开销。
+_PL = [None]
+
+
+def pipeline():
+    if _PL[0] is None:
+        spec = importlib.util.spec_from_file_location(
+            "wf_pipeline", PLATFORM / "v2" / "流水线.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        _PL[0] = m
+    return _PL[0]
+
+
+STAGES = ["大纲", "拆镜头", "角色", "资产", "首帧", "配音",
+          "音轨母版", "渲染", "拼接", "验收", "交付"]
+
+# 每个阶段「真能收」的参数（只列底层函数真支持的，不做假表单）
+STAGE_PARAMS = {
+    "大纲": [{"key": "episodes", "label": "集数", "type": "number", "value": 10}],
+    "首帧": [{"key": "tier", "label": "档位", "type": "select",
+              "options": ["draft_3s", "draft_10s"], "value": "draft_3s"}],
+    "渲染": [{"key": "tier", "label": "档位", "type": "select",
+              "options": ["draft_10s", "draft_3s"], "value": "draft_10s"}],
+    "拼接": [{"key": "out_name", "label": "输出文件名", "type": "text",
+              "value": ""}],
+}
+
+
+def typo_safe(v):
+    return v if v in ("output", "input", "temp") else "output"
+
+
+def run_stage(project, episode, stage, params=None):
+    """按阶段名调流水线。params 只传该阶段真支持的参数，不塞假的。"""
+    pl = pipeline()
+    prm = params or {}
+    code = episode
+
+    def ti(k, d=None):
+        try:
+            return int(prm[k])
+        except Exception:
+            return d
+
+    if stage == "大纲":
+        return pl.stage_outline(code, episodes=ti("episodes"))
+    if stage == "拆镜头":
+        return pl.stage_shots(code)
+    if stage == "角色":
+        return pl.stage_characters(code)
+    if stage == "资产":
+        return pl.stage_assets(code)
+    if stage == "首帧":
+        return pl.stage_stills(code, tier=prm.get("tier") or "draft_3s")
+    if stage == "配音":
+        return pl.stage_voice(code)
+    if stage == "音轨母版":
+        return pl.stage_audio_master(code)
+    if stage == "渲染":
+        return pl.stage_render(code, tier=prm.get("tier") or "draft_10s")
+    if stage == "拼接":
+        return pl.stage_concat(code, out_name=prm.get("out_name") or None)
+    if stage == "验收":
+        return pl.stage_acceptance(code)
+    if stage == "交付":
+        return pl.stage_deliver(code)
+    if stage == "全流程":
+        return pl.stage_all(code, upto=prm.get("upto") or None)
+    raise ValueError(f"未知阶段 {stage}")
+
+
+def new_project(name, title, story, episodes=30, project=None):
+    """新建项目（或往已有项目里加一集）。"""
+    pl = pipeline()
+    code = (name or "").strip()
+    if not code:
+        raise ValueError("项目名不能为空")
+    if project and project != code:
+        # 在已有项目下新建一集：复用 spec，只写本集的 episode.json
+        return _new_episode(pl, project, code, title, story)
+    return pl.stage_create(code, title or code, story or "",
+                           actor="human:local",
+                           total_episodes=int(episodes or 30))
+
+
+def _new_episode(pl, project, code, title, story):
+    """在已有项目下加一集：继承项目的 spec，写自己的 episode.json。"""
+    import json as _json
+    src = list_episodes(project)
+    if not src:
+        raise ValueError(f"项目 {project} 没有可参照的剧集")
+    base = pl.read_json(ep_json_path(src[0]["code"], project)) or {}
+    d = _json.loads(_json.dumps(base, ensure_ascii=False))
+    d.setdefault("episode", {})
+    d["episode"].update({"id": code, "title": title or code,
+                         "synopsis": story or ""})
+    d["shots"] = []
+    d["pipeline"] = {"stages_done": ["create"],
+                     "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
+    d["audio_master"] = {}
+    d["assets"] = d.get("assets") or {}
+    out = project_dir(project) / "01-剧本" / f"{code}.episode.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(_json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"ok": True, "project": project, "episode": code,
+            "file": str(out.relative_to(ROOT))}
+
+
+# ================= ComfyUI =================
+WORKFLOW_DIR = PLATFORM / "工作流"
+COMFY = CFG.COMFY_API.rstrip("/")
+
+
+def _http_json(url, data=None, timeout=30, raw=False):
+    try:
+        body = None if data is None else json.dumps(data).encode()
+        req = urllib.request.Request(url, data=body,
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            b = r.read()
+            return b if raw else json.loads(b.decode() or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return {"__error__": f"HTTP{e.code}: {e.read().decode()[:300]}"}
+        except Exception:
+            return {"__error__": f"HTTP{e.code}"}
+    except Exception as e:
+        return {"__error__": f"{type(e).__name__}: {e}"}
+
+
+def _comfy_history_rows(h, limit=12):
+    rows = []
+    if not isinstance(h, dict):
+        return rows
+    for pid, rec in list(h.items())[-limit:]:
+        st = rec.get("status") or {}
+        outs = []
+        for nid, o in (rec.get("outputs") or {}).items():
+            for im in (o.get("images") or []):
+                outs.append({"node": nid, "filename": im.get("filename"),
+                             "subfolder": im.get("subfolder") or "",
+                             "type": im.get("type") or "output"})
+            for g in (o.get("gifs") or []) + (o.get("videos") or []):
+                outs.append({"node": nid, "filename": g.get("filename"),
+                             "subfolder": g.get("subfolder") or "",
+                             "type": g.get("type") or "output"})
+        rows.append({"prompt_id": pid,
+                     "status": st.get("status_str") or "",
+                     "completed": bool(st.get("completed")),
+                     "outputs": outs})
+    return rows
+
+
+def comfy_status():
+    st = _http_json(f"{COMFY}/system_stats", timeout=8)
+    if "__error__" in st:
+        return {"online": False, "api": COMFY, "error": st["__error__"],
+                "queue": {"running": 0, "pending": 0}, "history": [],
+                "devices": [], "version": None}
+    sysd = st.get("system") or {}
+    q = _http_json(f"{COMFY}/queue", timeout=8)
+    h = _http_json(f"{COMFY}/history?max_items=12", timeout=12)
+    return {
+        "online": True, "api": COMFY,
+        "version": sysd.get("comfyui_version"),
+        "python": sysd.get("python_version"),
+        "devices": [{"name": d.get("name"), "type": d.get("type"),
+                     "vram_total_mb": round((d.get("vram_total") or 0) / 1048576),
+                     "vram_free_mb": round((d.get("vram_free") or 0) / 1048576)}
+                    for d in (st.get("devices") or [])],
+        "queue": {"running": len(q.get("queue_running") or []),
+                  "pending": len(q.get("queue_pending") or [])},
+        "history": _comfy_history_rows(h),
+    }
+
+
+def list_workflows():
+    out = []
+    if WORKFLOW_DIR.exists():
+        for f in sorted(WORKFLOW_DIR.glob("*.json")):
+            wf = load_json(f, {}) or {}
+            meta = wf.get("_meta") or {}
+            nodes = [k for k in wf if not k.startswith("_")]
+            out.append({"name": f.stem, "title": meta.get("title") or f.stem,
+                        "note": meta.get("note") or "", "nodes": len(nodes),
+                        "enabled": meta.get("enabled", True),
+                        "stage": meta.get("stage") or ""})
+    return out
+
+
+def read_workflow(name):
+    f = WORKFLOW_DIR / f"{name}.json"
+    if not f.exists():
+        raise FileNotFoundError(f"没有工作流 {name}")
+    return load_json(f, {}) or {}
+
+
+def workflow_params(wf):
+    """抽出可调参数：API 格式里 inputs 为标量的项（链接是 list，跳过）。"""
+    rows = []
+    for nid, node in wf.items():
+        if nid.startswith("_") or not isinstance(node, dict):
+            continue
+        ct = node.get("class_type") or ""
+        ntitle = (node.get("_meta") or {}).get("title") or ct
+        for k, v in (node.get("inputs") or {}).items():
+            if isinstance(v, (dict, list)) or v is None:
+                continue
+            rows.append({"key": f"{nid}.{k}", "node": nid, "node_title": ntitle,
+                         "class_type": ct, "field": k,
+                         "value": v, "type": type(v).__name__})
+    return rows
+
+
+def comfy_submit(name, overrides):
+    wf = read_workflow(name)
+    prompt = {k: v for k, v in wf.items() if not k.startswith("_")}
+    for key, val in (overrides or {}).items():
+        if "." not in key:
+            continue
+        nid, field = key.split(".", 1)
+        node = prompt.get(nid)
+        if isinstance(node, dict) and isinstance(node.get("inputs"), dict):
+            node["inputs"][field] = val
+    r = _http_json(f"{COMFY}/prompt",
+                   {"prompt": prompt, "client_id": "ai-team-console"}, timeout=90)
+    if "__error__" in r:
+        return {"ok": False, "error": r["__error__"]}
+    if r.get("error"):
+        return {"ok": False, "error": str(r.get("error"))[:500],
+                "node_errors": r.get("node_errors")}
+    return {"ok": True, "prompt_id": r.get("prompt_id"), "number": r.get("number")}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -1003,15 +1338,58 @@ class Handler(BaseHTTPRequestHandler):
             state["modules_total"] = len(state["modules"])
             return self._send(200, state)
         if path == "/api/projects":
-            return self._send(200, {"projects": list_projects(), "current": EP_NAME})
+            return self._send(200, {"projects": list_projects(),
+                                    "current": dict(CURRENT)})
+
+        if path == "/api/episodes":
+            proj = (q.get("project") or [CURRENT["project"] or ""])[0]
+            try:
+                eps = list_episodes(proj) if proj else []
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+            return self._send(200, {"project": proj, "episodes": eps})
 
         if path == "/api/switch":
             code = (q.get("code") or [""])[0]
+            proj = (q.get("project") or [code])[0]
             try:
-                r = switch_ep(code)
+                r = select(proj, code)
             except FileNotFoundError as e:
                 return self._send(404, {"error": str(e)})
             return self._send(200, {"ok": True, **r})
+
+        if path == "/api/stages":
+            return self._send(200, {"stages": STAGES,
+                                    "params": STAGE_PARAMS})
+
+        if path == "/api/comfy/status":
+            return self._send(200, comfy_status())
+
+        if path == "/api/comfy/workflows":
+            return self._send(200, {"workflows": list_workflows(),
+                                    "dir": str(WORKFLOW_DIR)})
+
+        if path == "/api/comfy/workflow":
+            name = (q.get("name") or [""])[0]
+            try:
+                wf = read_workflow(name)
+            except FileNotFoundError as e:
+                return self._send(404, {"error": str(e)})
+            return self._send(200, {"name": name, "workflow": wf,
+                                    "params": workflow_params(wf),
+                                    "meta": wf.get("_meta") or {}})
+
+        if path == "/api/comfy/view":
+            fn = (q.get("filename") or [""])[0]
+            sub = (q.get("subfolder") or [""])[0]
+            typ = (q.get("type") or ["output"])[0]
+            u = (f"{COMFY}/view?filename={urllib.parse.quote(fn)}"
+                 f"&subfolder={urllib.parse.quote(sub)}&type={typo_safe(typ)}")
+            b = _http_json(u, timeout=30, raw=True)
+            if isinstance(b, dict) and "__error__" in b:
+                return self._send(404, {"error": b["__error__"]})
+            ctype = "image/png" if fn.lower().endswith(".png") else "image/jpeg"
+            return self._send(200, b, ctype)
 
         if path == "/api/script":
             return self._send(200, script_page())
@@ -1044,25 +1422,103 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
-        if path != "/api/action":
-            return self._send(404, {"error": "not found"})
-        # 动作名只从 JSON body 里取。原先还拿 URL 尾段当兜底
-        # （path.rsplit("/",1)[-1]），那个值是字面量 "action"，
-        # 并发提交时会覆盖掉 body 里的真动作名 → 跑成"未知动作"。
-        name = ""
         payload = {}
         try:
             n = int(self.headers.get("Content-Length") or 0)
             payload = json.loads(self.rfile.read(n) or b"{}")
-            name = payload.get("name") or ""
         except Exception:
-            pass
-        if not name:
-            return self._send(400, {"ok": False, "msg": "缺少 name 字段"})
-        ok, msg = start_action(name, payload)
-        return self._send(200 if ok else 409,
-                          json.dumps({"ok": ok, "msg": msg, "state": snapshot()},
-                                     ensure_ascii=False))
+            payload = {}
+
+        if path == "/api/episode/edit":
+            # 修剧本事实：梗概/标题/钩子/时长。写回 episode.json。
+            ep = episode()
+            for k in ("title", "synopsis", "hook_3s", "cliffhanger", "platform"):
+                if k in payload and payload[k] is not None:
+                    ep.setdefault("episode", {})[k] = payload[k]
+            if payload.get("target_seconds") is not None:
+                ep.setdefault("spec", {})["duration_sec"] = float(payload["target_seconds"])
+            if payload.get("total_episodes") is not None:
+                ep.setdefault("episode", {})["total_episodes"] = int(payload["total_episodes"])
+            pth = ep_json_path()
+            pth.write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
+            return self._send(200, {"ok": True, "saved": str(pth.relative_to(ROOT))})
+
+        if path == "/api/shot/edit":
+            # 修单个镜头：台词 / 画面提示词 / 时长。写回 episode.json。
+            key = str(payload.get("key") or "")
+            if not key:
+                return self._send(400, {"ok": False, "error": "缺 key"})
+            ep = episode()
+            hit = None
+            for sh_ in (ep.get("shots") or []):
+                if str(sh_.get("key")) == key:
+                    hit = sh_
+                    break
+            if hit is None:
+                return self._send(404, {"ok": False, "error": f"没有镜 {key}"})
+            if payload.get("text") is not None:
+                hit["text"] = payload["text"]
+            if payload.get("duration_sec") is not None:
+                hit["duration_sec"] = float(payload["duration_sec"])
+            if payload.get("prompt") is not None:
+                hit.setdefault("video", {})["prompt"] = payload["prompt"]
+            pth = ep_json_path()
+            pth.write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
+            return self._send(200, {"ok": True, "key": key})
+
+        if path == "/api/select":
+            try:
+                r = select(payload.get("project") or payload.get("code") or "",
+                           payload.get("episode") or payload.get("code") or "")
+            except FileNotFoundError as e:
+                return self._send(404, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r})
+
+        if path == "/api/project/new":
+            try:
+                r = new_project(payload.get("name"), payload.get("title"),
+                                payload.get("story"),
+                                payload.get("episodes") or 30,
+                                payload.get("project") or None)
+            except Exception as e:
+                return self._send(400, {"ok": False,
+                                        "error": f"{type(e).__name__}: {e}"})
+            return self._send(200, {"ok": True, "result": r,
+                                    "projects": list_projects()})
+
+        if path == "/api/stage":
+            stage = payload.get("stage") or ""
+            if stage not in STAGES and stage != "全流程":
+                return self._send(400, {"ok": False, "error": f"未知阶段 {stage}"})
+            proj = payload.get("project") or CURRENT["project"]
+            ep = payload.get("episode") or CURRENT["episode"]
+            if not ep:
+                return self._send(400, {"ok": False, "error": "没选剧集"})
+            ok, msg = start_stage(proj, ep, stage, payload.get("params") or {})
+            return self._send(200 if ok else 409,
+                              {"ok": ok, "msg": msg,
+                               "state": snapshot()})
+
+        if path == "/api/comfy/run":
+            try:
+                r = comfy_submit(payload.get("name") or "",
+                                 payload.get("params") or {})
+            except FileNotFoundError as e:
+                return self._send(404, {"ok": False, "error": str(e)})
+            return self._send(200 if r.get("ok") else 400, r)
+
+        if path == "/api/action":
+            # 老入口：动作名只从 body 取，别用 URL 尾段当兜底
+            # （那个值是字面量 "action"，并发时会覆盖真动作名）
+            name = payload.get("name") or ""
+            if not name:
+                return self._send(400, {"ok": False, "msg": "缺少 name 字段"})
+            ok, msg = start_action(name, payload)
+            return self._send(200 if ok else 409,
+                              json.dumps({"ok": ok, "msg": msg,
+                                          "state": snapshot()}, ensure_ascii=False))
+
+        return self._send(404, {"error": "not found"})
 
 
 def main():

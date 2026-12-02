@@ -1,439 +1,728 @@
-/* 短剧制作平台 —— 前端逻辑（无框架） */
+/* 短剧制作平台 —— 前端
+ * 三层结构：项目 → 剧集 → 工作台（十页 + 剧本页的四个二级视图）
+ * 所有动作都走服务端真实接口，前端不做任何假数据。
+ */
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const kb = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const kb = (n) => n < 1024 ? n + " B" : n < 1048576
+  ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
 
-const S = {};   // 各页数据缓存
+const S = { projects: [], cur: { project: null, episode: null }, page: "script",
+            sub: "outline", wfName: null, wf: null, modal: null };
 let pollTimer = null;
 
-/* ---------- API ---------- */
 async function api(p) {
   try { const r = await fetch(p); return await r.json(); }
   catch (e) { return { error: String(e) }; }
 }
+async function post(p, b) {
+  try {
+    const r = await fetch(p, { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) });
+    return await r.json();
+  } catch (e) { return { error: String(e) }; }
+}
+function showView(id) {
+  $$(".view").forEach((v) => v.classList.toggle("active", v.id === id));
+  window.scrollTo(0, 0);
+}
 
-/* ---------- 导航 ---------- */
-$("#nav1").addEventListener("click", (e) => {
-  const b = e.target.closest(".n1"); if (!b) return;
-  $$(".n1").forEach(x => x.classList.remove("active"));
-  b.classList.add("active");
-  $$(".page").forEach(p => p.classList.remove("active"));
-  $("#p-" + b.dataset.p).classList.add("active");
-  loadPage(b.dataset.p);
-});
-$("#nav2").addEventListener("click", (e) => {
-  const b = e.target.closest(".n2"); if (!b) return;
-  $$(".n2").forEach(x => x.classList.remove("active"));
-  b.classList.add("active");
-  renderScript();
-});
+/* ================= 表格helper ================= */
+function tbl(cols, rows, empty) {
+  if (!rows || !rows.length) return `<div class="empty">${esc(empty || "暂无数据")}</div>`;
+  return `<table><thead><tr>${cols.map((c) => `<th>${esc(c.h)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((r) => `<tr>${cols.map((c) =>
+      `<td class="${c.cls || ""}">${c.f ? c.f(r) : esc(r[c.k] ?? "—")}</td>`).join("")}</tr>`).join("")}
+    </tbody></table>`;
+}
 
-/* ---------- 顶栏 / 引擎状态 ---------- */
-function renderEngines(ov) {
-  const e = ov.engines || {};
-  const p = e.phosphene || {}, c = e.comfyui || {};
-  $("#epBadge").textContent = (ov.episode && ov.episode.id) || "EP01";
-  $("#epTitle").textContent = (ov.episode && ov.episode.title) || "";
-  const sp = ov.spec || {};
-  $("#epSub").textContent = `${sp.width || "?"}×${sp.height || "?"} · ${ov.stats.seconds || 0}s · ${ov.stats.segments || 0} 段`;
+/* ================= 视图 A：项目列表 ================= */
+async function loadProjects() {
+  const d = await api("/api/projects");
+  S.projects = d.projects || [];
+  renderProjects();
+}
+function renderProjects() {
+  const q = ($("#projSearch").value || "").trim().toLowerCase();
+  const list = S.projects.filter((p) =>
+    !q || (p.project + " " + (p.title || "")).toLowerCase().includes(q));
+  const eps = S.projects.reduce((a, p) => a + (p.episode_count || 0), 0);
+  $("#projStat").textContent = `${S.projects.length} 个项目 · ${eps} 集`;
+  $("#projEmpty").hidden = list.length > 0;
+  $("#projGrid").innerHTML = list.map((p) => {
+    const es = p.episodes || [];
+    const shots = es.reduce((a, e) => a + (e.shots || 0), 0);
+    const done = es.reduce((a, e) => a + (e.rendered || 0), 0);
+    return `<div class="pcard" data-proj="${esc(p.project)}">
+      <div class="pcard-top"><span class="pcode">${esc(p.project)}</span>
+        <span class="badge">${es.length} 集</span></div>
+      <div class="ptitle">${esc(p.title || p.project)}</div>
+      <div class="pmeta">${shots} 个镜头 · 已渲 ${done} 段</div>
+      <div class="pfoot">查看剧集 →</div>
+    </div>`;
+  }).join("");
+  $$("#projGrid .pcard").forEach((c) => c.onclick = () => openProject(c.dataset.proj));
+}
+
+/* ================= 视图 B：剧集 ================= */
+function openProject(name) {
+  S.cur.project = name;
+  $("#crumb").innerHTML = `<b>${esc(name)}</b>`;
+  renderEpisodes();
+  showView("v-episodes");
+}
+function renderEpisodes() {
+  const p = S.projects.find((x) => x.project === S.cur.project);
+  if (!p) { showView("v-projects"); return; }
+  $("#epProjTitle").textContent = p.title || p.project;
+  $("#epProjMeta").textContent = `${p.episode_count} 集`;
+  $("#epGrid").innerHTML = (p.episodes || []).map((e) => `
+    <div class="ecard" data-ep="${esc(e.code)}">
+      <div class="ecard-top"><span class="ecode">${esc(e.code)}</span>
+        <span class="badge ${e.rendered ? "ok" : ""}">${e.rendered || 0}/${e.shots || 0} 已渲</span></div>
+      <div class="etitle">${esc(e.title || e.code)}</div>
+      <div class="emeta">${e.shots || 0} 镜 · ${e.seconds || 0}s · ${(e.stage || []).length} 阶段完成</div>
+      <div class="pfoot">进入工作台 →</div>
+    </div>`).join("");
+  $$("#epGrid .ecard").forEach((c) => c.onclick = () => openEpisode(S.cur.project, c.dataset.ep));
+}
+
+/* ================= 视图 C：工作台 ================= */
+async function openEpisode(project, episode) {
+  const r = await post("/api/select", { project, episode });
+  if (!r.ok) { alert("打开失败：" + (r.error || "")); return; }
+  S.cur = { project, episode, title: r.title };
+  $("#crumb").innerHTML = `${esc(project)} / <b>${esc(episode)}</b>`;
+  $("#workTitle").textContent = `${episode} · ${r.title || ""}`;
+  showView("v-work");
+  await loadOverview();
+  await loadPage(S.page);
+}
+async function loadOverview() {
+  const ov = await api("/api/state");
+  if (ov.error) return;
+  const e = ov.engines || {}, p = e.phosphene || {}, c = e.comfyui || {};
   $("#engPhos").className = "eng " + (p.online ? "on" : "off");
   $("#engPhos").innerHTML = `<i></i>Phosphene ${p.online ? (p.running ? "渲染中" : "就绪") : "离线"}`;
   $("#engComfy").className = "eng " + (c.online ? "on" : "off");
   $("#engComfy").innerHTML = `<i></i>ComfyUI ${c.online ? "在线" : "未启动"}`;
-}
-setInterval(() => {
-  $("#clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
-}, 1000);
-
-/* ---------- 进度条组件（照 ref2） ---------- */
-function progressHTML(items) {
-  return Object.entries(items).map(([k, v]) => {
-    const ok = String(v).startsWith("V1") || /^\d+\/\d+$/.test(String(v));
-    const cls = ok ? "ok" : (String(v).includes("0.00") ? "warn" : "");
-    return `<span class="ps-item"><i class="ps-dot ${cls}"></i>${esc(k)} <b>${esc(v)}</b></span>`;
-  }).join("");
+  const st = ov.stats || {};
+  $("#workMeta").textContent =
+    `${st.segments || 0} 段 · ${st.total_frames || 0} 帧 · ${st.seconds || 0}s · 已渲 ${st.rendered || 0}`;
 }
 
-/* ================= 剧本页 ================= */
-async function renderScript() {
-  const d = S.script;
-  if (!d) return;
-  const sub = $(".n2.active")?.dataset.s || "outline";
+/* ================= 参数表单 ================= */
+const FORMS = {
+  script: {
+    fields: [
+      { k: "episodes", label: "规划总集数", type: "number", value: 10 },
+      { k: "model", label: "写作模型", type: "readonly", value: "deepseek-flash" },
+      { k: "engine", label: "渲染引擎", type: "readonly", value: "Phosphene H3" },
+    ],
+    btns: [
+      { stage: "大纲", label: "生成大纲", primary: true, map: { episodes: "episodes" } },
+      { stage: "拆镜头", label: "生成分镜", primary: true },
+      { stage: "角色", label: "生成角色卡" },
+    ],
+    note: "大纲 / 分镜 / 角色卡都由 DeepSeek 真实生成。生成后可在下面直接改梗概与钩子并保存。",
+  },
+  storyboard: {
+    fields: [{ k: "tier", label: "首帧档位", type: "select",
+               options: ["draft_3s", "draft_10s"], value: "draft_3s" }],
+    btns: [
+      { stage: "首帧", label: "生成场景首帧", primary: true, map: { tier: "tier" } },
+      { stage: "渲染", label: "渲染对白段", map: { tier: "tier" } },
+      { stage: "拼接", label: "拼接成片" },
+    ],
+    note: "首帧与渲染会真的进 Phosphene 队列（H3 单条 3 秒约 15 分钟），排期前先确认引擎空闲。",
+  },
+  assets: {
+    fields: [{ k: "tier", label: "静帧档位", type: "select",
+               options: ["draft_3s", "draft_10s"], value: "draft_3s" }],
+    btns: [
+      { stage: "资产", label: "生成定妆照", primary: true },
+      { stage: "首帧", label: "生成场景首帧", map: { tier: "tier" } },
+    ],
+    note: "定妆照走角色卡的外形描述；场景首帧按镜分组，同镜共用一张。",
+  },
+  voice: {
+    fields: [],
+    btns: [
+      { stage: "配音", label: "生成配音", primary: true },
+      { stage: "音轨母版", label: "合成音轨母版" },
+    ],
+    note: "音色取自角色卡（女主 serena / 对手 vivian…），由 Phosphene speech 出词。",
+  },
+  characters: {
+    fields: [],
+    btns: [{ stage: "角色", label: "生成 / 刷新角色卡", primary: true }],
+    note: "角色名来自镜头表；外形 / 性格 / 情绪由 DeepSeek 生成，定妆照引用在这里回填。",
+  },
+  art: {
+    fields: [],
+    btns: [],
+    note: "场景卡由剧本梗概与镜头文本推导，跟着「角色」阶段一起刷新。",
+  },
+  acceptance: {
+    fields: [],
+    btns: [{ stage: "验收", label: "自动验收", primary: true }],
+    note: "脚本读数是辅助，成片放行仍以人眼逐条看片为准。",
+  },
+  delivery: {
+    fields: [{ k: "out_name", label: "成片文件名（留空用默认）", type: "text", value: "" }],
+    btns: [{ stage: "交付", label: "登记交付", primary: true }],
+  },
+};
 
-  // 工具条
-  const ms = $("#modelSel");
-  if (!ms.options.length) {
-    ms.innerHTML = (d.models || []).map(m => `<option value="${esc(m.id)}">${esc(m.id)} · ${esc(m.provider)}</option>`).join("");
+function fieldHTML(x) {
+  if (x.type === "select") {
+    return `<label class="fld"><span>${esc(x.label)}</span><select data-f="${esc(x.k)}">${
+      x.options.map((o) => `<option value="${esc(o)}"${o === x.value ? " selected" : ""}>${esc(o)}</option>`).join("")
+    }</select></label>`;
   }
-  const ds = $("#durSel");
-  if (!ds.options.length) {
-    ds.innerHTML = (d.duration_versions || []).map(v => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("");
+  if (x.type === "readonly") {
+    return `<label class="fld"><span>${esc(x.label)}</span><input data-f="${esc(x.k)}" value="${esc(x.value || "")}" readonly></label>`;
   }
-  $("#scriptWarn").textContent = d.warnings ? `${d.warnings} 警告` : "";
-  $("#scriptStat").textContent = "完成";
-
-  // 进度
-  const segs = (await api("/api/segments")).segments || [];
-  const done = segs.filter(s => s._state === "done").length;
-  const need = segs.filter(s => s._state !== "static").length;
-  const am = d.episode ? (S.assets ? "" : "") : "";
-  $("#scriptProgress").innerHTML = progressHTML({
-    "画面": `${done}/${need}`, "音频": "V1.00", "配音": "V1.00", "镜头": `T${segs.length}`,
+  return `<label class="fld"><span>${esc(x.label)}</span>
+    <input data-f="${esc(x.k)}" type="${x.type || "text"}" value="${esc(x.value ?? "")}" placeholder="${esc(x.ph || "")}"></label>`;
+}
+function renderForm(page) {
+  const host = $("#form-" + page);
+  if (!host) return;
+  const f = FORMS[page];
+  if (!f) { host.innerHTML = ""; return; }
+  host.innerHTML = `<div class="pf-row">
+      ${(f.fields || []).map(fieldHTML).join("")}
+      <div class="spacer"></div>
+      ${(f.btns || []).map((b) => `<button class="btn ${b.primary ? "primary" : "ghost"}" data-stage="${esc(b.stage)}">${esc(b.label)}</button>`).join("")}
+    </div>${f.note ? `<div class="note">${esc(f.note)}</div>` : ""}`;
+  host.querySelectorAll("button[data-stage]").forEach((btn) => {
+    btn.onclick = () => runStage(btn.dataset.stage, page);
   });
-
-  // 内容
-  const body = $("#scriptBody");
-  if (sub === "outline") {
-    body.innerHTML = (d.acts || []).map(a => `
-      <div class="act">
-        <div class="act-head">
-          <span class="act-no">镜 ${esc(a.id)}</span>
-          <span class="act-title">${esc(a.title)}</span>
-          <span class="act-meta">${a.segments} 段 · ${a.duration_sec}s</span>
-        </div>
-        <div class="act-lines">${(a.lines || []).map(l => `
-          <div class="line">
-            <span class="k">${esc(l.kind)}</span>
-            <span class="t ${l.kind === "画面" ? "dim" : ""}">${esc(l.text)}</span>
-            <span class="seg">${esc(l.seg)}</span>
-            <span class="sec">${l.sec}s</span>
-          </div>`).join("")}</div>
-      </div>`).join("");
-  } else if (sub === "episodes") {
-    body.innerHTML = `<div class="panel"><h3>分集</h3>
-      <div class="kv">
-        <div class="k">集号</div><div class="v">${esc(d.episode.id)}</div>
-        <div class="k">标题</div><div class="v">${esc(d.episode.title)}</div>
-        <div class="k">总集数</div><div class="v">${d.episode.total_episodes ?? "—"}</div>
-        <div class="k">付费锁集</div><div class="v">${d.episode.paywall_episode ?? "—"}</div>
-        <div class="k">平台</div><div class="v">${esc(d.episode.platform || "—")}</div>
-        <div class="k">AI 标注</div><div class="v">${d.episode.ai_disclosure ? "已标注" : "未标注"}</div>
-      </div></div>`;
-  } else if (sub === "roles") {
-    body.innerHTML = `<div class="panel"><h3>角色（剧本层）</h3>
-      ${(d.acts || []).map(a => `<div style="margin-bottom:8px">
-        <b>镜 ${esc(a.id)}</b> <span style="color:var(--dim)">${esc(a.title)}</span></div>`).join("")}
-      <div class="empty" style="margin-top:10px">角色卡待录入（assets.characters 为空）</div></div>`;
-  } else {
-    body.innerHTML = `<div class="panel"><h3>美术</h3>
-      <div class="kv">
-        <div class="k">画幅</div><div class="v">${d.spec.width}×${d.spec.height}</div>
-        <div class="k">渲染帧率</div><div class="v">${d.spec.render_fps} fps</div>
-        <div class="k">交付帧率</div><div class="v">${d.spec.fps} fps</div>
-      </div>
-      <div class="empty" style="margin-top:10px">场景美术卡待录入（assets.scenes 为空）</div></div>`;
-  }
+}
+function formValues(page) {
+  const host = $("#form-" + page), out = {};
+  if (!host) return out;
+  host.querySelectorAll("[data-f]").forEach((el) => { out[el.dataset.f] = el.value; });
+  return out;
+}
+async function runStage(stage, page, extra) {
+  const f = FORMS[page] || {}, vals = formValues(page);
+  const params = Object.assign({}, extra || {});
+  (f.btns || []).forEach((b) => {
+    if (b.stage !== stage) return;
+    Object.entries(b.map || {}).forEach(([pk, fk]) => {
+      if (vals[fk] !== "" && vals[fk] != null) params[pk] = vals[fk];
+    });
+  });
+  const r = await post("/api/stage",
+    { stage, project: S.cur.project, episode: S.cur.episode, params });
+  if (!r.ok) { alert(r.error || r.msg || "启动失败"); return; }
+  openDrawer(`执行 ${stage}`);
+  pollAction();
 }
 
-/* ================= 分镜页 ================= */
-async function renderStoryboard() {
-  const d = S.storyboard;
-  if (!d) return;
-  $("#sbProgress").innerHTML = progressHTML(d.progress);
-  $("#sbParams").innerHTML = (d.params || []).map(p =>
-    `<span class="pill"><b>${esc(p.k)}</b>${esc(p.label)} <span>${esc(p.value)}</span></span>`).join("");
-
-  $("#sbGrid").innerHTML = (d.cards || []).map(c => `
-    <div class="shot-card" title="${esc(c.content)}">
-      <div class="sc-img">
-        ${c.cover ? `<img loading="lazy" src="${esc(c.cover)}" alt="">`
-          : `<div class="ph">${esc(c.src)}</div>`}
-        <span class="sc-badge">${esc(c.id)}</span>
-        <span class="sc-state ${c.state}">${c.state === "done" ? "已渲" : c.state === "todo" ? "待渲" : "静态"}</span>
-      </div>
-      <div class="sc-body">
-        <div class="sc-title">${esc(c.content || c.id)}</div>
-        <div class="sc-sub">${c.frames}f · ${c.sec}s · ${esc(c.shot)}</div>
-        <span class="sc-tag ${esc(c.src)}">${esc(c.src)}</span>
-      </div>
-    </div>`).join("");
-}
-
-/* ================= 出图页 ================= */
-function renderAssets() {
-  const d = S.assets;
-  if (!d) return;
-  $("#assetStat").textContent = `静帧 ${d.counts.stills} 张 · 音频 ${d.counts.wavs} 条`;
-  $("#stillGrid").innerHTML = (d.stills || []).map(s => `
-    <div class="shot-card">
-      <div class="sc-img">${s.url ? `<img loading="lazy" src="${esc(s.url)}" alt="">` : `<div class="ph">缺失</div>`}</div>
-      <div class="sc-body">
-        <div class="sc-title">${esc(s.file)}</div>
-        <div class="sc-sub">${kb(s.size)}</div>
-        ${s.used_by.length ? `<span class="sc-tag">${s.used_by.join(" ")}</span>` : ""}
-      </div>
-    </div>`).join("");
-  $("#wavTable").innerHTML = `<div class="tbl-wrap"><table>
-    <thead><tr><th>文件</th><th>大小</th><th>md5</th><th>状态</th></tr></thead><tbody>
-    ${(d.wavs || []).map(w => `<tr>
-      <td class="mono">${esc(w.file)}</td><td class="num">${kb(w.size)}</td>
-      <td class="mono">${esc((w.md5 || "").slice(0, 12))}</td>
-      <td>${w.exists ? '<span class="stat-ok">在</span>' : '<span class="stat-warn">缺</span>'}</td>
-    </tr>`).join("")}</tbody></table></div>`;
-}
-
-/* ================= 段落页 ================= */
-function renderSegments() {
-  const d = S.segments;
-  if (!d) return;
-  const segs = d.segments || [];
-  const done = segs.filter(s => s._state === "done").length;
-  const todo = segs.filter(s => s._state === "todo").length;
-  const stat = segs.filter(s => s._state === "static").length;
-  $("#segStat").textContent = `${segs.length} 段 / ${d.total_frames} 帧 · 已渲 ${done} · 待渲 ${todo} · 静态 ${stat}`;
-
-  $("#tl").innerHTML = segs.map(s => {
-    const w = (s.frames / d.total_frames * 100).toFixed(4);
-    const cls = s._state === "todo" ? "todo" : "s-" + s.src;
-    return `<div class="tseg ${cls}" style="width:${w}%"
-      title="${esc(s.id)} · ${esc(s.src)} · ${s.frames}f · ${s._sec}s · ${esc(s.content || "")}"></div>`;
-  }).join("");
-
-  const cnt = {};
-  segs.forEach(s => cnt[s.src] = (cnt[s.src] || 0) + 1);
-  const LAB = { a2v: "对口型 a2v", vo: "画外音 vo", i2v: "i2v 已有段", still: "静帧待决策", black: "黑场" };
-  $("#tlLegend").innerHTML = Object.keys(cnt).map(k =>
-    `<span><i class="tseg s-${k}" style="width:10px;height:10px;border-radius:2px"></i>${LAB[k] || k} ${cnt[k]}</span>`
-  ).join("") + `<span><i class="tseg todo" style="width:10px;height:10px;border-radius:2px"></i>待渲</span>`;
-
-  $("#segTable").innerHTML = `<div class="tbl-wrap"><table>
-    <thead><tr><th>ID</th><th>镜</th><th>类型</th><th>内容</th><th>帧</th><th>秒</th>
-    <th>帧区间</th><th>状态</th><th>备注</th></tr></thead><tbody>
-    ${segs.map(s => `<tr>
-      <td class="mono">${esc(s.id)}</td><td>${esc(s.shot)}</td>
-      <td><span class="sc-tag ${esc(s.src)}">${esc(s.src)}</span></td>
-      <td>${esc(s.content || "")}</td><td class="num">${s.frames}</td>
-      <td class="num">${s._sec}s</td><td class="num">${s.start_frame}–${s.end_frame}</td>
-      <td>${s._state === "done" ? '<span class="stat-ok">已渲</span>'
-          : s._state === "todo" ? '<span class="stat-warn">待渲</span>'
-          : '<span class="stat">静态</span>'}</td>
-      <td style="color:var(--dim)">${esc(s.notes || "")}</td>
-    </tr>`).join("")}</tbody></table></div>`;
-}
-
-/* ================= 角色 / 美术页 ================= */
-function renderCharacters() {
-  const d = S.assets;
-  const chars = (d && d.characters) || [];
-  $("#charBox").innerHTML = chars.length ? `<div class="panel"><h3>角色卡</h3>
-    <table><thead><tr><th>ID</th><th>名称</th><th>参考图</th><th>音色</th><th>情绪</th></tr></thead><tbody>
-    ${chars.map(c => `<tr><td>${esc(c.id)}</td><td>${esc(c.name)}</td>
-      <td class="mono">${c.reference_image
-        ? `<img class="char-thumb" src="/media/still/${encodeURIComponent((c.reference_image||"").split("/").pop())}" alt="${esc(c.name)}" loading="lazy">`
-        : "—"}</td>
-      <td>${esc(c.voice_id || "—")}</td><td>${esc((c.voice_emotions || []).join(", "))}</td></tr>`).join("")}
-    </tbody></table></div>` :
-    `<div class="empty">角色卡待录入。schema 已预留 assets.characters：id / name / reference_image / voice_id / voice_emotions</div>`;
-}
-function renderArt() {
-  const d = S.assets;
-  const scenes = (d && d.scenes) || [];
-  const stills = (d && d.stills) || [];
-  $("#artBox").innerHTML = `
-    <div class="panel"><h3>场景卡</h3>
-      ${scenes.length ? `<table><thead><tr><th>ID</th><th>参考图</th><th>Prompt</th></tr></thead><tbody>
-        ${scenes.map(s => `<tr><td>${esc(s.id)}</td>
-          <td class="mono">${esc((s.reference_image || "").split("/").pop())}</td>
-          <td style="color:var(--dim)">${esc((s.prompt || "").slice(0, 160))}…</td></tr>`).join("")}
-        </tbody></table>` : `<div class="empty">场景卡待录入</div>`}
-    </div>
-    <div class="panel"><h3>静帧台账（md5 校验）</h3>
-      <div class="tbl-wrap"><table><thead><tr><th>文件</th><th>md5</th><th>大小</th><th>被引用</th></tr></thead><tbody>
-      ${stills.map(s => `<tr><td class="mono">${esc(s.file)}</td>
-        <td class="mono">${esc((s.md5 || "").slice(0, 12))}</td><td class="num">${kb(s.size)}</td>
-        <td class="mono">${esc((s.used_by || []).join(" "))}</td></tr>`).join("")}
-      </tbody></table></div>
-    </div>`;
-}
-
-/* ================= 配音页 ================= */
-function renderVoice() {
-  const d = S.voice;
-  if (!d) return;
-  const c = d.counts || {};
-  $("#voiceStat").textContent =
-    `${c.segments_with_audio} 段台词 · md5 通过 ${c.md5_verified} · 失败 ${c.md5_failed} · 缺文件 ${c.missing}`;
-
-  const t = d.tts_engine || {};
-  $("#ttsBox").innerHTML = Object.entries({
-    "引擎": t.name || "—",
-    "在线": t.online ? "是" : "否",
-    "地址": t.api || "—",
-    "可做": (t.can_do || []).join("、") || "—",
-    "限制": (t.limits || []).join("、") || "—",
-    "说明": t.note || "—",
-  }).map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("")
-    + (d.warnings || []).map(w => `<div class="k">提示</div><div class="v">${esc(w)}</div>`).join("");
-
-  $("#voiceTable").innerHTML = `<div class="tbl-wrap"><table>
-    <thead><tr><th>段</th><th>镜</th><th>类型</th><th>台词</th><th>文件</th><th>md5</th>
-    <th>帧/槽位</th><th>补静音</th><th>状态</th></tr></thead><tbody>
-    ${(d.rows || []).map(r => `<tr>
-      <td class="mono">${esc(r.seg)}</td><td>${esc(r.shot)}</td>
-      <td><span class="sc-tag ${esc(r.src)}">${esc(r.src)}</span></td>
-      <td>${esc(r.line)}</td>
-      <td class="mono">${esc(r.file)}</td>
-      <td class="mono">${esc((r.md5 || "").slice(0, 10))}</td>
-      <td class="num">${r.wav_frames ?? "—"}/${r.slot_frames ?? "—"}</td>
-      <td class="num">${r.tail_pad_frames ?? 0}</td>
-      <td>${!r.exists ? '<span class="stat-warn">缺</span>'
-        : r.md5_ok === false ? '<span class="stat-warn">md5不符</span>'
-        : '<span class="stat-ok">在</span>'}</td>
-    </tr>`).join("")}</tbody></table></div>`;
-}
-
-/* ================= 验收页 ================= */
-function renderAcceptance() {
-  const d = S.acceptance;
-  if (!d) return;
-  const st = { known: "已实测", pending: "待实测", partial: "部分", manual: "需目视" };
-  $("#accStat").textContent = `${(d.checks || []).length} 项 · ${d.segments_total} 段 / ${d.total_frames} 帧`;
-  $("#accChecks").innerHTML = `<div class="tbl-wrap"><table>
-    <thead><tr><th>项目</th><th>阈值</th><th>实测</th><th>状态</th><th>计算方式</th><th>依据</th></tr></thead><tbody>
-    ${(d.checks || []).map(c => `<tr>
-      <td><b>${esc(c.label)}</b></td>
-      <td class="mono">${esc(c.threshold ?? "—")}</td>
-      <td class="mono">${esc(c.measured ?? "—")}</td>
-      <td>${st[c.state] || esc(c.state)}</td>
-      <td style="color:var(--dim)">${esc(c.method || "—")}</td>
-      <td style="color:var(--dim)">${esc(c.basis || "—")}${c.note ? "<br><b style='color:var(--warn)'>" + esc(c.note) + "</b>" : ""}</td>
-    </tr>`).join("")}</tbody></table></div>
-    <div class="empty" style="margin-top:8px">${esc(d.note || "")}</div>`;
-
-  $("#accFilms").innerHTML = (d.films || []).length ? (d.films || []).map(f => `
-    <div class="film"><a href="${esc(f.url)}" target="_blank">${esc(f.name)}</a>
-      <span class="m">${kb(f.size)} · ${esc(f.mtime)}</span></div>`).join("")
-    : `<div class="empty">还没有成片</div>`;
-}
-
-/* ================= 发布页 ================= */
-function renderDelivery() {
-  const d = S.delivery;
-  if (!d) return;
-  $("#filmList").innerHTML = (d.films || []).length ? (d.films || []).map(f => `
-    <div class="film"><a href="${esc(f.url)}" target="_blank">${esc(f.name)}</a>
-      <span class="m">${kb(f.size)} · ${esc(f.mtime)}</span></div>`).join("")
-    : `<div class="empty">还没有成片</div>`;
-
-  const dl = d.delivery || {}, sp = d.spec || {}, am = d.audio_master || {};
-  $("#delivBox").innerHTML = Object.entries({
-    "画幅": `${sp.width}×${sp.height} (9:16)`,
-    "帧率": `${sp.fps} fps（渲染 ${sp.render_fps}）`,
-    "容器": dl.container, "编码": `${dl.video_codec} + ${dl.audio_codec}`,
-    "BGM 上限": `${dl.bgm_lufs} LUFS`,
-    "字幕": dl.subtitle_file || "未生成",
-    "封面": dl.cover_image || "未生成",
-    "音轨母版": am.file ? am.file.split("/").pop() : "缺",
-    "音画偏移": am.max_offset_ms ?? "—",
-  }).map(([k, v]) => `<div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>`).join("");
-
-  const g = d.gaps || {};
-  const dec = g.needs_decision_static || [], need = g.needs_new_asset || [];
-  const gapHtml = (dec.length + need.length)
-    ? (dec.map(x => `<div class="gap"><div class="h"><b>${esc(x.id)}</b>
-        <span class="n">镜${esc(x.shot)} · ${x.frames}帧 · ${(x.frames / 24).toFixed(2)}s</span></div>
-        <div class="need">${esc(x.needs || x.notes || "")}</div></div>`).join("") +
-      (need.map(x => `<div class="gap"><div class="h"><b>${esc(x.id)}</b>
-        <span class="n">镜${esc(x.shot)} · ${x.frames}帧</span></div>
-        <div class="need">${esc(x.needs || x.notes || "")}</div></div>`).join("")))
-    : `<div class="empty">没有缺口</div>`;
-  $("#delivGaps").innerHTML = gapHtml;
-}
-
-/* ================= 动作 ================= */
-function openDrawer(title) { $("#drawerTitle").textContent = title; $("#drawer").classList.add("open"); }
-function closeDrawer() { $("#drawer").classList.remove("open"); }
-
-async function act(name, payload) {
-  openDrawer(`执行 ${name}`);
+/* ================= 日志抽屉 ================= */
+function openDrawer(t) {
+  $("#drawerTitle").textContent = t;
   $("#drawerLog").textContent = "启动中…";
-  const r = await fetch("/api/action", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, ...(payload || {}) }),
-  });
-  const j = await r.json();
-  if (!j.ok) { $("#drawerLog").textContent = j.msg || "启动失败"; return; }
+  $("#drawer").classList.add("open");
+}
+function closeDrawer() {
+  $("#drawer").classList.remove("open");
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+function pollAction() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
     const s = await api("/api/action");
-    $("#drawerTitle").textContent = s.running ? `执行中 ${s.action}（${s.started}）` : `执行结束 ${s.action} rc=${s.rc}`;
-    $("#drawerLog").textContent = (s.log || []).join("\n");
+    $("#drawerTitle").textContent = s.running
+      ? `执行中 ${s.action}（${s.started}）` : `执行结束 ${s.action} rc=${s.rc}`;
+    $("#drawerLog").textContent = (s.log || []).join("\n") || "…";
     $("#drawerLog").scrollTop = $("#drawerLog").scrollHeight;
     if (!s.running) {
       clearInterval(pollTimer); pollTimer = null;
-      loadPage(currentPage());
-      loadOverview();
+      loadPage(S.page); loadOverview(); loadProjects();
     }
   }, 1500);
 }
 
-let _page = "script";
-const currentPage = () => _page;
+/* ================= 页面调度 ================= */
+async function loadPage(p) {
+  S.page = p;
+  $$(".n1").forEach((b) => b.classList.toggle("active", b.dataset.p === p));
+  $$(".page").forEach((s) => s.classList.toggle("active", s.id === "p-" + p));
+  $("#nav2").hidden = p !== "script";
+  if (p === "script") return loadScript();
+  if (p === "storyboard") return loadStoryboard();
+  if (p === "assets") return loadAssets();
+  if (p === "segments") return loadSegments();
+  if (p === "voice") return loadVoice();
+  if (p === "characters") return loadCharacters();
+  if (p === "art") return loadArt();
+  if (p === "comfy") return loadComfy();
+  if (p === "acceptance") return loadAcceptance();
+  if (p === "delivery") return loadDelivery();
+}
+function setSub(name) {
+  S.sub = name;
+  $$(".n2").forEach((b) => b.classList.toggle("active", b.dataset.s === name));
+  $$("#p-script .sub").forEach((s) => s.classList.toggle("active", s.id === "sub-" + name));
+}
 
-$("#btnSync").onclick = () => act("sync");
-$("#btnRender").onclick = () => act("render");
-$("#btnConcat").onclick = () => act("concat");
-$("#btnPipeline").onclick = () => act("render");
-$("#btnVerify").onclick = () => act("verify");
-$("#btnGenScript").onclick = () => {
-  openDrawer("生成这集台词");
-  $("#drawerLog").textContent =
-    "台词生成走写作模型（DeepSeek）。\n" +
-    "当前 episode.json 的 shots[].text 为空，需由模型按镜头表回填。\n" +
-    "下一步：接写作模型 API，按 shots 顺序生成 text 并写回 episode.json。";
+/* ================= 剧本页 ================= */
+async function loadScript() {
+  renderForm("script");
+  const d = await api("/api/script");
+  if (d.error) { $("#scriptBody").innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
+  const ep = d.episode || {}, sp = d.spec || {};
+  $("#outlineBox").innerHTML = `<div class="kv">
+    <span>集名</span><b>${esc(ep.id || S.cur.episode || "")}</b>
+    <span>标题</span><b>${esc(ep.title || "—")}</b>
+    <span>平台</span><b>${esc(ep.platform || "—")}</b>
+    <span>总集数</span><b>${esc(ep.total_episodes ?? "—")}</b>
+    <span>3 秒钩子</span><b>${esc(ep.hook_3s || sp.hook_3s || "—")}</b>
+    <span>结尾悬念</span><b>${esc(ep.cliffhanger || sp.cliffhanger || "—")}</b>
+    <span>规格</span><b>${sp.width || "?"}×${sp.height || "?"} · ${sp.fps || "?"}fps</b>
+  </div>`;
+  $("#outlineEdit").innerHTML = `
+    <label class="fld wide"><span>标题</span><input id="edTitle" value="${esc(ep.title || "")}"></label>
+    <label class="fld wide"><span>梗概</span><textarea id="edSyn" rows="3">${esc(ep.synopsis || "")}</textarea></label>
+    <div class="pf-row">
+      <label class="fld"><span>3 秒钩子</span><input id="edHook" value="${esc(ep.hook_3s || "")}"></label>
+      <label class="fld"><span>结尾悬念</span><input id="edCliff" value="${esc(ep.cliffhanger || "")}"></label>
+      <label class="fld"><span>目标时长(秒)</span><input id="edSec" type="number" value="${esc(sp.duration_sec || 60)}"></label>
+      <div class="spacer"></div>
+      <button class="btn primary" id="btnSaveEp">保存</button>
+    </div>`;
+  $("#btnSaveEp").onclick = async () => {
+    const r = await post("/api/episode/edit", {
+      title: $("#edTitle").value, synopsis: $("#edSyn").value,
+      hook_3s: $("#edHook").value, cliffhanger: $("#edCliff").value,
+      target_seconds: parseFloat($("#edSec").value || 0),
+    });
+    alert(r.ok ? "已保存：" + r.saved : "保存失败：" + (r.error || ""));
+    if (r.ok) loadScript();
+  };
+
+  const acts = d.acts || [];
+  $("#scriptBody").innerHTML = acts.length ? acts.map((a) => {
+    const rows = a.segments || a.shots || a.rows || [];
+    return `<div class="panel"><h3>${esc(a.title || a.name || "")}
+      ${a.meta ? `<span class="note">${esc(a.meta)}</span>` : ""}</h3>
+      ${tbl([
+        { h: "镜", f: (r) => esc(r.id || r.key || r.shot || "—") },
+        { h: "类型", f: (r) => esc(r.type || "—") },
+        { h: "台词 / 动作", f: (r) => esc(r.text || r.content || "—") },
+        { h: "秒", f: (r) => esc(r.sec ?? r.seconds ?? "—") },
+      ], rows, "本幕暂无镜头")}</div>`;
+  }).join("") : `<div class="empty">还没有镜头。先点「生成分镜」。</div>`;
+
+  await loadScriptSubs();
+}
+async function loadScriptSubs() {
+  const [a, e] = await Promise.all([api("/api/assets"), api("/api/episodes")]);
+  const chars = a.characters || [], scenes = a.scenes || [];
+  $("#scriptRoles").innerHTML = tbl([
+    { h: "角色", k: "name" }, { h: "外形", f: (r) => esc((r.appearance || "").slice(0, 40)) },
+    { h: "音色", k: "voice_id" },
+    { h: "参考图", f: (r) => r.reference_image
+      ? `<img class="char-thumb" src="/media/still/${encodeURIComponent(r.reference_image.split("/").pop())}" loading="lazy">` : "—" },
+  ], chars, "还没有角色卡。点上方「生成角色卡」。");
+  $("#scriptArt").innerHTML = tbl([
+    { h: "场景", f: (r) => esc(r.id || r.name || "—") },
+    { h: "提示词", f: (r) => esc((r.prompt || r.description || "").slice(0, 70)) },
+  ], scenes, "还没有场景卡");
+  $("#scriptEps").innerHTML = tbl([
+    { h: "集", k: "code" }, { h: "标题", k: "title" },
+    { h: "镜数", k: "shots" }, { h: "时长", f: (r) => esc((r.seconds || 0) + "s") },
+    { h: "已渲", f: (r) => esc(`${r.rendered || 0}/${r.shots || 0}`) },
+  ], e.episodes || [], "本项目还没有剧集");
+}
+
+/* ================= 分镜页 ================= */
+async function loadStoryboard() {
+  renderForm("storyboard");
+  const d = await api("/api/storyboard");
+  if (d.error) { $("#sbGrid").innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
+  const pr = d.progress || {};
+  $("#sbProg").innerHTML = Object.entries(pr).map(([k, v]) =>
+    `<span class="ps-item"><i class="ps-dot ${String(v).includes("/") && !String(v).startsWith("0/") ? "ok" : ""}"></i>${esc(k)} <b>${esc(v)}</b></span>`).join("");
+  const cards = d.cards || [];
+  $("#sbGrid").innerHTML = cards.length ? cards.map((c) => `
+    <div class="scard">
+      <div class="scard-top"><span class="sidx">${esc(c.key || c.id || "")}</span>
+        <span class="badge ${c.state === "done" ? "ok" : ""}">${esc(c.state || "")}</span></div>
+      <div class="stype">${esc(c.type || "")}</div>
+      <div class="stext">${esc((c.content || c.text || "").slice(0, 90) || "（无台词）")}</div>
+      <div class="smeta">${esc(c.frames ?? "—")}f · ${esc(c.sec ?? "—")}s</div>
+    </div>`).join("") : `<div class="empty">还没有分镜。先点「生成分镜」。</div>`;
+}
+
+/* ================= 出图页 ================= */
+async function loadAssets() {
+  renderForm("assets");
+  const d = await api("/api/assets");
+  const st = d.stills || [], wv = d.wavs || [];
+  $("#stillStat").textContent = `${st.length} 张`;
+  $("#wavStat").textContent = `${wv.length} 条`;
+  $("#stillGrid").innerHTML = st.length ? st.map((s) => `
+    <div class="icard"><img src="${s.url || ""}" loading="lazy" alt="${esc(s.file)}">
+      <div class="iname">${esc(s.file)}</div>
+      <div class="imeta">${kb(s.size || 0)} · ${esc((s.used_by || []).join(",") || "未挂段")}</div>
+    </div>`).join("") : `<div class="empty">还没有静帧。点「生成定妆照」或「生成场景首帧」。</div>`;
+  $("#wavTable").innerHTML = tbl([
+    { h: "文件", k: "file" }, { h: "大小", f: (r) => kb(r.size || 0) },
+    { h: "md5", f: (r) => `<span class="mono">${esc((r.md5 || "").slice(0, 12))}</span>` },
+    { h: "存在", f: (r) => r.exists ? "✓" : "✗" },
+    { h: "归属", f: (r) => esc((r.used_by || []).join(",") || "—") },
+  ], wv, "还没有音频资产");
+}
+
+/* ================= 段落页 ================= */
+async function loadSegments() {
+  const d = await api("/api/segments");
+  const segs = d.segments || [], total = d.total_frames || 1;
+  const done = segs.filter((s) => s._state === "done").length;
+  const todo = segs.filter((s) => s._state === "todo").length;
+  $("#segStat").textContent = `${segs.length} 段 / ${total} 帧 · 已渲 ${done} · 待渲 ${todo}`;
+  $("#tl").innerHTML = `<div class="tl-bar">${segs.map((s) => {
+    const w = Math.max(0.4, (s.frames || 0) / total * 100);
+    const cls = s._state === "done" ? "done" : (s._state === "todo" ? "todo" : "static");
+    return `<i class="tl-seg ${cls}" style="width:${w}%" title="${esc((s.id || "") + " " + (s.content || ""))}"></i>`;
+  }).join("")}</div>`;
+  $("#tlLegend").innerHTML = `<span><i class="tl-seg done"></i>已渲</span>
+    <span><i class="tl-seg todo"></i>待渲</span><span><i class="tl-seg static"></i>静帧</span>`;
+  $("#segBody").innerHTML = tbl([
+    { h: "ID", k: "id" }, { h: "镜", k: "shot" }, { h: "类型", k: "src" },
+    { h: "内容", f: (r) => esc((r.content || "").slice(0, 46)) },
+    { h: "帧", k: "frames" }, { h: "秒", f: (r) => esc(r._sec ?? "—") },
+    { h: "区间", f: (r) => esc(`${r.start_frame}–${r.end_frame}`) },
+    { h: "状态", f: (r) => `<span class="badge ${r._state === "done" ? "ok" : ""}">${esc(r._state || "")}</span>` },
+  ], segs, "还没有执行段");
+}
+
+/* ================= 配音页 ================= */
+async function loadVoice() {
+  renderForm("voice");
+  const [d, a] = await Promise.all([api("/api/voice"), api("/api/assets")]);
+  const te = d.tts_engine || {}, am = d.audio_master || {}, c = d.counts || {};
+  $("#ttsBox").innerHTML = `<span>引擎</span><b>${esc(te.name || "—")}</b>
+    <span>在线</span><b class="${te.online ? "ok" : "bad"}">${te.online ? "是" : "否"}</b>
+    <span>地址</span><b>${esc(te.api || "—")}</b>
+    <span>能力</span><b>${esc((te.can_do || []).join("，") || "—")}</b>
+    <span>限制</span><b>${esc((te.limits || []).join("，") || "—")}</b>`;
+  $("#masterBox").innerHTML = am.file
+    ? `<span>文件</span><b>${esc(am.file)}</b><span>时长</span><b>${esc(am.seconds ?? "—")}s</b>
+       <span>帧数</span><b>${esc(am.frames ?? "—")}</b>
+       <span>最大偏移</span><b>${esc(am.max_offset_ms ?? "—")}ms</b>`
+    : `<span>状态</span><b>还没有音轨母版</b>`;
+  const rows = (d.rows && d.rows.length) ? d.rows : (a.wavs || []);
+  $("#voiceBox").innerHTML = tbl([
+    { h: "文件", k: "file" },
+    { h: "大小", f: (r) => kb(r.size || 0) },
+    { h: "md5", f: (r) => `<span class="mono">${esc((r.md5 || "").slice(0, 12))}</span>` },
+    { h: "状态", f: (r) => (r.exists === false ? "缺文件" : "在") },
+  ], rows, "还没有配音文件。点「生成配音」。");
+}
+
+/* ================= 角色页 ================= */
+async function loadCharacters() {
+  renderForm("characters");
+  const d = await api("/api/assets");
+  const chars = d.characters || [];
+  $("#charBox").innerHTML = chars.length ? `<div class="panel"><h3>角色卡</h3><table>
+    <thead><tr><th>参考图</th><th>ID</th><th>名称</th><th>外形</th><th>性格</th><th>音色</th><th>情绪</th></tr></thead>
+    <tbody>${chars.map((c) => `<tr>
+      <td>${c.reference_image
+        ? `<img class="char-thumb" src="/media/still/${encodeURIComponent(c.reference_image.split("/").pop())}" loading="lazy">`
+        : "<span class=\"mono\">未出图</span>"}</td>
+      <td class="mono">${esc(c.id || "")}</td><td>${esc(c.name || "")}</td>
+      <td>${esc((c.appearance || "").slice(0, 60))}</td>
+      <td>${esc((c.personality || "").slice(0, 40))}</td>
+      <td>${esc(c.voice_id || "—")}</td>
+      <td>${esc((c.voice_emotions || c.emotions || []).join(", "))}</td>
+    </tr>`).join("")}</tbody></table></div>`
+    : `<div class="empty">还没有角色卡。点上方「生成 / 刷新角色卡」。</div>`;
+}
+
+/* ================= 美术页 ================= */
+async function loadArt() {
+  renderForm("art");
+  const d = await api("/api/assets");
+  const scenes = d.scenes || [];
+  $("#artBox").innerHTML = scenes.length ? `<div class="panel"><h3>场景卡</h3><table>
+    <thead><tr><th>ID</th><th>场景</th><th>提示词</th></tr></thead>
+    <tbody>${scenes.map((s) => `<tr><td class="mono">${esc(s.id || s.name || "")}</td>
+      <td>${esc(s.name || s.title || "")}</td>
+      <td class="mono">${esc(s.prompt || s.description || "")}</td></tr>`).join("")}
+    </tbody></table></div>` : `<div class="empty">还没有场景卡。跑「角色」阶段会一并生成。</div>`;
+}
+
+/* ================= 工作流页（ComfyUI） ================= */
+async function loadComfy() {
+  renderForm("comfy");
+  const st = await api("/api/comfy/status");
+  S.comfy = st;
+  $("#comfyStat").textContent = st.online
+    ? `在线 · ${st.version || ""}` : "离线";
+  if (!st.online) {
+    $("#comfyEng").innerHTML = `<span>状态</span><b class="bad">离线</b>
+      <span>地址</span><b>${esc(st.api || "")}</b>
+      <span>错误</span><b>${esc(st.error || "")}</b>`;
+  } else {
+    const dv = (st.devices || [])[0] || {};
+    $("#comfyEng").innerHTML = `<span>状态</span><b class="ok">在线</b>
+      <span>版本</span><b>${esc(st.version || "—")}</b>
+      <span>设备</span><b>${esc(dv.name || "—")} ${esc(dv.type || "")}</b>
+      <span>显存</span><b>${esc(dv.vram_free_mb ?? "—")} / ${esc(dv.vram_total_mb ?? "—")} MB</b>
+      <span>队列</span><b>运行 ${st.queue.running} · 排队 ${st.queue.pending}</b>
+      <span>地址</span><b>${esc(st.api || "")}</b>`;
+  }
+  const w = await api("/api/comfy/workflows");
+  const list = w.workflows || [];
+  $("#wfList").innerHTML = list.length ? list.map((x) => `
+    <div class="wfitem${S.wfName === x.name ? " active" : ""}" data-wf="${esc(x.name)}">
+      <div class="wfname">${esc(x.title)}${x.enabled ? "" : ` <span class="badge">未启用</span>`}</div>
+      <div class="wfnote">${esc((x.note || "").slice(0, 90))}</div>
+      <div class="wfmeta">${x.nodes} 节点 · ${esc(x.stage || "—")}</div>
+    </div>`).join("") : `<div class="empty">${esc(w.dir || "")} 下没有工作流 JSON</div>`;
+  $$("#wfList .wfitem").forEach((el) => el.onclick = () => openWorkflow(el.dataset.wf));
+  renderComfyHist(st.history || []);
+  if (S.wfName && list.some((x) => x.name === S.wfName)) openWorkflow(S.wfName);
+}
+async function openWorkflow(name) {
+  S.wfName = name;
+  $$("#wfList .wfitem").forEach((el) => el.classList.toggle("active", el.dataset.wf === name));
+  const d = await api("/api/comfy/workflow?name=" + encodeURIComponent(name));
+  if (d.error) { $("#wfTitle").textContent = "读取失败"; $("#wfMeta").textContent = d.error; return; }
+  S.wf = d;
+  const meta = d.meta || {};
+  $("#wfTitle").textContent = meta.title || name;
+  $("#wfMeta").textContent = (meta.note || "") + (meta.enabled === false ? "  【未启用：仅作备份通道】" : "");
+  $("#wfGraph").innerHTML = graphHTML(d.workflow || {});
+  $("#wfParams").innerHTML = paramsHTML(d.params || []);
+  $("#wfRunStat").textContent = "";
+}
+function graphHTML(wf) {
+  const ids = Object.keys(wf).filter((k) => !k.startsWith("_"));
+  if (!ids.length) return "";
+  const deps = {};
+  ids.forEach((id) => {
+    const ins = (wf[id] || {}).inputs || {};
+    deps[id] = Object.values(ins)
+      .filter((v) => Array.isArray(v) && v.length === 2 && ids.includes(String(v[0])))
+      .map((v) => String(v[0]));
+  });
+  const depth = {};
+  const calc = (id, seen) => {
+    if (depth[id] != null) return depth[id];
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const ds = (deps[id] || []).map((x) => calc(x, seen));
+    depth[id] = ds.length ? Math.max(...ds) + 1 : 0;
+    return depth[id];
+  };
+  ids.forEach((id) => calc(id, new Set()));
+  const cols = {};
+  ids.forEach((id) => { (cols[depth[id]] = cols[depth[id]] || []).push(id); });
+  const W = 156, H = 66, GX = 46, GY = 26;
+  const pos = {};
+  Object.keys(cols).forEach((c) => cols[c].forEach((id, i) => {
+    pos[id] = { x: Number(c) * (W + GX) + 10, y: i * (H + GY) + 10 };
+  }));
+  const maxD = Math.max(...Object.values(depth), 0);
+  const maxRows = Math.max(...Object.values(cols).map((a) => a.length));
+  const width = (maxD + 1) * (W + GX) + 10, height = maxRows * (H + GY) + 10;
+  let svg = "";
+  ids.forEach((id) => (deps[id] || []).forEach((p) => {
+    const a = pos[p], b = pos[id];
+    svg += `<path class="glink" d="M${a.x + W},${a.y + H / 2} C${a.x + W + 24},${a.y + H / 2} ${b.x - 24},${b.y + H / 2} ${b.x},${b.y + H / 2}"/>`;
+  }));
+  const boxes = ids.map((id) => {
+    const n = wf[id] || {}, p = pos[id];
+    return `<div class="gnode" style="left:${p.x}px;top:${p.y}px;width:${W}px;height:${H}px">
+      <div class="gid">#${esc(id)}</div>
+      <div class="gtitle">${esc((n._meta || {}).title || n.class_type || id)}</div>
+      <div class="gcls">${esc(n.class_type || "")}</div></div>`;
+  }).join("");
+  return `<div class="gwrap" style="width:${width}px;height:${height}px">
+    <svg class="gsvg" width="${width}" height="${height}">${svg}</svg>${boxes}</div>`;
+}
+function paramsHTML(rows) {
+  if (!rows.length) return `<div class="note">该工作流没有可调参数。</div>`;
+  return `<h3 class="sec">参数</h3><div class="pf-row wrap">${rows.map((r) => {
+    const lab = `${r.node_title} · ${r.field}`;
+    if (r.type === "bool") {
+      return `<label class="fld"><span>${esc(lab)}</span><select data-wfp="${esc(r.key)}">
+        <option value="true"${r.value ? " selected" : ""}>true</option>
+        <option value="false"${r.value ? "" : " selected"}>false</option></select></label>`;
+    }
+    if (r.type === "int" || r.type === "float") {
+      return `<label class="fld"><span>${esc(lab)}</span>
+        <input data-wfp="${esc(r.key)}" type="number" step="${r.type === "int" ? 1 : 0.01}" value="${esc(r.value)}"></label>`;
+    }
+    return `<label class="fld wide"><span>${esc(lab)}</span>
+      <input data-wfp="${esc(r.key)}" value="${esc(r.value)}"></label>`;
+  }).join("")}</div>`;
+}
+async function submitWorkflow() {
+  if (!S.wfName) { $("#wfRunStat").textContent = "先选一个工作流"; return; }
+  const params = {};
+  $$("#wfParams [data-wfp]").forEach((el) => {
+    let v = el.value;
+    const orig = (S.wf.params || []).find((x) => x.key === el.dataset.wfp);
+    if (orig && (orig.type === "int" || orig.type === "float")) v = Number(v);
+    if (orig && orig.type === "bool") v = (v === "true");
+    params[el.dataset.wfp] = v;
+  });
+  $("#wfRunStat").textContent = "提交中…";
+  const r = await post("/api/comfy/run", { name: S.wfName, params });
+  $("#wfRunStat").textContent = r.ok
+    ? `已提交 prompt_id=${r.prompt_id}` : `失败：${r.error || ""}`;
+  if (r.ok) setTimeout(loadComfy, 2500);
+}
+function renderComfyHist(rows) {
+  if (!rows || !rows.length) { $("#comfyHist").innerHTML = `<div class="empty">还没有运行记录</div>`; return; }
+  const view = (o) => `/api/comfy/view?filename=${encodeURIComponent(o.filename)}&subfolder=${encodeURIComponent(o.subfolder || "")}&type=${encodeURIComponent(o.type || "output")}`;
+  $("#comfyHist").innerHTML = rows.slice().reverse().map((r) => `
+    <div class="histrow">
+      <div class="histid mono">${esc(r.prompt_id)}</div>
+      <div class="histst ${r.completed ? "ok" : "bad"}">${esc(r.status || "?")}${r.completed ? " ✓" : ""}</div>
+      <div class="histimgs">${(r.outputs || []).filter((o) => o.filename).map((o) =>
+        `<a target="_blank" href="${view(o)}"><img src="${view(o)}" loading="lazy" alt="${esc(o.filename)}"></a>`).join("")}</div>
+    </div>`).join("");
+}
+
+/* ================= 验收 / 发布 ================= */
+const CHECK_LABEL = {
+  blk_max_min: "块最大运动下限（防死图）",
+  scale_max: "运镜幅度上限",
+  static_frame_ratio_max: "静止帧占比上限",
+  lip: "口型同步 p 值",
+  width: "画幅宽度", height: "画幅高度", fps: "帧率", codec: "视频编码",
+  duration: "时长秒", av_offset: "音画偏移 ms",
 };
+async function loadAcceptance() {
+  renderForm("acceptance");
+  const d = await api("/api/acceptance");
+  const checks = (d.checks || []).map((c) => Object.assign({}, c, {
+    label: c.label || CHECK_LABEL[c.key] || "",
+  }));
+  $("#accChecks").innerHTML = tbl([
+    { h: "项", k: "key" }, { h: "说明", f: (r) => esc(r.label || r.name || "—") },
+    { h: "阈值", f: (r) => esc(r.expect ?? r.threshold ?? "—") },
+    { h: "实测", f: (r) => esc(r.got ?? r.actual ?? "待实测") },
+    { h: "状态", f: (r) => `<span class="badge ${r.ok ? "ok" : ""}">${r.ok ? "通过" : "待定"}</span>` },
+    { h: "依据", f: (r) => esc((r.basis || r.method || "").slice(0, 60)) },
+  ], checks, "还没有验收项");
+  $("#accFilms").innerHTML = tbl([
+    { h: "文件", k: "file" }, { h: "大小", f: (r) => kb(r.size || 0) },
+  ], d.films || [], "还没有成片");
+}
+async function loadDelivery() {
+  renderForm("delivery");
+  const d = await api("/api/delivery");
+  const dv = d.delivery || {}, sp = d.spec || {};
+  $("#filmList").innerHTML = tbl([
+    { h: "文件", k: "file" }, { h: "大小", f: (r) => kb(r.size || 0) },
+    { h: "时间", f: (r) => esc(r.mtime || r.time || "—") },
+  ], d.films || [], "还没有成片");
+  $("#delivBox").innerHTML = `<span>画幅</span><b>${sp.width || "?"}×${sp.height || "?"}</b>
+    <span>帧率</span><b>${sp.fps || "?"} fps（渲染 ${sp.render_fps || "?"}）</b>
+    <span>容器 / 编码</span><b>${esc(dv.container || "—")} / ${esc(dv.video_codec || "—")}</b>
+    <span>音频</span><b>${esc(dv.audio_codec || "—")}</b>
+    <span>BGM 上限</span><b>${esc(dv.bgm_lufs ?? "—")} LUFS</b>
+    <span>字幕</span><b>${esc(dv.subtitle_file || "未生成")}</b>
+    <span>封面</span><b>${esc(dv.cover_image || "未生成")}</b>`;
+  const gaps = d.gaps || {};
+  $("#delivGaps").innerHTML = Object.keys(gaps).length
+    ? `<div class="kv">${Object.entries(gaps).map(([k, v]) =>
+        `<span>${esc(k)}</span><b>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</b>`).join("")}</div>`
+    : `<div class="empty">没有缺口</div>`;
+}
 
-
-/* ---------- 多项目切换 ---------- */
-async function loadProjects() {
-  const d = await api("/api/projects");
-  const sel = $("#epSwitch");
-  if (!sel || d.error) return;
-  const cur = d.current || "";
-  sel.innerHTML = (d.projects || [])
-    .map(p => `<option value="${esc(p.code)}"${p.code === cur ? " selected" : ""}>${esc(p.code)}${p.title && p.title !== p.code ? " · " + esc(p.title) : ""}</option>`)
-    .join("");
-  if (!(d.projects || []).some(p => p.code === cur) && cur) {
-    sel.insertAdjacentHTML("afterbegin", `<option value="${esc(cur)}" selected>${esc(cur)}</option>`);
+/* ================= 新建弹窗 ================= */
+function openModal(mode) {
+  S.modal = mode;
+  $("#modalTitle").textContent = mode === "project" ? "新建项目" : "新建剧集";
+  $("#modalStat").textContent = "";
+  if (mode === "project") {
+    $("#modalBody").innerHTML = `
+      <label class="fld wide"><span>项目代号（做目录名，英文/数字）</span><input id="npCode" placeholder="如 NOIR01"></label>
+      <label class="fld wide"><span>项目名称</span><input id="npTitle" placeholder="如 死后三天的签名"></label>
+      <label class="fld wide"><span>故事梗概（喂给 DeepSeek 生成大纲与分镜）</span>
+        <textarea id="npStory" rows="4" placeholder="核心事件、主角困境、反转…"></textarea></label>
+      <div class="pf-row">
+        <label class="fld"><span>规划集数</span><input id="npEps" type="number" value="30"></label>
+        <label class="fld"><span>题材</span><select id="npStyle">
+          <option>都市悬疑</option><option>情感虐恋</option><option>复仇爽剧</option><option>古装宅斗</option>
+        </select></label>
+      </div>`;
+  } else {
+    $("#modalBody").innerHTML = `
+      <div class="note">在项目 <b>${esc(S.cur.project || "")}</b> 下新建一集（继承该项目的规格）</div>
+      <label class="fld wide"><span>剧集代号</span><input id="neCode" placeholder="如 EP02"></label>
+      <label class="fld wide"><span>本集标题</span><input id="neTitle"></label>
+      <label class="fld wide"><span>本集梗概</span><textarea id="neStory" rows="3"></textarea></label>`;
+  }
+  $("#modal").hidden = false;
+}
+async function submitModal() {
+  $("#modalStat").textContent = "创建中…";
+  if (S.modal === "project") {
+    const code = $("#npCode").value.trim();
+    if (!code) { $("#modalStat").textContent = "项目代号必填"; return; }
+    const r = await post("/api/project/new", {
+      name: code, title: $("#npTitle").value.trim() || code,
+      story: $("#npStory").value, episodes: parseInt($("#npEps").value || 30, 10),
+    });
+    $("#modalStat").textContent = r.ok ? "已创建" : "失败：" + (r.error || "");
+    if (r.ok) { $("#modal").hidden = true; await loadProjects(); openProject(code); }
+  } else {
+    const code = $("#neCode").value.trim();
+    if (!code) { $("#modalStat").textContent = "剧集代号必填"; return; }
+    const r = await post("/api/project/new", {
+      name: code, title: $("#neTitle").value.trim() || code,
+      story: $("#neStory").value, project: S.cur.project,
+    });
+    $("#modalStat").textContent = r.ok ? "已创建" : "失败：" + (r.error || "");
+    if (r.ok) { $("#modal").hidden = true; await loadProjects(); openProject(S.cur.project); }
   }
 }
 
-async function switchProject(code) {
-  const r = await api("/api/switch?code=" + encodeURIComponent(code));
-  if (r.error) { alert("切换失败：" + r.error); return; }
-  // 清缓存：所有页的数据都是上一个项目的
-  for (const k of Object.keys(S)) delete S[k];
-  await loadOverview();
-  await loadPage(currentPage());
-  await loadProjects();
-}
+/* ================= 事件绑定 ================= */
+$("#btnHome").onclick = () => {
+  $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
+};
+$("#btnBackProj").onclick = () => {
+  $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
+};
+$("#btnBackEps").onclick = () => {
+  $("#crumb").innerHTML = `<b>${esc(S.cur.project || "")}</b>`;
+  renderEpisodes(); showView("v-episodes");
+};
+$("#btnNewProject").onclick = () => openModal("project");
+$("#btnNewEpisode").onclick = () => openModal("episode");
+$("#modalClose").onclick = $("#modalCancel").onclick = () => { $("#modal").hidden = true; };
+$("#modalOk").onclick = submitModal;
+$("#drawerClose").onclick = closeDrawer;
+$("#projSearch").oninput = renderProjects;
+$("#nav1").addEventListener("click", (e) => {
+  const b = e.target.closest(".n1"); if (!b) return;
+  loadPage(b.dataset.p);
+});
+$("#nav2").addEventListener("click", (e) => {
+  const b = e.target.closest(".n2"); if (!b) return;
+  setSub(b.dataset.s);
+});
+$("#btnComfyReload").onclick = () => loadComfy();
+$("#btnWfRun").onclick = submitWorkflow;
+setInterval(() => {
+  $("#clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+}, 1000);
 
-$("#epSwitch").addEventListener("change", (e) => switchProject(e.target.value));
-
-/* ================= 载入 ================= */
-async function loadOverview() {
-  const ov = await api("/api/overview");
-  if (!ov.error) { S.overview = ov; renderEngines(ov); }
-}
-
-async function loadPage(p) {
-  _page = p;
-  if (p === "script") { S.script = await api("/api/script"); renderScript(); }
-  else if (p === "storyboard") { S.storyboard = await api("/api/storyboard"); renderStoryboard(); }
-  else if (p === "assets") { S.assets = await api("/api/assets"); renderAssets(); }
-  else if (p === "segments") { S.segments = await api("/api/segments"); renderSegments(); }
-  else if (p === "voice") { S.voice = await api("/api/voice"); renderVoice(); }
-  else if (p === "characters") { S.assets = S.assets || await api("/api/assets"); renderCharacters(); }
-  else if (p === "art") { S.assets = S.assets || await api("/api/assets"); renderArt(); }
-  else if (p === "acceptance") { S.acceptance = await api("/api/acceptance"); renderAcceptance(); }
-  else if (p === "delivery") { S.delivery = await api("/api/delivery"); renderDelivery(); }
-}
-
-(async function boot() {
-  await loadProjects();
-  await loadOverview();
-  await loadPage("script");
-  setInterval(loadOverview, 10000);
-})();
+loadProjects();
+loadOverview();

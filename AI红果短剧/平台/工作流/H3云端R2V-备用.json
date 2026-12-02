@@ -1,0 +1,21 @@
+{
+ "_meta": {
+  "title": "H3 参考图生视频（云端备用）",
+  "stage": "渲染",
+  "note": "MiniMax H3 的云端 Partner Node 路线。**当前不启用**：H3 音视频全部由本机 Phosphene 出，ComfyUI 不下 H3 权重。保留作为本机产能不足时的备份通道，需要 Comfy 账户 credits。",
+  "enabled": false
+ },
+ "1": {
+  "class_type": "MiniMaxH3ReferenceToVideo",
+  "_meta": {
+   "title": "H3 R2V"
+  },
+  "inputs": {
+   "prompt": "Image 1 is the character, Audio 1 is the voice. Match lip movement to Audio 1.",
+   "image_1": "STILL-01_v1.png",
+   "audio_1": "EP02-镜1句2.wav",
+   "duration": 6,
+   "resolution": "720p"
+  }
+ }
+}

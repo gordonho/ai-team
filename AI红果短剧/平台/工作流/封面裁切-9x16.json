@@ -1,0 +1,47 @@
+{
+ "_meta": {
+  "title": "封面裁切 9:16",
+  "stage": "发布",
+  "note": "从竖屏成片抽一帧做封面，裁成平台要求的 9:16 头图。纯图像操作。",
+  "enabled": true
+ },
+ "1": {
+  "class_type": "LoadImage",
+  "_meta": {
+   "title": "载入素材"
+  },
+  "inputs": {
+   "image": "STILL-05.png",
+   "upload": "image"
+  }
+ },
+ "2": {
+  "class_type": "ImageScale",
+  "_meta": {
+   "title": "封面尺寸"
+  },
+  "inputs": {
+   "image": [
+    "1",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "width": 1080,
+   "height": 1920,
+   "crop": "center"
+  }
+ },
+ "3": {
+  "class_type": "SaveImage",
+  "_meta": {
+   "title": "导出封面"
+  },
+  "inputs": {
+   "images": [
+    "2",
+    0
+   ],
+   "filename_prefix": "AI红果短剧/封面"
+  }
+ }
+}
