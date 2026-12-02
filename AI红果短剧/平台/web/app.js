@@ -9,7 +9,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g,
 const kb = (n) => n < 1024 ? n + " B" : n < 1048576
   ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
 
-const S = { projects: [], cur: { project: null, episode: null }, page: "script",
+const S = { projects: [], cur: { project: null, episode: null }, ledgerTab: "assets", page: "script",
             sub: "outline", wfName: null, wf: null, modal: null, treeOpen: {} };
 let pollTimer = null;
 
@@ -439,6 +439,7 @@ async function loadPage(p) {
   if (p === "jobs") return loadJobs();
   if (p === "acceptance") return loadAcceptance();
   if (p === "delivery") return loadDelivery();
+  if (p === "ledger") return loadLedger(S.ledgerTab);
 }
 function setSub(name) {
   S.sub = name;
@@ -1003,6 +1004,69 @@ async function showJobLog(id) {
   $("#drawerLog").textContent = (d.events || []).map((e) => `[${e.at || e.ts || ""}] ${e.level || ""} ${e.msg || ""}`).join("\n") || "暂无日志";
 }
 
+/* ================= 账本页（DB 四表） ================= */
+const LEDGER_TABS = {
+  assets: { url: "/api/assets_ledger", title: "资产 assets",
+    cols: [{ h: "id", k: "id" }, { h: "kind", k: "kind" }, { h: "ref_id", k: "ref_id", cls: "mono" },
+      { h: "display_name", k: "display_name" }, { h: "file_path", k: "file_path", cls: "mono" },
+      { h: "md5", f: (r) => esc((r.md5 || "").slice(0, 12)), cls: "mono" },
+      { h: "bytes", f: (r) => (r.bytes ? kb(r.bytes) : "—") },
+      { h: "episode", k: "episode_id" }, { h: "入库时间", k: "created_at", cls: "mono" }] },
+  render: { url: "/api/render_jobs", title: "渲染明细 render_jobs",
+    cols: [{ h: "id", k: "id" }, { h: "engine", k: "engine" }, { h: "task_type", k: "task_type" },
+      { h: "shot", k: "shot_ref" }, { h: "segment", k: "segment_ref" }, { h: "tier", k: "tier" },
+      { h: "external_job_id", k: "external_job_id", cls: "mono" },
+      { h: "duration", f: (r) => (r.duration_sec != null ? r.duration_sec + "s" : "—") },
+      { h: "cost", f: (r) => (r.cost_credits != null ? r.cost_credits : "—") },
+      { h: "status", k: "status" }, { h: "job_row", k: "job_row_id" }] },
+  delivery: { url: "/api/deliveries", title: "交付 deliveries",
+    cols: [{ h: "id", k: "id" }, { h: "file_path", k: "file_path", cls: "mono" },
+      { h: "md5", f: (r) => esc((r.md5 || "").slice(0, 12)), cls: "mono" },
+      { h: "bytes", f: (r) => (r.bytes ? kb(r.bytes) : "—") },
+      { h: "规格", f: (r) => (r.width ? r.width + "×" + r.height : "—") },
+      { h: "frames", k: "frames" },
+      { h: "duration", f: (r) => (r.duration_sec != null ? r.duration_sec + "s" : "—") },
+      { h: "final", f: (r) => (r.is_final ? "★ 最终版" : "—") },
+      { h: "入库时间", k: "created_at", cls: "mono" }] },
+  acceptance: { url: "/api/acceptance_ledger", title: "验收快照 acceptance_results",
+    cols: [{ h: "id", k: "id" }, { h: "check_key", k: "check_key", cls: "mono" },
+      { h: "label", k: "label" }, { h: "threshold", k: "threshold" },
+      { h: "measured", k: "measured" }, { h: "status", k: "status" },
+      { h: "method", k: "method" }, { h: "note", k: "note" },
+      { h: "checked_at", k: "checked_at", cls: "mono" }] },
+};
+
+async function loadLedger(tab) {
+  tab = tab || S.ledgerTab || "assets";
+  S.ledgerTab = tab;
+  $$(".sn").forEach((b) => b.classList.toggle("active", b.dataset.l === tab));
+  const spec = LEDGER_TABS[tab];
+  const d = await api(spec.url);
+  const body = $("#ledgerBody");
+  if (d.error) { body.innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
+  $("#ledgerNote").textContent = d.note || "";
+  const rows = d.rows || [];
+  const cnt = Object.entries(d.counts || {}).map(([k, v]) => k + " " + v).join(" · ");
+  $("#ledgerStat").textContent =
+    spec.title + " · " + rows.length + " 行" + (cnt ? " · " + cnt : "") +
+    " · pid=" + (d.project_id ?? "—") + " eid=" + (d.episode_id ?? "—");
+  if (!rows.length) {
+    body.innerHTML = `<div class="empty">该集在库里没有记录（pid=${d.project_id ?? "—"} eid=${d.episode_id ?? "—"}）</div>`;
+  } else {
+    body.innerHTML = `<table><thead><tr>${spec.cols.map((c) => `<th>${esc(c.h)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map((r) => `<tr>${spec.cols.map((c) =>
+        `<td class="${c.cls || ""}">${c.f ? c.f(r) : esc(r[c.k] ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  }
+  if (tab === "acceptance" && d.human_review) {
+    const hr = d.human_review, ks = Object.keys(hr);
+    body.innerHTML += `<div class="panel"><h3>人工结论（权威源 episode.json，不入本表）</h3>
+      <table><thead><tr><th>镜</th><th>类型</th><th>状态</th><th>备注</th><th>时间</th></tr></thead>
+      <tbody>${ks.map((k) => `<tr><td class="mono">${esc(k)}</td>
+        <td>${esc(hr[k].kind)}</td><td>${esc(hr[k].status)}</td>
+        <td>${esc(hr[k].comment)}</td><td class="mono">${esc(hr[k].at)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+}
+
 /* ================= 验收 / 发布 ================= */
 const CHECK_LABEL = {
   blk_max_min: "块最大运动下限（防死图）",
@@ -1231,6 +1295,7 @@ $("#drawerClose").onclick = closeDrawer;
 $("#projSearch").oninput = renderProjects;
 $("#nav1").addEventListener("click", (e) => {
   const b = e.target.closest(".n1"); if (!b) return;
+  const sn = e.target.closest(".sn"); if (sn) { loadLedger(sn.dataset.l); return; }
   loadPage(b.dataset.p);
 });
 $("#nav2").addEventListener("click", (e) => {

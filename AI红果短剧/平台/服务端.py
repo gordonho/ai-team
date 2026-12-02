@@ -1781,6 +1781,151 @@ def apply_review(payload):
     return back.get("review")
 
 
+# ---------------- DB 账本接线（四张表）----------------
+
+def _db_ctx(proj=None, ep_code=None):
+    """把「项目代号 + 集号」解析成库里的 project_id / episode_id。
+
+    四张表（render_jobs / assets / deliveries / acceptance_results）都用
+    数字 id 外键，而平台上下文是代号 —— 这里做一次映射。
+
+    **无上下文时返回 (None, None)，不猜。**
+    之前兜底取 `projects[0]`，而 list_projects() 按 created_at DESC 排序，
+    projects[0] 是**最新建的项目**（实测是 WK-002 而非 NOIR），
+    于是默认上下文指向别人/别的项目 —— 页面显示的是别的集的数据，
+    而用户以为看的是当前集（2026-12-02 实测）。
+    没选项目就说没选，别猜。
+
+    列名坑：list_projects() 走视图 v_project_overview，项目名列是
+    **project_name**（不是 projects 表的 name）；视图把 name 改名了，
+    取错列会永远匹配不上（2026-12-02 实测）。
+    """
+    proj = proj or CURRENT["project"] or ""
+    ep_code = ep_code or CURRENT["episode"] or ""
+    if not proj or not ep_code:
+        return None, None
+    projects = DB.list_projects() or []
+    pid = eid = None
+    for row in projects:
+        nm = row.get("project_name") or row.get("name")
+        if str(nm or "") == str(proj):
+            pid = row.get("project_id") or row.get("id")
+            break
+    if pid is None:
+        return None, None
+    for row in (DB.list_episodes(pid) or []):
+        if str(row.get("code") or "") == str(ep_code):
+            eid = row.get("id")
+            break
+    return pid, eid
+
+
+def render_jobs_page():
+    """渲染明细页：render_jobs 表（单条渲染 ↔ 引擎 job id）。
+
+    分工（§六 v3 Q2）：jobs = 流程级批次，render_jobs = 单条渲染明细。
+    一对一的情况下只写 render_jobs，jobs.external_* 保持 none/NULL ——
+    不许两边记同一个 Phosphene job id。
+    """
+    pid, eid = _db_ctx()
+    rows = DB.list_render_jobs(episode_id=eid) if eid else []
+    out = []
+    for r in rows:
+        out.append({
+            "id": r.get("id"), "engine": r.get("engine"), "task_type": r.get("task_type"),
+            "shot_ref": r.get("shot_ref"), "segment_ref": r.get("segment_ref"),
+            "tier": r.get("tier"), "external_job_id": r.get("external_job_id"),
+            "duration_sec": r.get("duration_sec"), "cost_credits": r.get("cost_credits"),
+            "status": r.get("status"), "error": r.get("error"),
+            "started_at": r.get("started_at"), "finished_at": r.get("finished_at"),
+            "job_row_id": r.get("job_row_id"),
+            "params": r.get("params"),
+        })
+    counts = {}
+    for r in out:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    return {"rows": out, "counts": counts, "total": len(out),
+            "episode_id": eid, "project_id": pid,
+            "note": "render_jobs = 单条渲染明细；jobs = 流程级批次（external_* 保持 none，不双写）"}
+
+
+def assets_ledger_page():
+    """资产台账页：assets 表（静帧/音频/角色/场景）。
+
+    分工（§六 v3 Q3）：ref_id = 文件名带扩展名；角色/场景用逻辑名；
+    成片 mp4 不进 assets，走 deliveries。
+    """
+    pid, eid = _db_ctx()
+    rows = DB.list_assets(project_id=pid) if pid else []
+    out = []
+    for r in rows:
+        out.append({
+            "id": r.get("id"), "kind": r.get("kind"), "ref_id": r.get("ref_id"),
+            "display_name": r.get("display_name"), "file_path": r.get("file_path"),
+            "md5": r.get("md5"), "bytes": r.get("bytes"),
+            "episode_id": r.get("episode_id"), "meta": r.get("meta"),
+            "created_at": r.get("created_at"),
+        })
+    counts = {}
+    for r in out:
+        counts[r["kind"]] = counts.get(r["kind"], 0) + 1
+    return {"rows": out, "counts": counts, "total": len(out),
+            "project_id": pid, "episode_id": eid,
+            "note": "成片不在本表，走 deliveries；ref_id=文件名带扩展名，角色/场景用逻辑名"}
+
+
+def deliveries_page():
+    """交付页：deliveries 表（成片版本 + 最终版标记）。"""
+    pid, eid = _db_ctx()
+    rows = DB.list_deliveries(eid) if eid else []
+    out = []
+    for r in rows:
+        out.append({
+            "id": r.get("id"), "file_path": r.get("file_path"), "md5": r.get("md5"),
+            "bytes": r.get("bytes"), "width": r.get("width"), "height": r.get("height"),
+            "frames": r.get("frames"), "duration_sec": r.get("duration_sec"),
+            "is_final": r.get("is_final"), "created_at": r.get("created_at"),
+        })
+    return {"rows": out, "total": len(out), "episode_id": eid, "project_id": pid,
+            "final_count": sum(1 for r in out if r["is_final"]),
+            "note": "成片索引表；二进制在磁盘，这里只存路径 + md5 + 规格"}
+
+
+def acceptance_ledger_page():
+    """验收快照页：acceptance_results 表（**测量快照**，不是权威）。
+
+    分工（§六 v3 Q1）：episode.json 是唯一事实源；
+    本表只存实测快照，status 用机器词表 pass/fail/pending/manual；
+    人工结论 approved/rejected 不进本表。冲突一律以 json 为准。
+    """
+    pid, eid = _db_ctx()
+    rows = DB.list_acceptance(eid) if eid else []
+    out = []
+    for r in rows:
+        out.append({
+            "id": r.get("id"), "check_key": r.get("check_key"), "label": r.get("label"),
+            "threshold": r.get("threshold"), "measured": r.get("measured"),
+            "status": r.get("status"), "method": r.get("method"), "note": r.get("note"),
+            "delivery_id": r.get("delivery_id"), "checked_at": r.get("checked_at"),
+        })
+    # 人工结论（从 episode.json 读，只读展示，不进库）
+    ep = episode()
+    human = {}
+    for k, v in ((ep.get("review") or {}).get("shots") or {}).items():
+        human[str(k)] = {"status": v.get("status"), "comment": v.get("comment"),
+                         "at": v.get("at"), "kind": "review"}
+    for k, v in ((ep.get("lipsync") or {}).get("human") or {}).items():
+        human[str(k)] = {"status": v.get("status"), "comment": v.get("note"),
+                         "at": v.get("at"), "kind": "lipsync"}
+    counts = {}
+    for r in out:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    return {"rows": out, "counts": counts, "total": len(out),
+            "episode_id": eid, "project_id": pid,
+            "human_review": human,
+            "note": "本表=测量快照；人工结论以 episode.json 为准（approved/rejected 不入本表）"}
+
+
 # ---------------- 动作 ----------------
 
 ACTION_LOCK = threading.Lock()
@@ -2662,6 +2807,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, edit_page())
         if path == "/api/acceptance":
             return self._send(200, acceptance_page())
+        # ---- DB 账本四表（§六 v3 接线）----
+        if path == "/api/render_jobs":
+            return self._send(200, render_jobs_page())
+        if path == "/api/assets_ledger":
+            return self._send(200, assets_ledger_page())
+        if path == "/api/deliveries":
+            return self._send(200, deliveries_page())
+        if path == "/api/acceptance_ledger":
+            return self._send(200, acceptance_ledger_page())
         if path == "/api/validation":
             return self._send(200, validation_page())
         if path == "/api/delivery":

@@ -109,6 +109,7 @@
     <button class="n1" data-p="validation">校验</button>
     <button class="n1" data-p="jobs">任务</button>
     <button class="n1" data-p="acceptance">验收</button>
+    <button class="n1" data-p="ledger">账本</button>
     <button class="n1" data-p="delivery">发布</button>
   </nav>
 
@@ -262,6 +263,23 @@
       <div class="panel"><h3>验收项</h3><div id="accChecks"></div></div>
       <div class="panel"><h3>成片版本</h3><div id="accFilms"></div></div>
     </section>
+
+  <!-- ========== 账本（DB 四表） ========== -->
+  <section class="page" id="p-ledger">
+    <div class="toolbar">
+      <h2 class="tb-title">账本 · MySQL 四表</h2>
+      <div class="subnav">
+        <button class="sn active" data-l="assets">资产 assets</button>
+        <button class="sn" data-l="render">渲染 render_jobs</button>
+        <button class="sn" data-l="delivery">交付 deliveries</button>
+        <button class="sn" data-l="acceptance">验收 acceptance_results</button>
+      </div>
+      <div class="spacer"></div>
+      <span class="stat" id="ledgerStat"></span>
+    </div>
+    <div class="empty" id="ledgerNote" style="margin:8px 0"></div>
+    <div id="ledgerBody"></div>
+  </section>
 
     <!-- ========== 发布 ========== -->
     <section class="page" id="p-delivery">
