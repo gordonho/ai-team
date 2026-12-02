@@ -1,670 +1,672 @@
 {
-  "episode": {
-    "id": "EP02",
-    "title": "死后三天的签名",
-    "platform": "红果短剧",
-    "total_episodes": 30,
-    "paywall_episode": null,
-    "ai_disclosure": true,
-    "hook_3s": "三年前，我亲眼看着丈夫从这栋楼顶坠落；今天，我坐进了他隔壁的工位。",
-    "cliffhanger": "相拥的下一秒，她手机亮起匿名短信：“合同还有第二份，被保险人是沈墨白。”"
-  },
-  "spec": {
-    "fps": 25,
-    "width": 1080,
-    "height": 1920,
-    "render_fps": 24,
-    "duration_sec": 60.0,
-    "hook_3s": "",
-    "cliffhanger": ""
-  },
-  "assets": {
-    "characters": [
-      {
-        "name": "女主",
-        "appearance": "二十八岁，素净鹅蛋脸，眼下有淡青黑，穿米白羊绒大衣配白衬衫，长发低马尾，手腕戴旧银表。",
-        "personality": "冷静缜密，克制隐忍，习惯独自查真相，至死不肯示弱。",
-        "voice_hint": "中低音色，语速偏慢，语气平稳压抑，关键时刻气息发紧。",
-        "emotions": [
-          "警觉",
-          "压抑",
-          "悲恸",
-          "释然"
-        ],
-        "id": "女主",
-        "reference_image": null,
-        "reference_images": [],
-        "voice_id": "serena",
-        "voice_emotions": [
-          "警觉",
-          "压抑",
-          "悲恸",
-          "释然"
-        ]
-      },
-      {
-        "name": "对手",
-        "appearance": "四十岁上下，油亮背头，深灰西装三件套配金袖扣，鹰钩鼻，眼神阴冷，嘴角常带假笑",
-        "personality": "伪善算计，狠辣多疑，擅长以钱压人、翻脸无情",
-        "voice_hint": "低沉偏沙哑的男中音，语速慢，笑意里藏威胁",
-        "emotions": [
-          "假笑",
-          "阴沉",
-          "威胁",
-          "暴怒"
-        ],
-        "id": "对手",
-        "reference_image": null,
-        "reference_images": [],
-        "voice_id": "vivian",
-        "voice_emotions": [
-          "假笑",
-          "阴沉",
-          "威胁",
-          "暴怒"
-        ]
-      }
+ "episode": {
+  "id": "EP02",
+  "title": "死后三天的签名",
+  "platform": "红果短剧",
+  "total_episodes": 30,
+  "paywall_episode": null,
+  "ai_disclosure": true,
+  "hook_3s": "三年前，我亲眼看着丈夫从这栋楼顶坠落；今天，我坐进了他隔壁的工位。",
+  "cliffhanger": "相拥的下一秒，她手机亮起匿名短信：“合同还有第二份，被保险人是沈墨白。”"
+ },
+ "spec": {
+  "fps": 25,
+  "width": 1080,
+  "height": 1920,
+  "render_fps": 24,
+  "duration_sec": 60.0,
+  "hook_3s": "",
+  "cliffhanger": ""
+ },
+ "assets": {
+  "characters": [
+   {
+    "name": "女主",
+    "appearance": "二十八岁，素净鹅蛋脸，眼下有淡青黑，穿米白羊绒大衣配白衬衫，长发低马尾，手腕戴旧银表。",
+    "personality": "冷静缜密，克制隐忍，习惯独自查真相，至死不肯示弱。",
+    "voice_hint": "中低音色，语速偏慢，语气平稳压抑，关键时刻气息发紧。",
+    "emotions": [
+     "警觉",
+     "压抑",
+     "悲恸",
+     "释然"
     ],
-    "scenes": [
-      {
-        "id": "1",
-        "title": "沈氏档案室·深夜",
-        "duration_sec": 18,
-        "reference_image": null,
-        "prompt": "Vertical 9:16, night, dim corporate archive room, tall rows of metal shelves, dust motes floating in a thin flashlight beam, a young woman in white blouse and dark pencil skirt, tense thriller mood, cold blue-green grade, shallow depth of field"
-      },
-      {
-        "id": "2",
-        "title": "总裁办公室·保险柜前",
-        "duration_sec": 20,
-        "reference_image": null,
-        "prompt": "Vertical 9:16, luxury CEO office at night, floor-to-ceiling windows with distant city lights, a wall safe hidden behind a tilted oil painting, woman crouching with a small flashlight, high-contrast chiaroscuro lighting, suspense thriller, slight handheld camera"
-      },
-      {
-        "id": "3",
-        "title": "办公桌前·蓝光",
-        "duration_sec": 22,
-        "reference_image": null,
-        "prompt": "Vertical 9:16, CEO office desk at night, laptop screen glow lighting a woman's tense face from below, a tall man in a dark suit standing silhouetted in the doorway, backlit by corridor light, teal and amber grade, thriller tension, slow push-in"
-      }
+    "id": "女主",
+    "reference_image": "项目/EP02/03-分镜/stills/out/CHAR-女主.png",
+    "reference_images": [
+     "项目/EP02/03-分镜/stills/out/CHAR-女主.png"
+    ],
+    "voice_id": "serena",
+    "voice_emotions": [
+     "警觉",
+     "压抑",
+     "悲恸",
+     "释然"
     ]
-  },
-  "shots": [
-    {
-      "key": "1",
-      "scene_id": "1",
-      "character_id": "",
-      "type": "atmosphere",
-      "text": "",
-      "duration_sec": 3.0,
-      "start_frame": null,
-      "end_frame": null,
-      "voice": {
-        "character_id": "",
-        "emotion": "神秘、悬疑",
-        "tts_file": null,
-        "audio_duration_sec": null
-      },
-      "video": {
-        "mode": "t2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "2",
-      "scene_id": "1",
-      "character_id": "女主",
-      "type": "vo",
-      "text": "顾沉，你的名字，为什么会出现在这里。",
-      "duration_sec": 5.0,
-      "start_frame": 0,
-      "end_frame": 108,
-      "voice": {
-        "character_id": "女主",
-        "emotion": "压抑、颤抖",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句2.wav",
-        "audio_duration_sec": 4.48
-      },
-      "video": {
-        "mode": "still",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "3",
-      "scene_id": "1",
-      "character_id": "对手",
-      "type": "dialogue",
-      "text": "林秘书，这么晚还在加班？",
-      "duration_sec": 4.0,
-      "start_frame": 110,
-      "end_frame": 172,
-      "voice": {
-        "character_id": "对手",
-        "emotion": "试探、温和压迫",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句3.wav",
-        "audio_duration_sec": 2.56
-      },
-      "video": {
-        "mode": "a2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "4",
-      "scene_id": "1",
-      "character_id": "女主",
-      "type": "dialogue",
-      "text": "沈总，旧档案要归档。",
-      "duration_sec": 3.0,
-      "start_frame": 175,
-      "end_frame": 223,
-      "voice": {
-        "character_id": "女主",
-        "emotion": "强装镇定",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句4.wav",
-        "audio_duration_sec": 2.0
-      },
-      "video": {
-        "mode": "a2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "5",
-      "scene_id": "1",
-      "character_id": "",
-      "type": "atmosphere",
-      "text": "",
-      "duration_sec": 3.0,
-      "start_frame": null,
-      "end_frame": null,
-      "voice": {
-        "character_id": "",
-        "emotion": "屏息、暗中观察",
-        "tts_file": null,
-        "audio_duration_sec": null
-      },
-      "video": {
-        "mode": "t2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "6",
-      "scene_id": "2",
-      "character_id": "",
-      "type": "empty",
-      "text": "",
-      "duration_sec": 3.0,
-      "start_frame": null,
-      "end_frame": null,
-      "voice": {
-        "character_id": "",
-        "emotion": "窥视、危机感",
-        "tts_file": null,
-        "audio_duration_sec": null
-      },
-      "video": {
-        "mode": "t2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "7",
-      "scene_id": "2",
-      "character_id": "女主",
-      "type": "dialogue",
-      "text": "密码不是他生日——是他妻子的忌日。",
-      "duration_sec": 4.0,
-      "start_frame": 226,
-      "end_frame": 297,
-      "voice": {
-        "character_id": "女主",
-        "emotion": "冷静、笃定",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句7.wav",
-        "audio_duration_sec": 2.96
-      },
-      "video": {
-        "mode": "a2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "8",
-      "scene_id": "2",
-      "character_id": "",
-      "type": "atmosphere",
-      "text": "",
-      "duration_sec": 4.0,
-      "start_frame": null,
-      "end_frame": null,
-      "voice": {
-        "character_id": "",
-        "emotion": "紧张、心跳加速",
-        "tts_file": null,
-        "audio_duration_sec": null
-      },
-      "video": {
-        "mode": "t2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "9",
-      "scene_id": "2",
-      "character_id": "女主",
-      "type": "vo",
-      "text": "保险柜里没有账本，只有一份加密文件。",
-      "duration_sec": 4.0,
-      "start_frame": 300,
-      "end_frame": 376,
-      "voice": {
-        "character_id": "女主",
-        "emotion": "疑惑、警觉",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句9.wav",
-        "audio_duration_sec": 3.2
-      },
-      "video": {
-        "mode": "still",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "10",
-      "scene_id": "2",
-      "character_id": "女主",
-      "type": "dialogue",
-      "text": "当事人：顾沉。项目代号——坠落。",
-      "duration_sec": 5.0,
-      "start_frame": 379,
-      "end_frame": 494,
-      "voice": {
-        "character_id": "女主",
-        "emotion": "震惊、怒意上涌",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句10.wav",
-        "audio_duration_sec": 4.8
-      },
-      "video": {
-        "mode": "a2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "11",
-      "scene_id": "3",
-      "character_id": "",
-      "type": "atmosphere",
-      "text": "",
-      "duration_sec": 3.0,
-      "start_frame": null,
-      "end_frame": null,
-      "voice": {
-        "character_id": "",
-        "emotion": "焦灼、倒计时",
-        "tts_file": null,
-        "audio_duration_sec": null
-      },
-      "video": {
-        "mode": "t2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "12",
-      "scene_id": "3",
-      "character_id": "女主",
-      "type": "dialogue",
-      "text": "再给我三分钟……三分钟就好。",
-      "duration_sec": 4.0,
-      "start_frame": 497,
-      "end_frame": 561,
-      "voice": {
-        "character_id": "女主",
-        "emotion": "低声祈祷",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句12.wav",
-        "audio_duration_sec": 2.66
-      },
-      "video": {
-        "mode": "a2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "13",
-      "scene_id": "3",
-      "character_id": "对手",
-      "type": "vo",
-      "text": "林秘书，你在找什么？",
-      "duration_sec": 3.0,
-      "start_frame": 564,
-      "end_frame": 614,
-      "voice": {
-        "character_id": "对手",
-        "emotion": "平静、致命",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句13.wav",
-        "audio_duration_sec": 2.08
-      },
-      "video": {
-        "mode": "still",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "14",
-      "scene_id": "3",
-      "character_id": "女主",
-      "type": "dialogue",
-      "text": "沈总……",
-      "duration_sec": 2.0,
-      "start_frame": 617,
-      "end_frame": 634,
-      "voice": {
-        "character_id": "女主",
-        "emotion": "僵住、呼吸停滞",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句14.wav",
-        "audio_duration_sec": 0.72
-      },
-      "video": {
-        "mode": "a2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "15",
-      "scene_id": "3",
-      "character_id": "",
-      "type": "atmosphere",
-      "text": "",
-      "duration_sec": 4.0,
-      "start_frame": null,
-      "end_frame": null,
-      "voice": {
-        "character_id": "",
-        "emotion": "希望崩塌",
-        "tts_file": null,
-        "audio_duration_sec": null
-      },
-      "video": {
-        "mode": "t2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    },
-    {
-      "key": "16",
-      "scene_id": "3",
-      "character_id": "对手",
-      "type": "dialogue",
-      "text": "有些名字，翻一次，就再也合不上了。",
-      "duration_sec": 6.0,
-      "start_frame": 637,
-      "end_frame": 729,
-      "voice": {
-        "character_id": "对手",
-        "emotion": "意味深长、威胁",
-        "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句16.wav",
-        "audio_duration_sec": 3.84
-      },
-      "video": {
-        "mode": "a2v",
-        "engine": "h3",
-        "tier": "draft_10s",
-        "first_frame": null,
-        "prompt": null,
-        "clip_file": null,
-        "job_id": null,
-        "status": "pending"
-      },
-      "transition": {
-        "type": "cut",
-        "duration_sec": 0
-      },
-      "notes": ""
-    }
+   },
+   {
+    "name": "对手",
+    "appearance": "四十岁上下，油亮背头，深灰西装三件套配金袖扣，鹰钩鼻，眼神阴冷，嘴角常带假笑",
+    "personality": "伪善算计，狠辣多疑，擅长以钱压人、翻脸无情",
+    "voice_hint": "低沉偏沙哑的男中音，语速慢，笑意里藏威胁",
+    "emotions": [
+     "假笑",
+     "阴沉",
+     "威胁",
+     "暴怒"
+    ],
+    "id": "对手",
+    "reference_image": null,
+    "reference_images": [],
+    "voice_id": "vivian",
+    "voice_emotions": [
+     "假笑",
+     "阴沉",
+     "威胁",
+     "暴怒"
+    ]
+   }
   ],
-  "audio_master": {
-    "file": "项目/EP02/04-音频/EP02/EP02_音轨.wav",
-    "frames": 729,
-    "seconds": 30.38,
-    "max_offset_ms": 0.0
+  "scenes": [
+   {
+    "id": "1",
+    "title": "沈氏档案室·深夜",
+    "duration_sec": 18,
+    "reference_image": null,
+    "prompt": "Vertical 9:16, night, dim corporate archive room, tall rows of metal shelves, dust motes floating in a thin flashlight beam, a young woman in white blouse and dark pencil skirt, tense thriller mood, cold blue-green grade, shallow depth of field"
+   },
+   {
+    "id": "2",
+    "title": "总裁办公室·保险柜前",
+    "duration_sec": 20,
+    "reference_image": null,
+    "prompt": "Vertical 9:16, luxury CEO office at night, floor-to-ceiling windows with distant city lights, a wall safe hidden behind a tilted oil painting, woman crouching with a small flashlight, high-contrast chiaroscuro lighting, suspense thriller, slight handheld camera"
+   },
+   {
+    "id": "3",
+    "title": "办公桌前·蓝光",
+    "duration_sec": 22,
+    "reference_image": null,
+    "prompt": "Vertical 9:16, CEO office desk at night, laptop screen glow lighting a woman's tense face from below, a tall man in a dark suit standing silhouetted in the doorway, backlit by corridor light, teal and amber grade, thriller tension, slow push-in"
+   }
+  ]
+ },
+ "shots": [
+  {
+   "key": "1",
+   "scene_id": "1",
+   "character_id": "",
+   "type": "atmosphere",
+   "text": "",
+   "duration_sec": 3.0,
+   "start_frame": null,
+   "end_frame": null,
+   "voice": {
+    "character_id": "",
+    "emotion": "神秘、悬疑",
+    "tts_file": null,
+    "audio_duration_sec": null
+   },
+   "video": {
+    "mode": "t2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
   },
-  "delivery": {
-    "container": "mp4",
-    "video_codec": "h264",
-    "audio_codec": "aac",
-    "bgm_lufs": -24,
-    "cover_image": null,
-    "subtitle_file": null
+  {
+   "key": "2",
+   "scene_id": "1",
+   "character_id": "女主",
+   "type": "vo",
+   "text": "顾沉，你的名字，为什么会出现在这里。",
+   "duration_sec": 5.0,
+   "start_frame": 0,
+   "end_frame": 108,
+   "voice": {
+    "character_id": "女主",
+    "emotion": "压抑、颤抖",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句2.wav",
+    "audio_duration_sec": 4.48
+   },
+   "video": {
+    "mode": "still",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
   },
-  "outline": {
-    "synopsis": "林晚以秘书身份潜入沈氏集团，发现丈夫的死与一份保险合同有关，而签字日期竟在丈夫坠楼之后。",
-    "episodes": [
-      {
-        "no": 1,
-        "title": "入职第一天",
-        "synopsis": "林晚以秘书身份入职沈氏，借整理旧档案之机接近总裁沈墨白，寻找丈夫顾沉坠楼的真相。深夜她撬开保险柜，里面只有一份标注丈夫姓名的加密文件。",
-        "hook_3s": "三年前，我亲眼看着丈夫从这栋楼顶坠落；今天，我坐进了他隔壁的工位。",
-        "cliffhanger": "文件袋里掉出一份人寿保单，被保险人一栏，写着“顾沉”。"
-      },
-      {
-        "no": 2,
-        "title": "死亡之后三天的签名",
-        "synopsis": "林晚偷拍保单：赔付三千万，受益人是沈氏集团。签字页上“林晚”三个字清清楚楚。沈墨白突然通知她，明天起调进总裁办。",
-        "hook_3s": "保单上的签字日期，是我丈夫坠楼之后的第三天。",
-        "cliffhanger": "台灯下比对笔迹，那三个字与她自己的笔迹分毫不差——可那三天，她正高烧昏迷。"
-      },
-      {
-        "no": 3,
-        "title": "空白的七十二小时",
-        "synopsis": "林晚查到自己当年被诊断为急性应激失忆，保单经办人是法务部顾渊。沈墨白突然提拔她进总裁办，盯着她发抖的手说“别抖”。",
-        "hook_3s": "三年前那七十二小时，我的记忆是一片空白。",
-        "cliffhanger": "电梯门合上，顾渊摘下口罩——那张脸，和她死去的丈夫一模一样。"
-      },
-      {
-        "no": 4,
-        "title": "弟弟",
-        "synopsis": "顾渊自称是顾沉的双胞胎弟弟，说哥哥被人灭口，劝她立刻收手。林晚追查赔付金流向，发现钱进了一个账户，开户签名是她自己。",
-        "hook_3s": "他说他叫顾渊，是顾沉从未提过的双胞胎弟弟。",
-        "cliffhanger": "沈墨白把监控原片推到她面前：“看清楚，坠楼那晚，天台上站着三个人。”"
-      },
-      {
-        "no": 5,
-        "title": "天台上的第三个人",
-        "synopsis": "第三个人穿着林晚的外套——是被下药的她。顾渊露出腕上旧伤，说出只有夫妻才知道的那句话。录音曝光，沈鹤年被带走。",
-        "hook_3s": "监控里的第三个人，穿着我的外套。",
-        "cliffhanger": "相拥的下一秒，她手机亮起匿名短信：“合同还有第二份，被保险人是沈墨白。”"
-      }
-    ],
-    "logline": "为查丈夫坠楼真相，她潜入集团当秘书，却发现保单上的签字日期在丈夫死后三天。"
+  {
+   "key": "3",
+   "scene_id": "1",
+   "character_id": "对手",
+   "type": "dialogue",
+   "text": "林秘书，这么晚还在加班？",
+   "duration_sec": 4.0,
+   "start_frame": 110,
+   "end_frame": 172,
+   "voice": {
+    "character_id": "对手",
+    "emotion": "试探、温和压迫",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句3.wav",
+    "audio_duration_sec": 2.56
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
   },
-  "pipeline": {
-    "created_by": "human:ican",
-    "stages_done": [
-      "audio_master",
-      "characters",
-      "create",
-      "outline",
-      "shots",
-      "voice"
-    ],
-    "updated": "2026-12-02 11:15:57",
-    "llm_usage": {
-      "prompt_tokens": 331,
-      "completion_tokens": 3027,
-      "total_tokens": 3358,
-      "prompt_tokens_details": {
-        "cached_tokens": 0
-      },
-      "completion_tokens_details": {
-        "reasoning_tokens": 2463
-      },
-      "prompt_cache_hit_tokens": 0,
-      "prompt_cache_miss_tokens": 331
-    }
+  {
+   "key": "4",
+   "scene_id": "1",
+   "character_id": "女主",
+   "type": "dialogue",
+   "text": "沈总，旧档案要归档。",
+   "duration_sec": 3.0,
+   "start_frame": 175,
+   "end_frame": 223,
+   "voice": {
+    "character_id": "女主",
+    "emotion": "强装镇定",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜1句4.wav",
+    "audio_duration_sec": 2.0
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "5",
+   "scene_id": "1",
+   "character_id": "",
+   "type": "atmosphere",
+   "text": "",
+   "duration_sec": 3.0,
+   "start_frame": null,
+   "end_frame": null,
+   "voice": {
+    "character_id": "",
+    "emotion": "屏息、暗中观察",
+    "tts_file": null,
+    "audio_duration_sec": null
+   },
+   "video": {
+    "mode": "t2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "6",
+   "scene_id": "2",
+   "character_id": "",
+   "type": "empty",
+   "text": "",
+   "duration_sec": 3.0,
+   "start_frame": null,
+   "end_frame": null,
+   "voice": {
+    "character_id": "",
+    "emotion": "窥视、危机感",
+    "tts_file": null,
+    "audio_duration_sec": null
+   },
+   "video": {
+    "mode": "t2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "7",
+   "scene_id": "2",
+   "character_id": "女主",
+   "type": "dialogue",
+   "text": "密码不是他生日——是他妻子的忌日。",
+   "duration_sec": 4.0,
+   "start_frame": 226,
+   "end_frame": 297,
+   "voice": {
+    "character_id": "女主",
+    "emotion": "冷静、笃定",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句7.wav",
+    "audio_duration_sec": 2.96
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "8",
+   "scene_id": "2",
+   "character_id": "",
+   "type": "atmosphere",
+   "text": "",
+   "duration_sec": 4.0,
+   "start_frame": null,
+   "end_frame": null,
+   "voice": {
+    "character_id": "",
+    "emotion": "紧张、心跳加速",
+    "tts_file": null,
+    "audio_duration_sec": null
+   },
+   "video": {
+    "mode": "t2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "9",
+   "scene_id": "2",
+   "character_id": "女主",
+   "type": "vo",
+   "text": "保险柜里没有账本，只有一份加密文件。",
+   "duration_sec": 4.0,
+   "start_frame": 300,
+   "end_frame": 376,
+   "voice": {
+    "character_id": "女主",
+    "emotion": "疑惑、警觉",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句9.wav",
+    "audio_duration_sec": 3.2
+   },
+   "video": {
+    "mode": "still",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "10",
+   "scene_id": "2",
+   "character_id": "女主",
+   "type": "dialogue",
+   "text": "当事人：顾沉。项目代号——坠落。",
+   "duration_sec": 5.0,
+   "start_frame": 379,
+   "end_frame": 494,
+   "voice": {
+    "character_id": "女主",
+    "emotion": "震惊、怒意上涌",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜2句10.wav",
+    "audio_duration_sec": 4.8
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "11",
+   "scene_id": "3",
+   "character_id": "",
+   "type": "atmosphere",
+   "text": "",
+   "duration_sec": 3.0,
+   "start_frame": null,
+   "end_frame": null,
+   "voice": {
+    "character_id": "",
+    "emotion": "焦灼、倒计时",
+    "tts_file": null,
+    "audio_duration_sec": null
+   },
+   "video": {
+    "mode": "t2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "12",
+   "scene_id": "3",
+   "character_id": "女主",
+   "type": "dialogue",
+   "text": "再给我三分钟……三分钟就好。",
+   "duration_sec": 4.0,
+   "start_frame": 497,
+   "end_frame": 561,
+   "voice": {
+    "character_id": "女主",
+    "emotion": "低声祈祷",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句12.wav",
+    "audio_duration_sec": 2.66
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "13",
+   "scene_id": "3",
+   "character_id": "对手",
+   "type": "vo",
+   "text": "林秘书，你在找什么？",
+   "duration_sec": 3.0,
+   "start_frame": 564,
+   "end_frame": 614,
+   "voice": {
+    "character_id": "对手",
+    "emotion": "平静、致命",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句13.wav",
+    "audio_duration_sec": 2.08
+   },
+   "video": {
+    "mode": "still",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "14",
+   "scene_id": "3",
+   "character_id": "女主",
+   "type": "dialogue",
+   "text": "沈总……",
+   "duration_sec": 2.0,
+   "start_frame": 617,
+   "end_frame": 634,
+   "voice": {
+    "character_id": "女主",
+    "emotion": "僵住、呼吸停滞",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句14.wav",
+    "audio_duration_sec": 0.72
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "15",
+   "scene_id": "3",
+   "character_id": "",
+   "type": "atmosphere",
+   "text": "",
+   "duration_sec": 4.0,
+   "start_frame": null,
+   "end_frame": null,
+   "voice": {
+    "character_id": "",
+    "emotion": "希望崩塌",
+    "tts_file": null,
+    "audio_duration_sec": null
+   },
+   "video": {
+    "mode": "t2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
+  },
+  {
+   "key": "16",
+   "scene_id": "3",
+   "character_id": "对手",
+   "type": "dialogue",
+   "text": "有些名字，翻一次，就再也合不上了。",
+   "duration_sec": 6.0,
+   "start_frame": 637,
+   "end_frame": 729,
+   "voice": {
+    "character_id": "对手",
+    "emotion": "意味深长、威胁",
+    "tts_file": "项目/EP02/04-音频/EP02/EP02-镜3句16.wav",
+    "audio_duration_sec": 3.84
+   },
+   "video": {
+    "mode": "a2v",
+    "engine": "h3",
+    "tier": "draft_10s",
+    "first_frame": null,
+    "prompt": null,
+    "clip_file": null,
+    "job_id": null,
+    "status": "pending"
+   },
+   "transition": {
+    "type": "cut",
+    "duration_sec": 0
+   },
+   "notes": ""
   }
+ ],
+ "audio_master": {
+  "file": "项目/EP02/04-音频/EP02/EP02_音轨.wav",
+  "frames": 729,
+  "seconds": 30.38,
+  "max_offset_ms": 0.0
+ },
+ "delivery": {
+  "container": "mp4",
+  "video_codec": "h264",
+  "audio_codec": "aac",
+  "bgm_lufs": -24,
+  "cover_image": null,
+  "subtitle_file": null
+ },
+ "outline": {
+  "synopsis": "林晚以秘书身份潜入沈氏集团，发现丈夫的死与一份保险合同有关，而签字日期竟在丈夫坠楼之后。",
+  "episodes": [
+   {
+    "no": 1,
+    "title": "入职第一天",
+    "synopsis": "林晚以秘书身份入职沈氏，借整理旧档案之机接近总裁沈墨白，寻找丈夫顾沉坠楼的真相。深夜她撬开保险柜，里面只有一份标注丈夫姓名的加密文件。",
+    "hook_3s": "三年前，我亲眼看着丈夫从这栋楼顶坠落；今天，我坐进了他隔壁的工位。",
+    "cliffhanger": "文件袋里掉出一份人寿保单，被保险人一栏，写着“顾沉”。"
+   },
+   {
+    "no": 2,
+    "title": "死亡之后三天的签名",
+    "synopsis": "林晚偷拍保单：赔付三千万，受益人是沈氏集团。签字页上“林晚”三个字清清楚楚。沈墨白突然通知她，明天起调进总裁办。",
+    "hook_3s": "保单上的签字日期，是我丈夫坠楼之后的第三天。",
+    "cliffhanger": "台灯下比对笔迹，那三个字与她自己的笔迹分毫不差——可那三天，她正高烧昏迷。"
+   },
+   {
+    "no": 3,
+    "title": "空白的七十二小时",
+    "synopsis": "林晚查到自己当年被诊断为急性应激失忆，保单经办人是法务部顾渊。沈墨白突然提拔她进总裁办，盯着她发抖的手说“别抖”。",
+    "hook_3s": "三年前那七十二小时，我的记忆是一片空白。",
+    "cliffhanger": "电梯门合上，顾渊摘下口罩——那张脸，和她死去的丈夫一模一样。"
+   },
+   {
+    "no": 4,
+    "title": "弟弟",
+    "synopsis": "顾渊自称是顾沉的双胞胎弟弟，说哥哥被人灭口，劝她立刻收手。林晚追查赔付金流向，发现钱进了一个账户，开户签名是她自己。",
+    "hook_3s": "他说他叫顾渊，是顾沉从未提过的双胞胎弟弟。",
+    "cliffhanger": "沈墨白把监控原片推到她面前：“看清楚，坠楼那晚，天台上站着三个人。”"
+   },
+   {
+    "no": 5,
+    "title": "天台上的第三个人",
+    "synopsis": "第三个人穿着林晚的外套——是被下药的她。顾渊露出腕上旧伤，说出只有夫妻才知道的那句话。录音曝光，沈鹤年被带走。",
+    "hook_3s": "监控里的第三个人，穿着我的外套。",
+    "cliffhanger": "相拥的下一秒，她手机亮起匿名短信：“合同还有第二份，被保险人是沈墨白。”"
+   }
+  ],
+  "logline": "为查丈夫坠楼真相，她潜入集团当秘书，却发现保单上的签字日期在丈夫死后三天。"
+ },
+ "pipeline": {
+  "created_by": "human:ican",
+  "stages_done": [
+   "audio_master",
+   "characters",
+   "create",
+   "outline",
+   "shots",
+   "voice"
+  ],
+  "updated": "2026-12-02 11:50:00",
+  "llm_usage": {
+   "prompt_tokens": 331,
+   "completion_tokens": 3027,
+   "total_tokens": 3358,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 2463
+   },
+   "prompt_cache_hit_tokens": 0,
+   "prompt_cache_miss_tokens": 331
+  }
+ }
 }
