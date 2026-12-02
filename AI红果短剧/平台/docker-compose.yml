@@ -22,6 +22,8 @@ services:
     ports:
       - "8080:8080"
     environment:
+      # 容器默认 UTC，会把审核/任务时间写成 08:52 而人看是 16:52，全部落库时间错 8 小时
+      TZ: Asia/Shanghai
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
       EP_NAME: "${EP_NAME:-EP01}"

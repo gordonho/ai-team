@@ -2524,5 +2524,99 @@
    "characters"
   ],
   "updated": "2026-12-02 08:29:05"
+ },
+ "lipsync": {
+  "script": {},
+  "human": {
+   "1": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:43:50"
+   },
+   "2": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:52:06"
+   },
+   "3": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:46:03"
+   },
+   "4a": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:46:29"
+   },
+   "4b": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:46:50"
+   },
+   "9": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:49:51"
+   },
+   "10": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:50:10"
+   },
+   "11": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:50:26"
+   },
+   "12": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:50:41"
+   },
+   "13": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:50:59"
+   },
+   "14": {
+    "status": "pass",
+    "by": "human:local",
+    "note": "",
+    "at": "2026-12-02 16:51:12"
+   }
+  },
+  "summary": {
+   "dialogue": 13,
+   "pass": 11,
+   "fail": 0,
+   "pending": 2,
+   "rule": "人眼判定为准，数值脚本只作参考",
+   "updated_at": "2026-12-02 16:52:06"
+  }
+ },
+ "review": {
+  "status": "rejected",
+  "comment": "有几个不行，不能用图片，要重新做。",
+  "reviewer": "human:local",
+  "updated_at": "2026-12-02 16:52:30",
+  "history": [
+   {
+    "status": "rejected",
+    "comment": "有几个不行，不能用图片，要重新做。",
+    "reviewer": "human:local",
+    "at": "2026-12-02 16:52:30"
+   }
+  ],
+  "content_hash": "bb0c7a2a189dfbe7a6e908c40479ab4c673e732df3988fa6bfef907d974a2b0a"
  }
 }
