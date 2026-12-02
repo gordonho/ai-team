@@ -383,6 +383,33 @@ $("#btnGenScript").onclick = () => {
     "下一步：接写作模型 API，按 shots 顺序生成 text 并写回 episode.json。";
 };
 
+
+/* ---------- 多项目切换 ---------- */
+async function loadProjects() {
+  const d = await api("/api/projects");
+  const sel = $("#epSwitch");
+  if (!sel || d.error) return;
+  const cur = d.current || "";
+  sel.innerHTML = (d.projects || [])
+    .map(p => `<option value="${esc(p.code)}"${p.code === cur ? " selected" : ""}>${esc(p.code)}${p.title && p.title !== p.code ? " · " + esc(p.title) : ""}</option>`)
+    .join("");
+  if (!(d.projects || []).some(p => p.code === cur) && cur) {
+    sel.insertAdjacentHTML("afterbegin", `<option value="${esc(cur)}" selected>${esc(cur)}</option>`);
+  }
+}
+
+async function switchProject(code) {
+  const r = await api("/api/switch?code=" + encodeURIComponent(code));
+  if (r.error) { alert("切换失败：" + r.error); return; }
+  // 清缓存：所有页的数据都是上一个项目的
+  for (const k of Object.keys(S)) delete S[k];
+  await loadOverview();
+  await loadPage(currentPage());
+  await loadProjects();
+}
+
+$("#epSwitch").addEventListener("change", (e) => switchProject(e.target.value));
+
 /* ================= 载入 ================= */
 async function loadOverview() {
   const ov = await api("/api/overview");
@@ -403,6 +430,7 @@ async function loadPage(p) {
 }
 
 (async function boot() {
+  await loadProjects();
   await loadOverview();
   await loadPage("script");
   setInterval(loadOverview, 10000);

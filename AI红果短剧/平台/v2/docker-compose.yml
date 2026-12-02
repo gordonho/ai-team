@@ -54,6 +54,8 @@ services:
     image: ai-team-platform:latest
     container_name: ai-team-platform
     restart: unless-stopped
+    # 显式给入口：镜像默认是 v1，这里写死避免依赖 ENV 展开
+    command: ["python3", "平台/服务端.py", "--host", "0.0.0.0", "--port", "8080"]
     depends_on:
       mysql:
         condition: service_healthy
@@ -82,6 +84,8 @@ services:
       # 本 compose 文件在 平台/v2/ 下，相对路径以 平台/v2/ 为基准。
       # episode.json 在 平台/01-剧本/ → 从 v2/ 看是 ../01-剧本
       - ../01-剧本:/app/平台/01-剧本
+      # 多项目目录（EP02/EP03…）：项目切换要读这里的 episode.json
+      - ../../项目:/app/项目
       - ../../03-分镜:/app/03-分镜
       - ../../04-音频:/app/04-音频
       - /Users/gordon/.artifacts/ai-team/05-成片:/app/05-成片
@@ -124,6 +128,7 @@ services:
       LLM_PROVIDER: "${LLM_PROVIDER:-deepseek}"
       # 容器里 Hermes 配置的挂载点（家目录是 /app，不是 /root）
       HERMES_HOME: /app/.hermes
+      PLATFORM_ENTRY: 平台/v2/服务.py
     volumes:
       - ../../平台:/app/平台
       - ../../项目:/app/项目

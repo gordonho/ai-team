@@ -449,6 +449,76 @@ def _phosphene_t2v_still(prompt, out_path, wait=1200):
     return False
 
 
+
+# ---------- 阶段 5b：镜头首帧静帧（Phosphene t2v）----------
+
+def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
+    """按「镜」出首帧静帧，回填到该镜各段的 video.first_frame。
+
+    为什么按镜不按段：同镜的多个段（台词/停顿/氛围）共用一张静帧，
+    这跟 EP01 的 STILL-01~11 一个口径。a2v 段必须挂 first_frame，
+    否则 stage_render 会整条跳过。
+
+    静帧是**场景静帧**，不是角色定妆照：定妆照给「这个人长什么样」，
+    静帧给「这个镜头在哪个场景、什么机位」。两者都要，缺一不可。
+    """
+    ep = read_json(ep_path(code))
+    sd = stills_dir(code)
+    os.makedirs(sd, exist_ok=True)
+
+    # 按 scene_id 分组（同场景同机位 → 同一张静帧）
+    by_scene = {}
+    for s in ep.get("shots") or []:
+        sid = str(s.get("scene_id") or "1")
+        by_scene.setdefault(sid, []).append(s)
+
+    made = 0
+    for sid, segs in sorted(by_scene.items()):
+        first = segs[0]
+        fn = f"STILL-S{sid.zfill(2)}.png"
+        out = os.path.join(sd, fn)
+        already = all((sg.get("video") or {}).get("first_frame") for sg in segs)
+        if os.path.exists(out) and already:
+            continue
+
+        # 场景描述：从镜头的文本/类型里攒，角色外形从角色卡取
+        who = [sg.get("character_id") for sg in segs if sg.get("character_id")]
+        chars = {c["name"]: c for c in (ep.get("assets") or {}).get("characters") or []}
+        look = ""
+        if who:
+            c = chars.get(who[0]) or {}
+            look = c.get("appearance") or ""
+        lines = " / ".join((sg.get("text") or "") for sg in segs if sg.get("text"))[:120]
+        kind = "dialogue" if any(sg.get("type") == "dialogue" for sg in segs) else "atmosphere"
+
+        prompt = (
+            "Live-action, vertical 9:16, cinematic still frame, "
+            "Chinese urban drama, "
+            + (f"{look}, " if look else "")
+            + f"medium close-up, {'a character speaking' if kind == 'dialogue' else 'an empty tense atmosphere'}, "
+            "cold overhead fluorescent light, dim office interior at night, "
+            "filing cabinets and stacked document boxes in the background, "
+            "shallow depth of field, film grain, static camera, no camera movement"
+        )
+
+        if not os.path.exists(out):
+            ok = _phosphene_t2v_still(prompt, out, wait=2400)
+            if not ok:
+                log(f"静帧 场景{sid} 失败")
+                continue
+            made += 1
+            log(f"静帧 场景{sid} → {fn}")
+        rel = os.path.relpath(out, ROOT)
+        for sg in segs:
+            sg.setdefault("video", {})["first_frame"] = rel
+
+    ep["pipeline"]["stages_done"] = sorted(set(ep["pipeline"]["stages_done"] + ["stills"]))
+    ep["pipeline"]["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    write_json(ep_path(code), ep)
+    log(f"首帧静帧：{made} 张新出")
+    return {"stills": made, "scenes": len(by_scene)}
+
+
 # ---------- 阶段 6：配音（Phosphene TTS）----------
 
 def phosphene_speech_voices():
@@ -910,6 +980,7 @@ ALL_STAGES = [
     ("拆镜头", stage_shots),
     ("角色", stage_characters),
     ("资产", stage_assets),
+    ("首帧", stage_stills),
     ("配音", stage_voice),
     ("音轨母版", stage_audio_master),
     ("渲染", stage_render),

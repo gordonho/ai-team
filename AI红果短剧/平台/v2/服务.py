@@ -168,6 +168,7 @@ def run_stage(code, stage, actor, params=None):
         fn = {
             "大纲": PL.stage_outline, "拆镜头": PL.stage_shots,
             "角色": PL.stage_characters, "资产": PL.stage_assets,
+            "首帧": PL.stage_stills,
             "配音": PL.stage_voice, "音轨母版": PL.stage_audio_master,
             "渲染": PL.stage_render, "拼接": PL.stage_concat,
             "验收": PL.stage_acceptance, "交付": PL.stage_deliver,
@@ -201,6 +202,7 @@ def run_stage_bg(code, stage, actor):
             fn = {
                 "大纲": PL.stage_outline, "拆镜头": PL.stage_shots,
                 "角色": PL.stage_characters, "资产": PL.stage_assets,
+            "首帧": PL.stage_stills,
                 "配音": PL.stage_voice, "音轨母版": PL.stage_audio_master,
                 "渲染": PL.stage_render, "拼接": PL.stage_concat,
                 "验收": PL.stage_acceptance, "交付": PL.stage_deliver,

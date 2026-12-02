@@ -60,6 +60,11 @@ HEALTHCHECK --interval=30s --timeout=8s --start-period=10s --retries=3 \
 sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/state',timeout=5).status==200 else 1)"
 
 # 入口可切换：默认 v1 控制台（8080）；v2 用 --build-arg PLATFORM_ENTRY=v2
-# v2 的 CMD 在 compose 里覆盖（见 平台/v2/docker-compose.yml）。
-ARG PLATFORM_ENTRY=平台/服务端.py
-CMD ["sh", "-c", "python3 ${PLATFORM_ENTRY} --host 0.0.0.0 --port ${PORT:-8080}"]
+#
+# **必须用 ENV 不能用 ARG**：CMD 的 shell 形式在**运行时**才展开变量，
+# 而 ARG 只是构建期的替换值、不是运行时环境变量 —— 用 ARG 时
+# ${PLATFORM_ENTRY} 展开成空，`python3 --host 0.0.0.0` 直接被 python
+# 当成自己的选项报 "unknown option --host"，容器起不来。
+ENV PLATFORM_ENTRY=平台/服务端.py
+ENV PORT=8080
+CMD ["sh", "-c", "python3 \"${PLATFORM_ENTRY}\" --host 0.0.0.0 --port \"${PORT}\""]

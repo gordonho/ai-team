@@ -41,14 +41,110 @@ ROOT = CFG.ROOT
 PLATFORM = CFG.PLATFORM
 EP_DIR = CFG.EP_DIR
 ENGINE_DIR = CFG.ENGINE_DIR
-SHOT_TABLE = CFG.shot_table_path()
-STILLS = CFG.STILLS_DIR
-AUDIO_DIR = CFG.audio_dir()
-OUT_DIR = CFG.OUT_DIR
 WEB = CFG.WEB_DIR
 PY = CFG.PY
 EP_NAME = CFG.EP_NAME
 FPS = CFG.FPS
+
+# ---------------- 多项目 ----------------
+# 布局有两种：
+#   EP01（旧）—— 扁平：平台/01-剧本/EP01.episode.json、03-分镜/EP01-镜头表.json
+#   EP02+（新）—— 每项目独立：项目/<code>/01-剧本/<code>.episode.json
+# 统一成按 code 解析，EP01 走特例回退。多项目切换 = 改这几个全局。
+PROJECTS_DIR = ROOT / "项目"
+
+
+def _proj_dir(code):
+    return PROJECTS_DIR / code
+
+
+def ep_json_path(code=None):
+    code = code or EP_NAME
+    p = _proj_dir(code) / "01-剧本" / f"{code}.episode.json"
+    if p.exists():
+        return p
+    return EP_DIR / f"{code}.episode.json"
+
+
+def shot_table_path(code=None):
+    code = code or EP_NAME
+    p = _proj_dir(code) / "03-分镜" / f"{code}-镜头表.json"
+    if p.exists():
+        return p
+    return CFG.shot_table_path(code)
+
+
+def stills_dir(code=None):
+    code = code or EP_NAME
+    p = _proj_dir(code) / "03-分镜" / "stills" / "out"
+    if p.exists():
+        return p
+    return CFG.STILLS_DIR
+
+
+def audio_dir(code=None):
+    code = code or EP_NAME
+    p = _proj_dir(code) / "04-音频" / code
+    if p.exists():
+        return p
+    return CFG.audio_dir(code)
+
+
+def out_dir(code=None):
+    code = code or EP_NAME
+    p = _proj_dir(code) / "05-成片"
+    if p.exists():
+        return p
+    return CFG.OUT_DIR
+
+
+def list_projects():
+    """扫出所有可用项目（目录里有 episode.json 就算一个）。"""
+    out = []
+    for d in sorted(PROJECTS_DIR.glob("*")) if PROJECTS_DIR.exists() else []:
+        code = d.name
+        ep = load_json(ep_json_path(code), {}) or {}
+        meta = ep.get("episode") or {}
+        out.append({
+            "code": code,
+            "title": meta.get("title") or code,
+            "episodes": meta.get("total_episodes"),
+            "layout": "project" if (d / "01-剧本").exists() else "flat",
+            "shots": len(ep.get("shots") or []),
+        })
+    if EP_DIR.exists():
+        for f in sorted(EP_DIR.glob("*.episode.json")):
+            code = f.name.replace(".episode.json", "")
+            if any(x["code"] == code for x in out):
+                continue
+            ep = load_json(f, {}) or {}
+            meta = ep.get("episode") or {}
+            out.append({"code": code, "title": meta.get("title") or code,
+                        "episodes": meta.get("total_episodes"), "layout": "flat",
+                        "shots": len(ep.get("shots") or [])})
+    return out
+
+
+# 当前项目的路径全局（switch_ep 会改它们）
+SHOT_TABLE = shot_table_path(EP_NAME)
+STILLS = stills_dir(EP_NAME)
+AUDIO_DIR = audio_dir(EP_NAME)
+OUT_DIR = out_dir(EP_NAME)
+
+
+def switch_ep(code):
+    """切换当前项目。返回切换后的基本信息。"""
+    global EP_NAME, SHOT_TABLE, STILLS, AUDIO_DIR, OUT_DIR
+    p = ep_json_path(code)
+    if not p.exists():
+        raise FileNotFoundError(f"没有 {code}")
+    EP_NAME = code
+    SHOT_TABLE = shot_table_path(code)
+    STILLS = stills_dir(code)
+    AUDIO_DIR = audio_dir(code)
+    OUT_DIR = out_dir(code)
+    return {"code": code, "title": (episode().get("episode") or {}).get("title") or code}
+
 
 _spec2 = importlib.util.spec_from_file_location("engine_adapter", ENGINE_DIR / "引擎适配.py")
 EA = importlib.util.module_from_spec(_spec2)
@@ -66,11 +162,47 @@ def load_json(p, default=None):
 
 
 def episode():
-    return load_json(EP_DIR / f"{EP_NAME}.episode.json", {}) or {}
+    return load_json(ep_json_path(), {}) or {}
 
 
 def shot_table():
-    return load_json(SHOT_TABLE, {}) or {}
+    """镜头表。v1 的 EP01 有独立镜头表；v2 布局的项目只有 episode.json。
+
+    没有镜头表时，从 episode.json 的 shots 派生**等价结构**，
+    这样同一套前端/页面代码能同时看 EP01（镜头表）与 EP02+（episode.json）。
+    """
+    st = load_json(SHOT_TABLE, {}) or {}
+    if st.get("segments"):
+        return st
+    ep = episode()
+    shots = ep.get("shots") or []
+    if not shots:
+        return st
+    segs = []
+    for sh_ in shots:
+        sf = sh_.get("start_frame")
+        ef = sh_.get("end_frame")
+        if sf is None or ef is None:
+            continue
+        frames = max(1, int(ef) - int(sf) + 1)
+        typ = sh_.get("type") or ""
+        src = {"dialogue": "a2v", "vo": "a2v", "i2v": "i2v"}.get(typ, "still")
+        vid = sh_.get("video") or {}
+        st_ = "rendered" if vid.get("clip_file") else ""
+        segs.append({
+            "id": f"s{sh_.get('key')}",
+            "shot": sh_.get("scene_id"),
+            "shot_name": f"镜{sh_.get('scene_id')}",
+            "start_frame": int(sf), "frames": frames, "end_frame": int(ef),
+            "src": src,
+            "content": sh_.get("text") or "",
+            "motion": "",
+            "transition": {"type": "cut"},
+            "first_frame": {"file": os.path.basename(vid.get("first_frame") or "")},
+            "asset": {"status": st_},
+        })
+    return {"segments": segs, "fps": FPS,
+            "total_frames": sum(x["frames"] for x in segs)}
 
 
 def segments():
@@ -830,6 +962,17 @@ class Handler(BaseHTTPRequestHandler):
             state["modules_ok"] = sum(1 for m in state["modules"].values() if m.get("ok"))
             state["modules_total"] = len(state["modules"])
             return self._send(200, state)
+        if path == "/api/projects":
+            return self._send(200, {"projects": list_projects(), "current": EP_NAME})
+
+        if path == "/api/switch":
+            code = (q.get("code") or [""])[0]
+            try:
+                r = switch_ep(code)
+            except FileNotFoundError as e:
+                return self._send(404, {"error": str(e)})
+            return self._send(200, {"ok": True, **r})
+
         if path == "/api/script":
             return self._send(200, script_page())
         if path == "/api/storyboard":
