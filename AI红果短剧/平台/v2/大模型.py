@@ -223,19 +223,26 @@ def gen_outline(synopsis, style="都市悬疑", total_episodes=10, paywall=5,
     """
     # 第一批要带 logline 和 title
     all_eps = []
+    chars = []
     logline = title = ""
     done = 0
     while done < total_episodes:
         n = min(batch, total_episodes - done)
         start_no = done + 1
+        # 第一批同时定下角色名：后面拆镜头、生成角色卡都用真名，
+        # 而不是「女主 / 对手」这种泛称。泛称会让角色卡和配音全部失真。
+        chars_hint = ("""
+同时请定下主要角色的**真实姓名**（3 个以内，要能看出性别和身份）：
+{"characters": ["角色名1", "角色名2"]}""" if not all_eps else
+                            "\n（角色已在第一批确定，不要再输出 characters 字段）")
         prompt = f"""题材风格：{style}
 总集数：{total_episodes}，付费卡点设在第 {paywall} 集
 故事梗概：{synopsis}
-本次请生成第 {start_no} 到第 {start_no + n - 1} 集（{n} 集）。
+本次请生成第 {start_no} 到第 {start_no + n - 1} 集（{n} 集）。{chars_hint}
 
 请输出 JSON：
 {{"logline": "一句话故事（40字内）",
-  "title": "剧名",
+  "title": "剧名",{"  \"characters\": [\"角色名1\", \"角色名2\"]," if not all_eps else ""}
   "episodes": [{{"no": {start_no}, "title": "本集标题", "synopsis": "本集梗概（80字内）",
                  "hook_3s": "开篇3秒钩子", "cliffhanger": "末尾悬念"}}]}}
 
@@ -248,6 +255,10 @@ episodes 数量必须正好是 {n}，no 从 {start_no} 开始。"""
         p = r.get("parsed") or {}
         logline = logline or p.get("logline") or ""
         title = title or p.get("title") or ""
+        if not chars:
+            got = p.get("characters")
+            if isinstance(got, list):
+                chars = [str(x).strip() for x in got if str(x).strip()][:4]
         eps = p.get("episodes") or []
         if not eps:
             break
@@ -257,13 +268,14 @@ episodes 数量必须正好是 {n}，no 从 {start_no} 开始。"""
             break
 
     return {"ok": True, "parsed": {"logline": logline, "title": title,
-                                   "episodes": all_eps},
+                                   "characters": chars, "episodes": all_eps},
             "usage": r.get("usage")}
 
 
 def gen_shots(ep_synopsis, target_seconds=60, characters=None):
     """把一集梗概拆成镜头表（不填帧位——帧位是确定性计算）。"""
-    chars = "、".join(characters or []) or "女主、对手"
+    chars = "、".join(characters or []) or "主角、对手"
+    first = (characters or ["主角"])[0]
     prompt = f"""本集剧情：{ep_synopsis}
 目标时长：{target_seconds} 秒
 主要角色：{chars}
@@ -271,13 +283,16 @@ def gen_shots(ep_synopsis, target_seconds=60, characters=None):
 请拆成镜头表，输出 JSON：
 {{"scenes": [{{"scene_id": "1", "title": "场景名", "duration_sec": 18,
     "prompt_hint": "这个场景的英文视觉描述（供 H3 用）"}}],
-  "shots": [{{"key": "1", "scene_id": "1", "character": "女主",
+  "shots": [{{"key": "1", "scene_id": "1", "character": "{first}",
     "type": "dialogue", "text": "台词（dialogue/vo 必填，empty/atmosphere 留空）",
     "emotion": "情绪标签", "duration_sec": 3}}]}}
 
 规则：
 - type 只能是 dialogue / vo / empty / atmosphere
 - dialogue = 人物出镜说话；vo = 画外音（人物不出镜）；empty = 空镜；atmosphere = 氛围镜头
+- **character 必须严格使用上面「主要角色」里的名字（如 {first}），
+  绝对不要写「女主」「男主」「对手」「男人」「女人」这类泛称** ——
+  泛称会让角色卡、配音和画面全部对不上人
 - 台词按 ≈5 字/秒，单句不超过 70 字
 - 至少留 2 个非台词镜头（停顿/空镜），全片不能只有说话
 - 第一个镜头是 3 秒钩子，最后一个镜头留悬念"""

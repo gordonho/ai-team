@@ -47,6 +47,23 @@ COPY 平台/wheels/ /tmp/wheels/
 RUN pip install --no-cache-dir --no-index --find-links=/tmp/wheels pymysql \
     && rm -rf /tmp/wheels
 
+# ffmpeg / ffprobe：音轨母版、拼接、验收、封面截帧四个阶段都要用。
+# curl：Phosphene 的文件上传走 curl -F（见 流水线.py 的 _ph_upload）。
+# 之前这里都没装，而流水线把 ffmpeg 路径写死成宿主机的 /opt/homebrew/bin/ffmpeg，
+# 容器里既没有 ffmpeg 也找不到那个路径 —— 于是「音轨母版 / 拼接 / 验收」
+# 三个阶段在容器内必然失败（子进程 return code 127），
+# 连上传首帧/音频到 Phosphene 这一步都过不去。
+# 这条是「普通人点一下就能拿到成片」的硬前提。
+#
+# 用阿里云镜像：debian 官方源在国内经常 502，构建会随机失败。
+# mirrors 源与官方源内容一致，构建期可随时改回。
+RUN sed -i 's|http://deb.debian.org/debian|https://mirrors.aliyun.com/debian|g; \
+            s|http://security.debian.org/debian-security|https://mirrors.aliyun.com/debian-security|g' \
+        /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg curl \
+    && rm -rf /var/lib/apt/lists/*
+
 # 数据目录属主交给非 root
 RUN mkdir -p /app/03-分镜 /app/04-音频 /app/05-成片 /app/平台 /app/项目 \
     && chown -R app:app /app

@@ -1047,7 +1047,7 @@ def shot_rerun(key, parts):
 def asset_upload(kind, filename, data_b64, replace=False):
     """上传外部素材替换当前资产。旧文件备份到 <dir>/_旧版本/，保留可回退。
     kind: still / audio。返回 {path, backup, url}。"""
-    import base64
+    import base64, hashlib
     name = os.path.basename(str(filename or ""))
     if not name:
         raise ValueError("文件名不能为空")
@@ -1066,6 +1066,9 @@ def asset_upload(kind, filename, data_b64, replace=False):
         raise ValueError("base64 数据无效")
     if not raw:
         raise ValueError("文件内容为空")
+    # 大小上限：base64 整个进内存，没上限就是一颗内存炸弹。
+    if len(raw) > 64 * 1024 * 1024:
+        raise ValueError("文件太大（超过 64MB），请压缩后再传")
     target = target_dir / name
     backup = None
     if target.exists():
@@ -1079,6 +1082,31 @@ def asset_upload(kind, filename, data_b64, replace=False):
     write_bytes_atomic(target, raw)
     url = (f"/media/still/{urllib.parse.quote(name)}" if kind == "still"
            else f"/media/audio/{urllib.parse.quote(name)}")
+
+    # 落进 assets 账本（之前只落盘不写库，账本页看不到用户替换的素材）。
+    # Q3 约定：ref_id = 文件名带扩展名；成片 mp4 不进 assets。
+    try:
+        proj = CURRENT.get("project")
+        epc = CURRENT.get("episode")
+        prow = DB.get_project_by_root(os.path.relpath(project_dir(proj), ROOT)) if proj else None
+        if prow:
+            eid = None
+            if epc:
+                ep_row = DB.upsert_episode(
+                    prow["id"], 1, os.path.relpath(ep_json_path(), ROOT),
+                    code=epc, status="editing", stage="assets")
+                eid = ep_row
+            DB.upsert_asset(
+                prow["id"], kind, name, episode_id=eid,
+                display_name=name,
+                file_path=os.path.relpath(target, ROOT),
+                md5=hashlib.md5(raw).hexdigest(),
+                bytes_=len(raw),
+                meta={"source": "upload", "episode": epc, "backup": backup})
+    except Exception as e:
+        # 写账本失败不能挡住上传本身（文件已经落盘了）。
+        _action_log(f"素材已上传但写账本失败：{type(e).__name__}: {e}", "warn")
+
     return {"path": str(target), "backup": backup, "url": url, "size": len(raw)}
 
 
@@ -1240,6 +1268,70 @@ def generate_delivery_extras():
     if made:
         write_json_atomic(ep_json_path(), ep)
     return made
+
+
+def build_export_package():
+    """打包一个可直接交付的 ZIP：成片 + 字幕 + 封面 + 制作报告。
+
+    为什么要有这个：之前「发布」页只能单独下载 mp4、单独下载 srt，
+    普通用户要自己拼这几个文件才能拿去投稿。
+    """
+    import zipfile
+    ep = episode()
+    od = out_dir()
+    code = CURRENT["episode"] or EP_NAME
+    proj = CURRENT["project"] or code
+    films = sorted(od.glob("*.mp4"), key=lambda f: f.stat().st_mtime) if od.exists() else []
+    if not films:
+        raise RuntimeError("还没有成片，先跑「拼接」")
+
+    dl = ep.get("delivery") or {}
+    zip_path = od / f"{proj}_{code}_交付包.zip"
+    items = []
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+        film = films[-1]
+        z.write(film, arcname=f"成片/{film.name}")
+        items.append(film.name)
+
+        srt = od / (dl.get("subtitle_file") or "")
+        if dl.get("subtitle_file") and srt.exists():
+            z.write(srt, arcname=f"字幕/{srt.name}")
+            items.append(srt.name)
+
+        cover = od / (dl.get("cover_image") or "")
+        if dl.get("cover_image") and cover.exists():
+            z.write(cover, arcname=f"封面/{cover.name}")
+            items.append(cover.name)
+
+        # 制作报告：让投稿方/自己知道这片的规格和内容
+        segs, total = segments()
+        spec = ep.get("spec") or {}
+        shots = ep.get("shots") or []
+        report = [
+            f"剧集：{ep.get('episode', {}).get('title', code)}（{proj} / {code}）",
+            f"题材：{(ep.get('style') or {}).get('genre', '未标注')}",
+            f"一句话故事：{(ep.get('outline') or {}).get('logline', '')}",
+            "",
+            f"画幅：{spec.get('width')}×{spec.get('height')}  帧率：{spec.get('render_fps') or spec.get('fps')}",
+            f"时长：{round(total / 24.0, 1)} 秒 / {total} 帧",
+            f"镜头数：{len(shots)}  段落数：{len(segs)}",
+            f"容器/编码：{dl.get('container', 'mp4')} / {dl.get('video_codec', 'h264')}",
+            f"音频：{dl.get('audio_codec', 'aac')}  BGM 上限：{dl.get('bgm_lufs', '-24')} LUFS",
+            "",
+            "台词表：",
+        ]
+        for s in shots:
+            t = (s.get("text") or "").strip()
+            if not t:
+                continue
+            report.append(f"  [{s.get('key')}] {s.get('character_id') or '旁白'}：{t}")
+        report.append("")
+        report.append("AI 生成内容，需人工复核后发布。")
+        z.writestr("制作报告.txt", "\n".join(report))
+
+    return {"file": zip_path.name, "path": str(zip_path),
+            "size": zip_path.stat().st_size, "items": items,
+            "url": f"/media/film/{zip_path.name}"}
 
 
 def delivery_page():
@@ -2163,6 +2255,25 @@ STAGES = ["大纲", "拆镜头", "角色", "资产", "首帧", "配音",
           "音轨母版", "渲染", "拼接", "验收", "交付"]
 STAGES_ORDER = list(STAGES)
 
+# 阶段中文名 → 用户能看懂的解释。
+# 普通用户看到「音轨母版」根本不知道是什么，界面上给一句话说明。
+STAGE_HELP = {
+    "大纲": "AI 写出整部剧的故事大纲和每集梗概",
+    "拆镜头": "把这一集拆成一个个镜头（画面 + 台词 + 时长）",
+    "角色": "给每个角色生成外形、性格和声音设定",
+    "资产": "生成角色的定妆照（标准形象）",
+    "首帧": "生成每个镜头的第一帧画面",
+    "配音": "用角色的声音把台词念成音频",
+    "音轨母版": "把所有台词拼成一条完整的音轨",
+    "渲染": "把画面变成会动的视频（最耗时，要用显卡）",
+    "拼接": "把镜头和音轨合成一条成片",
+    "验收": "自动检查画幅、帧率、编码等硬指标",
+    "交付": "登记成片，生成字幕和封面",
+    "快速开始": "先生成大纲、分镜、角色卡（不费显卡，几分钟）",
+    "制作成片": "从定妆照一路做到成片，不重写剧本（不会覆盖你改的内容）",
+    "全流程": "从头到尾把所有步骤跑一遍",
+}
+
 
 def stages_status():
     """按真实产物推断每阶段是否完成（不读 pipeline.stages_done 这类自报字段）。
@@ -2219,10 +2330,23 @@ def typo_safe(v):
 
 
 def run_stage(project, ep_code, stage, params=None):
-    """按阶段名调流水线。params 只传该阶段真支持的参数，不塞假的。"""
+    """按阶段名调流水线。params 只传该阶段真支持的参数，不塞假的。
+
+    阶段清单只有这一份（STAGES），流水线那边也有一份 ALL_STAGES ——
+    之前这里是手写的 11 个 if 分支，加一个阶段要改三处，
+    漏一处就出现「界面有按钮、后端没路由」的哑巴按钮。
+    现在改成表驱动：新增阶段在 STAGES 加一行即可。
+    """
     pl = pipeline()
     prm = params or {}
     code = ep_code
+    # 把项目代号交给流水线：仓库里可能有结构相同的 项目/EP01/ 与
+    # 项目/NOIR/EP01/，不固定上下文就会读错目录、报「项目不存在」。
+    if project:
+        try:
+            pl.set_project(project)
+        except Exception:
+            pass
 
     def ti(k, d=None):
         try:
@@ -2230,42 +2354,59 @@ def run_stage(project, ep_code, stage, params=None):
         except Exception:
             return d
 
-    if stage == "大纲":
-        return pl.stage_outline(code, episodes=ti("episodes"))
-    if stage == "拆镜头":
-        return pl.stage_shots(code)
-    if stage == "角色":
-        return pl.stage_characters(code)
-    if stage == "资产":
-        return pl.stage_assets(code)
-    if stage == "首帧":
-        return pl.stage_stills(code, tier=prm.get("tier") or "draft_3s")
-    if stage == "配音":
-        return pl.stage_voice(code)
-    if stage == "音轨母版":
-        return pl.stage_audio_master(code)
-    if stage == "渲染":
-        return pl.stage_render(code, tier=prm.get("tier") or "draft_10s")
-    if stage == "拼接":
-        return pl.stage_concat(code, out_name=prm.get("out_name") or None)
-    if stage == "验收":
-        return pl.stage_acceptance(code)
+    # 表驱动：阶段名 → (流水线函数名, 参数抽取器)
+    TABLE = {
+        "大纲":   ("stage_outline",     lambda: {"episodes": ti("episodes")}),
+        "拆镜头": ("stage_shots",       lambda: {}),
+        "角色":   ("stage_characters",  lambda: {}),
+        "资产":   ("stage_assets",      lambda: {}),
+        "首帧":   ("stage_stills",      lambda: {"tier": prm.get("tier") or "draft_3s"}),
+        "配音":   ("stage_voice",       lambda: {}),
+        "音轨母版": ("stage_audio_master", lambda: {}),
+        "渲染":   ("stage_render",      lambda: {"tier": prm.get("tier") or "draft_10s"}),
+        "拼接":   ("stage_concat",      lambda: {"out_name": prm.get("out_name") or None}),
+        "口型人眼判定": ("stage_lipsync", lambda: {}),
+        "验收":   ("stage_acceptance",  lambda: {}),
+    }
+
+    if stage in TABLE:
+        fn_name, argf = TABLE[stage]
+        fn = getattr(pl, fn_name, None)
+        if fn is None:
+            raise RuntimeError(f"流水线缺少阶段 {stage}")
+        return fn(code, **argf())
+
     if stage == "交付":
         if not _review_is_approved(episode()):
             raise RuntimeError("交付未放行或审核后内容已变化：请先在验收页完成人工审核并选择「通过」")
         return pl.stage_deliver(code)
+    if stage == "快速开始":
+        # 只跑不烧 GPU 的三步（大纲/分镜/角色卡），几分钟出结果。
+        return pl.stage_quickstart(code, episodes=ti("episodes"),
+                                   target_seconds=ti("target_seconds"))
+    if stage == "制作成片":
+        # 从素材做到成片，**不重跑大纲/分镜**，因此不会覆盖用户改过的内容。
+        return pl.stage_produce(code, upto=prm.get("upto") or "验收")
     if stage == "全流程":
-        # “全流程”可能一路执行到交付，不能绕过人工审核门槛。
-        upto = prm.get("upto") or None
-        delivery_stages = {"交付", "全流程"}
-        if (upto in delivery_stages or upto is None) and not _review_is_approved(episode()):
+        # 「全流程」默认只跑到「验收」，**不会**自动交付。
+        # 原因：交付要求人工审核通过，普通用户第一集还没看过片，
+        # 默认跑到交付必然被门槛拦住并报错，用户会以为整个流程坏了。
+        # 停下来让人审片，才是正确的一步。
+        upto = prm.get("upto") or "验收"
+        if upto == "交付" and not _review_is_approved(episode()):
             raise RuntimeError("交付未放行：请先在验收页完成人工审核并选择「通过」")
         return pl.stage_all(code, upto=upto)
     raise ValueError(f"未知阶段 {stage}")
 
 
-def new_project(name, title, story, episodes=30, project=None):
-    """新建项目（或往已有项目里加一集）。"""
+def new_project(name, title, story, episodes=30, project=None, genre=None,
+                target_seconds=None):
+    """新建项目（或往已有项目里加一集）。
+
+    新建项目时，第一集一律叫 **EP01**，项目代号才是目录名。
+    之前把集名与项目名混为一谈（项目 X 的第一集也叫 X），
+    导致向导建完项目后找不到 EP01，用户一点就报错。
+    """
     pl = pipeline()
     code = (name or "").strip()
     if not code:
@@ -2273,9 +2414,21 @@ def new_project(name, title, story, episodes=30, project=None):
     if project and project != code:
         # 在已有项目下新建一集：复用 spec，只写本集的 episode.json
         return _new_episode(pl, project, code, title, story)
-    return pl.stage_create(code, title or code, story or "",
-                           actor="human:local",
-                           total_episodes=int(episodes or 30))
+    # 新建项目 → 建它的 EP01
+    r = pl.stage_create("EP01", title or code, story or "",
+                        actor="human:local",
+                        total_episodes=int(episodes or 30),
+                        project=code, genre=genre)
+    if target_seconds:
+        # 记住用户填的每集时长，拆镜头时按这个长度切
+        try:
+            ep = pl.read_json(pl.ep_path("EP01", code))
+            if ep:
+                ep.setdefault("spec", {})["duration_sec"] = int(target_seconds)
+                pl.write_json(pl.ep_path("EP01", code), ep)
+        except Exception:
+            pass
+    return r
 
 
 def _new_episode(pl, project, code, title, story):
@@ -2651,6 +2804,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/app.js":
             return self._send(200, (WEB / "app.js").read_text(encoding="utf-8"),
                                "application/javascript; charset=utf-8")
+        if path == "/ui.js":
+            return self._send(200, (WEB / "ui.js").read_text(encoding="utf-8"),
+                               "application/javascript; charset=utf-8")
         if path == "/style.css":
             return self._send(200, (WEB / "style.css").read_text(encoding="utf-8"),
                                "text/css; charset=utf-8")
@@ -2664,7 +2820,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/media/film/"):
             fn = os.path.basename(urllib.parse.unquote(path))
             dl = bool(q.get("download"))
-            return self._file(OUT_DIR / fn, "video/mp4", download=dl)
+            ctype = "application/zip" if fn.lower().endswith(".zip") else "video/mp4"
+            return self._file(OUT_DIR / fn, ctype, download=dl)
         if path.startswith("/media/prod/"):
             # 渲染产物（Phosphene outputs / SSD 模型盘）：只允许按裸文件名取，防穿越
             fn = os.path.basename(urllib.parse.unquote(path))
@@ -2717,10 +2874,58 @@ class Handler(BaseHTTPRequestHandler):
             }
             state["modules_ok"] = sum(1 for m in state["modules"].values() if m.get("ok"))
             state["modules_total"] = len(state["modules"])
+            # 数据库健康：之前 DB 挂了页面显示"0 条数据"，
+            # 用户以为是自己没数据。加一条明确状态，界面顶部亮红灯。
+            try:
+                state["db"] = DB.health()
+            except Exception as e:
+                state["db"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
             return self._send(200, state)
         if path == "/api/projects":
             return self._send(200, {"projects": list_projects(),
                                     "current": dict(CURRENT)})
+
+        if path == "/api/genres":
+            # 题材库：给新建项目向导用。普通用户只需要选一个题材，
+            # 系统负责把它翻译成大纲风格 + 画面风格 + 场景词库。
+            try:
+                st = pipeline().STYLE
+                g = (q.get("genre") or [None])[0]
+                return self._send(200, {"genres": st.describe(),
+                                        "detail": st.describe(g) if g else None,
+                                        "default": st.DEFAULT_GENRE})
+            except Exception as e:
+                return self._send(500, {"error": f"{type(e).__name__}: {e}"})
+
+        if path == "/api/estimate":
+            # 成本与时长预估：普通用户点「渲染」前必须先知道要等多久。
+            ep = episode()
+            shots = ep.get("shots") or []
+            dialogue = [s for s in shots
+                        if (s.get("type") or "dialogue") == "dialogue"]
+            done = sum(1 for s in dialogue
+                       if ((s.get("video") or {}).get("clip_file")))
+            pending = len(dialogue) - done
+            # 实测：Phosphene H3 draft 档单条 3 秒片约 15 分钟（README 已知限制 1）。
+            per_shot_min = 15
+            est_min = pending * per_shot_min
+            stills = len({str(s.get("scene_id")) for s in shots}) - \
+                len({str(s.get("scene_id")) for s in shots
+                     if (s.get("video") or {}).get("first_frame")})
+            return self._send(200, {
+                "shots": len(shots),
+                "dialogue": len(dialogue),
+                "rendered": done,
+                "pending": pending,
+                "stills_pending": max(0, stills),
+                "render_minutes": est_min,
+                "render_hours": round(est_min / 60, 1),
+                "per_shot_minutes": per_shot_min,
+                "seconds": round(sum(float(s.get("duration_sec") or 0)
+                                     for s in shots), 1),
+                "note": f"渲染 {pending} 条对白，按每条约 {per_shot_min} 分钟估算；"
+                        f"静帧还要 {max(0, stills)} 张。引擎排队时不另外计时。",
+            })
 
         if path == "/api/episodes":
             proj = (q.get("project") or [CURRENT["project"] or ""])[0]
@@ -2744,6 +2949,11 @@ class Handler(BaseHTTPRequestHandler):
                 status = stages_status()
             except Exception:
                 status = [{"stage": s, "done": False, "evidence": ""} for s in STAGES]
+            # 带上每一步的「人话解释」和「是否耗显卡」，
+            # 界面上直接显示，用户就知道点下去会发生什么、要等多久。
+            for s in status:
+                s["help"] = STAGE_HELP.get(s["stage"], "")
+                s["heavy"] = s["stage"] in ("渲染", "首帧", "资产")
             return self._send(200, {"stages": STAGES,
                                     "params": STAGE_PARAMS, "status": status})
 
@@ -2969,6 +3179,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"ok": False, "error": str(e)})
             return self._send(200, {"ok": True, "made": made})
 
+        if path == "/api/delivery/export":
+            # 一键打包：成片 + 字幕 + 封面 + 制作报告 → 一个 zip。
+            try:
+                pkg = build_export_package()
+            except Exception as e:
+                return self._send(400, {"ok": False,
+                                        "error": f"{type(e).__name__}: {e}"})
+            return self._send(200, {"ok": True, **pkg})
+
         if path == "/api/timeline/edit":
             # 人工时间轴剪辑。写 episode.json + 重新派生镜头表，失败不改文件。
             try:
@@ -3007,7 +3226,9 @@ class Handler(BaseHTTPRequestHandler):
                 r = new_project(payload.get("name"), payload.get("title"),
                                 payload.get("story"),
                                 payload.get("episodes") or 30,
-                                proj)
+                                proj,
+                                genre=payload.get("genre") or None,
+                                target_seconds=payload.get("target_seconds"))
             except Exception as e:
                 return self._send(400, {"ok": False,
                                         "error": f"{type(e).__name__}: {e}"})
@@ -3016,7 +3237,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/stage":
             stage = payload.get("stage") or ""
-            if stage not in STAGES and stage != "全流程":
+            if stage not in STAGES and stage not in ("全流程", "快速开始", "制作成片", "口型人眼判定"):
                 return self._send(400, {"ok": False, "error": f"未知阶段 {stage}"})
             proj = payload.get("project") or CURRENT["project"]
             ep = payload.get("episode") or CURRENT["episode"]

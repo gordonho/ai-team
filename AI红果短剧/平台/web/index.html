@@ -16,6 +16,10 @@
     <div class="crumb" id="crumb">全部项目</div>
   </div>
   <div class="top-r">
+    <button class="job-pill" id="jobPill" hidden title="点开看当前任务进度">
+      <i class="jp-spin"></i><span id="jobPillText">执行中</span>
+    </button>
+    <span class="eng" id="engDb" hidden title="数据库不可用"><i></i>数据库</span>
     <span class="eng" id="engPhos"><i></i>Phosphene</span>
     <span class="eng" id="engComfy"><i></i>ComfyUI</span>
     <span class="clock" id="clock"></span>
@@ -39,15 +43,28 @@
   <section class="view active" id="v-home">
     <div class="home-hero">
       <h1>短剧制作平台</h1>
-      <p>从左侧项目树选择一部剧集，进入工作台开始制作。项目可展开查看剧集，点「+」新建项目或剧集。</p>
-      <div class="pf-row" style="margin-top:18px;max-width:560px">
-        <label class="fld"><span>复制项目（含结构）</span>
-          <select id="cloneSrc"><option value="">选源项目…</option></select></label>
-        <label class="fld"><span>新代号</span><input id="cloneCode" placeholder="如 NOIR02"></label>
-        <button class="btn primary" id="btnClone">复制</button>
-        <span class="stat" id="cloneStat"></span></div>
+      <p id="homeLead">从一个故事开始，几步就能做出一条能发布的短剧。</p>
+      <div class="home-cta">
+        <button class="btn primary lg" id="btnHomeNew">+ 做一部新短剧</button>
+        <button class="btn ghost lg" id="btnHomeList">看我已有的项目</button>
+      </div>
       <div class="home-stats" id="homeStats"></div>
     </div>
+    <div class="home-how">
+      <h2>怎么做</h2>
+      <div class="how-grid">
+        <div class="how-card"><b>1 · 讲个故事</b><p>说清「谁遇到什么事」，AI 写出大纲和分镜。</p></div>
+        <div class="how-card"><b>2 · 选题材</b><p>定下画面风格、场景和光线，出图自动往这个方向走。</p></div>
+        <div class="how-card"><b>3 · 改一改</b><p>台词、时长、角色都能直接编辑，不满意就重来。</p></div>
+        <div class="how-card heavy"><b>4 · 渲染出片</b><p>这一步最慢（要占用显卡），但前面几步都是几分钟。</p></div>
+      </div>
+    </div>
+    <div class="pf-row" style="margin-top:18px;max-width:560px">
+      <label class="fld"><span>复制项目（含结构）</span>
+        <select id="cloneSrc"><option value="">选源项目…</option></select></label>
+      <label class="fld"><span>新代号</span><input id="cloneCode" placeholder="如 NOIR02"></label>
+      <button class="btn primary" id="btnClone">复制</button>
+      <span class="stat" id="cloneStat"></span></div>
   </section>
 
   <!-- ================= 视图 A：项目列表 ================= -->
@@ -93,7 +110,7 @@
     <div class="flow-steps" id="flowSteps"></div>
     <div class="flow-actions">
       <button class="btn ghost sm" id="btnFlowNext">跑下一步</button>
-      <button class="btn primary sm" id="btnFlowAll">一键全流程</button>
+      <button class="btn primary sm" id="btnFlowAll">一键做到成片</button>
     </div>
   </div>
 
@@ -144,6 +161,7 @@
     <!-- ========== 分镜 ========== -->
     <section class="page" id="p-storyboard">
       <div class="pform" id="form-storyboard"></div>
+      <div class="est-strip" id="sbEstimate"></div>
       <div class="progress-strip" id="sbProg"></div>
       <div class="grid" id="sbGrid"></div>
     </section>
@@ -285,7 +303,14 @@
     <section class="page" id="p-delivery">
       <div class="pform" id="form-delivery"></div>
       <div class="two">
-      <div class="panel"><h3>成片版本</h3><div id="filmList"></div></div>
+      <div class="panel"><h3>成片版本</h3>
+        <div class="toolbar" style="margin-bottom:8px">
+          <button class="btn primary" id="btnExport">一键打包下载</button>
+          <span class="stat" id="exportStat"></span>
+        </div>
+        <div class="note" style="margin-bottom:8px">打包内容：成片 MP4 + 字幕 SRT + 封面图 + 制作报告，
+          解压即可投稿。</div>
+        <div id="filmList"></div></div>
       <div class="panel"><h3>交付规格</h3>
         <div class="toolbar" style="margin-bottom:8px">
           <button class="btn primary" id="btnGenExtras">生成字幕 + 封面</button>
@@ -300,17 +325,23 @@
   </div><!-- /main-pane -->
 </div><!-- /app-shell -->
 
-<!-- ================= 新建弹窗 ================= -->
+<!-- ================= 新建项目向导（三步） ================= -->
 <div class="modal" id="modal" hidden>
-  <div class="modal-box">
+  <div class="modal-box modal-wide" id="modalBox">
     <div class="modal-head"><span id="modalTitle">新建</span>
       <button class="x" id="modalClose">×</button></div>
+    <div class="wizard-steps" id="wizardSteps" hidden>
+      <div class="ws active"><i>1</i><span>讲个故事</span></div>
+      <div class="ws"><i>2</i><span>选题材</span></div>
+      <div class="ws"><i>3</i><span>生成初稿</span></div>
+    </div>
     <div class="modal-body" id="modalBody"></div>
     <div class="modal-foot">
       <span class="stat" id="modalStat"></span>
       <div class="spacer"></div>
       <button class="btn ghost" id="modalCancel">取消</button>
-      <button class="btn primary" id="modalOk">创建</button>
+      <button class="btn ghost" id="modalBack" hidden>上一步</button>
+      <button class="btn primary" id="modalOk">下一步</button>
     </div>
   </div>
 </div>
@@ -324,6 +355,7 @@
   <pre id="drawerLog"></pre>
 </div>
 
+<script src="/ui.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

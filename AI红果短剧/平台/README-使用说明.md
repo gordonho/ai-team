@@ -189,18 +189,23 @@ cd /Volumes/SSD-HFS/ComfyUI/ComfyUI && .venv/bin/python main.py \
 平台/
   服务端.py            v1 控制台后端（九页 + 多项目切换）
   配置.py              路径与端口的唯一收口处
-  web/                 前端（index.html / app.js / style.css）
+  web/                 前端（index.html / app.js / ui.js / style.css）
   引擎/
     引擎适配.py        Phosphene + ComfyUI 统一适配（端口自动探测）
     转发器.py          TCP 转发 + Host 头改写
-    抽取-角色卡.py     从剪辑稿抽角色/场景卡
+    看护.py            引擎保活
+    merge_segments.py  镜头表 ↔ episode.json 互转
+    （其余为 v1 期手工脚本，运行期不调用，保留作参考）
   v2/
-    服务.py            v2 API（多项目 + 阶段 + AI/人类双身份）
     流水线.py          十一个阶段的完整流水线
     数据层.py          MySQL 访问层
     大模型.py          DeepSeek 接入
-    schema/            建表 SQL
+    风格.py            题材 → 画面风格词库
+    服务.py            v2 API（8955，当前未启用）
+    schema/            建表 SQL（compose 挂载到 MySQL 初始化）
   launchd/             保活 plist
-  参考/                SOP、ComfyUI-H3 落地清单
+  misc/                归档：旧入口 / 死代码 / 历史任务单 / 参考文档 / schema 定义
 项目/<code>/           每个短剧项目独立目录（01-剧本/03-分镜/04-音频/05-成片）
 ```
+
+> `misc/` 不参与运行，也已写进 `.dockerignore`，不会打进镜像。

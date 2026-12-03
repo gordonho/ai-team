@@ -108,7 +108,20 @@ function renderProjects() {
     !q || (p.project + " " + (p.title || "")).toLowerCase().includes(q));
   const eps = S.projects.reduce((a, p) => a + (p.episode_count || 0), 0);
   $("#projStat").textContent = `${S.projects.length} 个项目 · ${eps} 集`;
-  $("#projEmpty").hidden = list.length > 0;
+  const none = list.length === 0;
+  $("#projEmpty").hidden = !none;
+  if (none) {
+    // 第一次来的人看到的是空白 + 一个「从这里开始」的按钮，
+    // 而不是一句干巴巴的「还没有项目」。
+    $("#projEmpty").innerHTML = q
+      ? `<div class="empty-lead">没有匹配「${esc(q)}」的项目</div>
+         <button class="btn ghost" id="projEmptyNew">+ 做一部新短剧</button>`
+      : `<div class="empty-lead">还没有做过短剧</div>
+         <div class="empty-sub">从一个故事开始，AI 帮你写大纲、拆分镜、配音、出画面</div>
+         <button class="btn primary lg" id="projEmptyNew">+ 做第一部短剧</button>`;
+    const b = $("#projEmptyNew");
+    if (b) b.onclick = () => openModal("project");
+  }
   $("#projGrid").innerHTML = list.map((p) => {
     const es = p.episodes || [];
     const shots = es.reduce((a, e) => a + (e.shots || 0), 0);
@@ -134,6 +147,13 @@ function renderHome() {
     <div class="hstat"><b>${S.projects.length}</b><span>个项目</span></div>
     <div class="hstat"><b>${eps}</b><span>部剧集</span></div>
     <div class="hstat"><b>${shots}</b><span>个镜头</span></div>`;
+  // 第一次来的人需要一句引导；做过的人直接进列表。
+  const lead = $("#homeLead");
+  if (lead) {
+    lead.textContent = S.projects.length === 0
+      ? "从一个故事开始，几步就能做出一条能发布的短剧。"
+      : `你已经有 ${S.projects.length} 个项目、${eps} 集。可以继续做新的，也可以回去接着做。`;
+  }
   const sel = $("#cloneSrc");
   if (sel) {
     const cur = sel.value;
@@ -221,7 +241,7 @@ function renderEpisodes() {
 /* ================= 视图 C：工作台 ================= */
 async function openEpisode(project, episode) {
   const r = await post("/api/select", { project, episode });
-  if (!r.ok) { alert("打开失败：" + (r.error || "")); return; }
+  if (!r.ok) { toast("打开失败：" + (r.error || ""), "err"); return; }
   S.cur = { project, episode, title: r.title };
   $("#crumb").innerHTML = `${esc(project)} / <b>${esc(episode)}</b>`;
   $("#workTitle").textContent = `${episode} · ${r.title || ""}`;
@@ -241,20 +261,39 @@ async function loadFlow() {
   const next = FLOW.find((x) => !x.done);
   $("#flowSteps").innerHTML = FLOW.map((x) => {
     const isNext = next && x.stage === next.stage;
-    return `<button class="flow-step ${x.done ? "done" : ""} ${isNext ? "next" : ""}"
-      data-stage="${esc(x.stage)}" title="${esc(x.evidence || "")}">${x.done ? "✓ " : ""}${esc(x.stage)}</button>`;
+    // title 里带上「这一步在做什么」，鼠标悬停就能看到。
+    const tip = (x.help ? x.help + "\n" : "") +
+                (x.evidence ? "当前：" + x.evidence : "还没做") +
+                (x.heavy ? "\n注意：这步会占用显卡，比较慢" : "");
+    return `<button class="flow-step ${x.done ? "done" : ""} ${isNext ? "next" : ""} ${x.heavy ? "heavy" : ""}"
+      data-stage="${esc(x.stage)}" title="${esc(tip)}">${x.done ? "✓ " : ""}${esc(x.stage)}${
+      x.heavy ? '<i class="fs-gpu">GPU</i>' : ""}</button>`;
   }).join("") + `<span class="stat">${doneCount}/${FLOW.length}</span>`;
-  $$(".flow-step").forEach((b) => b.onclick = () => runStage(b.dataset.stage, "confirm"));
+  $$(".flow-step").forEach((b) => b.onclick = () => runStage(b.dataset.stage, "confirm", null, b));
 }
 async function runFlowNext() {
   const next = FLOW.find((x) => !x.done);
-  if (!next) { alert("所有阶段均按产物判断已完成。"); return; }
-  if (next.stage === "交付" && !confirm("交付前需先在验收页通过人工审核。仍要尝试跑「交付」？")) return;
+  if (!next) { toast("所有阶段均按产物判断已完成。", "info"); return; }
+  if (next.stage === "交付") {
+    const ok = await UI.confirmBox(
+      "交付前需先在验收页通过人工审核。仍要尝试跑「交付」？");
+    if (!ok) return;
+  }
   await runStage(next.stage, "confirm");
 }
 async function runFlowAll() {
-  if (!confirm("一键全流程会依次执行所有阶段；交付阶段仍受人工审核门槛约束。确定继续？")) return;
-  await runStage("全流程", "confirm");
+  const est = await loadEstimate();
+  const ok = await UI.confirmBox(
+    "会从「定妆照」一路做到「验收」，中间不重写剧本。",
+    { title: "做到成片？", okText: "开始制作",
+      detail: (est && est.pending
+        ? `本次要渲染 <b>${est.pending}</b> 条对白，预计约 <b>${est.render_hours} 小时</b>。` +
+          `<br>`
+        : "") +
+        "你改过的大纲、台词、镜头时长都不会被覆盖。<br>" +
+        "跑到「验收」会停下来，让你看过片再决定是否交付。" });
+  if (!ok) return;
+  await runStage("制作成片", "work", { upto: "验收" });
 }
 async function loadOverview() {
   const ov = await api("/api/state");
@@ -264,6 +303,20 @@ async function loadOverview() {
   $("#engPhos").innerHTML = `<i></i>Phosphene ${p.online ? (p.running ? "渲染中" : "就绪") : "离线"}`;
   $("#engComfy").className = "eng " + (c.online ? "on" : "off");
   $("#engComfy").innerHTML = `<i></i>ComfyUI ${c.online ? "在线" : "未启动"}`;
+  // 数据库挂了要显式说出来，而不是让用户以为「自己没数据」。
+  const db = ov.db;
+  const dbEl = $("#engDb");
+  if (dbEl) {
+    if (db && db.ok === false) {
+      dbEl.hidden = false;
+      dbEl.className = "eng off";
+      dbEl.innerHTML = `<i></i>数据库异常`;
+      dbEl.title = "数据库连不上，账本/任务页可能显示为空。" +
+                   (db.error ? "\n" + db.error : "");
+    } else {
+      dbEl.hidden = true;
+    }
+  }
   const st = ov.stats || {};
   $("#workMeta").textContent =
     `${st.segments || 0} 段 · ${st.total_frames || 0} 帧 · ${st.seconds || 0}s · 已渲 ${st.rendered || 0}`;
@@ -273,53 +326,59 @@ async function loadOverview() {
 const FORMS = {
   script: {
     fields: [
-      { k: "episodes", label: "规划总集数", type: "number", value: 10 },
-      { k: "model", label: "写作模型", type: "readonly", value: "deepseek-flash" },
-      { k: "engine", label: "渲染引擎", type: "readonly", value: "Phosphene H3" },
+      { k: "episodes", label: "规划总集数", type: "number", value: 10,
+        hint: "整部剧打算做几集（只影响大纲的分集）" },
     ],
     btns: [
-      { stage: "大纲", label: "生成大纲", primary: true, map: { episodes: "episodes" } },
-      { stage: "拆镜头", label: "生成分镜", primary: true },
-      { stage: "角色", label: "生成角色卡" },
+      { stage: "快速开始", label: "① 一键生成大纲+分镜+角色", primary: true,
+        tip: "不费显卡，1–3 分钟出初稿" },
+      { stage: "大纲", label: "② 只生成大纲", map: { episodes: "episodes" } },
+      { stage: "拆镜头", label: "③ 只拆分镜" },
+      { stage: "角色", label: "④ 只生成角色卡" },
     ],
-    note: "大纲 / 分镜 / 角色卡都由 DeepSeek 真实生成。生成后可在下面直接改梗概与钩子并保存。",
+    note: "第一次做就从「①」开始。它会用你的故事梗概生成大纲、分镜和角色；" +
+          "生成不满意就改梗概再点一次。这几步都不占用显卡。",
   },
   storyboard: {
-    fields: [{ k: "tier", label: "首帧档位", type: "select",
-               options: ["draft_3s", "draft_10s"], value: "draft_3s" }],
+    fields: [{ k: "tier", label: "出图质量", type: "select",
+               options: [["draft_3s", "草稿（快，3 秒/条）"],
+                         ["draft_10s", "标准（细，10 秒/条）"]],
+               value: "draft_3s",
+               hint: "先用草稿跑通，满意了再换标准重跑" }],
     btns: [
       { stage: "首帧", label: "生成场景首帧", primary: true, map: { tier: "tier" } },
-      { stage: "渲染", label: "渲染对白段", map: { tier: "tier" } },
-      { stage: "拼接", label: "拼接成片" },
+      { stage: "渲染", label: "渲染对白（占显卡）", map: { tier: "tier" } },
+      { stage: "拼接", label: "合成成片" },
     ],
-    note: "首帧与渲染会真的进 Phosphene 队列（H3 单条 3 秒约 15 分钟），排期前先确认引擎空闲。",
+    note: "首帧 = 每个镜头的第一画面；渲染 = 让画面动起来并配上口型（这一步很慢，先用草稿）。",
   },
   assets: {
-    fields: [{ k: "tier", label: "静帧档位", type: "select",
-               options: ["draft_3s", "draft_10s"], value: "draft_3s" }],
+    fields: [{ k: "tier", label: "出图质量", type: "select",
+               options: [["draft_3s", "草稿（快）"], ["draft_10s", "标准（细）"]],
+               value: "draft_3s" }],
     btns: [
       { stage: "资产", label: "生成定妆照", primary: true },
       { stage: "首帧", label: "生成场景首帧", map: { tier: "tier" } },
     ],
-    note: "定妆照走角色卡的外形描述；场景首帧按镜分组，同镜共用一张。",
+    note: "定妆照 = 每个角色的标准形象；场景首帧 = 每个镜头的第一画面。同一场景共用一个机位。",
   },
   voice: {
     fields: [],
     btns: [
       { stage: "配音", label: "生成配音", primary: true },
-      { stage: "音轨母版", label: "合成音轨母版" },
+      { stage: "音轨母版", label: "合成完整音轨" },
     ],
-    note: "音色取自角色卡（女主 serena / 对手 vivian…），由 Phosphene speech 出词。",
+    note: "按角色卡把每句台词念成音频，再拼成一条完整音轨。",
   },
   characters: {
     fields: [],
     btns: [{ stage: "角色", label: "生成 / 刷新角色卡", primary: true }],
-    note: "角色名来自镜头表；外形 / 性格 / 情绪由 DeepSeek 生成，定妆照引用在这里回填。",
+    note: "角色名来自分镜；外形、性格、情绪由 AI 生成，定妆照会自动回填到这里。",
   },
   art: {
     fields: [],
     btns: [],
-    note: "场景卡由剧本梗概与镜头文本推导，跟着「角色」阶段一起刷新。",
+    note: "场景卡随「角色」阶段一起刷新，不需要单独运行。",
   },
   acceptance: {
     fields: [],
@@ -333,16 +392,22 @@ const FORMS = {
 };
 
 function fieldHTML(x) {
+  const hint = x.hint ? `<small class="fld-hint">${esc(x.hint)}</small>` : "";
   if (x.type === "select") {
-    return `<label class="fld"><span>${esc(x.label)}</span><select data-f="${esc(x.k)}">${
-      x.options.map((o) => `<option value="${esc(o)}"${o === x.value ? " selected" : ""}>${esc(o)}</option>`).join("")
-    }</select></label>`;
+    // 选项可以是 "值" 或 ["值", "给人看的名字"]
+    const opts = x.options.map((o) => {
+      const v = Array.isArray(o) ? o[0] : o;
+      const t = Array.isArray(o) ? o[1] : o;
+      return `<option value="${esc(v)}"${v === x.value ? " selected" : ""}>${esc(t)}</option>`;
+    }).join("");
+    return `<label class="fld"><span>${esc(x.label)}</span>
+      <select data-f="${esc(x.k)}">${opts}</select>${hint}</label>`;
   }
   if (x.type === "readonly") {
-    return `<label class="fld"><span>${esc(x.label)}</span><input data-f="${esc(x.k)}" value="${esc(x.value || "")}" readonly></label>`;
+    return `<label class="fld"><span>${esc(x.label)}</span><input data-f="${esc(x.k)}" value="${esc(x.value || "")}" readonly>${hint}</label>`;
   }
   return `<label class="fld"><span>${esc(x.label)}</span>
-    <input data-f="${esc(x.k)}" type="${x.type || "text"}" value="${esc(x.value ?? "")}" placeholder="${esc(x.ph || "")}"></label>`;
+    <input data-f="${esc(x.k)}" type="${x.type || "text"}" value="${esc(x.value ?? "")}" placeholder="${esc(x.ph || "")}">${hint}</label>`;
 }
 function renderForm(page) {
   const host = $("#form-" + page);
@@ -352,10 +417,11 @@ function renderForm(page) {
   host.innerHTML = `<div class="pf-row">
       ${(f.fields || []).map(fieldHTML).join("")}
       <div class="spacer"></div>
-      ${(f.btns || []).map((b) => `<button class="btn ${b.primary ? "primary" : "ghost"}" data-stage="${esc(b.stage)}">${esc(b.label)}</button>`).join("")}
+      ${(f.btns || []).map((b) => `<button class="btn ${b.primary ? "primary" : "ghost"}"
+        data-stage="${esc(b.stage)}" title="${esc(b.tip || ("执行「" + b.stage + "」"))}">${esc(b.label)}</button>`).join("")}
     </div>${f.note ? `<div class="note">${esc(f.note)}</div>` : ""}`;
   host.querySelectorAll("button[data-stage]").forEach((btn) => {
-    btn.onclick = () => runStage(btn.dataset.stage, page);
+    btn.onclick = () => runStage(btn.dataset.stage, page, null, btn);
   });
 }
 function formValues(page) {
@@ -364,7 +430,42 @@ function formValues(page) {
   host.querySelectorAll("[data-f]").forEach((el) => { out[el.dataset.f] = el.value; });
   return out;
 }
-async function runStage(stage, page, extra) {
+/* 需要花 GPU 的阶段：点之前必须先说清楚要花多久 */
+const HEAVY_STAGES = {
+  "渲染": "每条对白约 15 分钟，会占用显卡（GPU）",
+  "首帧": "每张首帧约 15 分钟，会占用显卡（GPU）",
+  "资产": "每张定妆照约 15 分钟，会占用显卡（GPU）",
+  "全流程": "会依次执行所有阶段，包含耗时很长的渲染",
+};
+
+async function loadEstimate() {
+  const d = await api("/api/estimate");
+  return d && !d.error ? d : null;
+}
+
+async function runStage(stage, page, extra, btn) {
+  // 昂贵动作先给预估，用户点确认后才真的提交。
+  // 之前渲染按钮一点就开跑，烧掉几小时 GPU 才发现参数选错。
+  if (HEAVY_STAGES[stage]) {
+    const est = await loadEstimate();
+    const detail = [];
+    if (stage === "渲染" && est) {
+      if (est.pending > 0) {
+        detail.push(`本次要渲 <b>${est.pending}</b> 条对白，预计 <b>${est.render_hours} 小时</b>。`);
+      } else {
+        detail.push("所有对白都已渲过，本次会直接跳过。");
+      }
+    }
+    if (stage === "首帧" && est && est.stills_pending > 0) {
+      detail.push(`本次要出 <b>${est.stills_pending}</b> 张首帧，预计 <b>${
+        Math.round(est.stills_pending * est.per_shot_minutes / 60 * 10) / 10} 小时</b>。`);
+    }
+    detail.push(HEAVY_STAGES[stage]);
+    const ok = await UI.confirmBox(
+      `确定要执行「${stage}」吗？`, { title: "这一步要花时间", okText: "开始" ,
+        detail: detail.join("<br>") });
+    if (!ok) return;
+  }
   const f = FORMS[page] || {}, vals = formValues(page);
   const params = Object.assign({}, extra || {});
   (f.btns || []).forEach((b) => {
@@ -373,12 +474,23 @@ async function runStage(stage, page, extra) {
       if (vals[fk] !== "" && vals[fk] != null) params[pk] = vals[fk];
     });
   });
-  const r = await post("/api/stage",
-    { stage, project: S.cur.project, episode: S.cur.episode, params });
-  if (!r.ok) { alert(r.error || r.msg || "启动失败"); return; }
+  if (btn && UI.isBusy(btn)) return;
+  if (btn) UI.busy(btn, true);
+  let r;
+  try {
+    r = await post("/api/stage",
+      { stage, project: S.cur.project, episode: S.cur.episode, params });
+  } finally {
+    if (btn) UI.busy(btn, false);
+  }
+  if (!r.ok) {
+    toast(r.error || r.msg || "启动失败", "err");
+    return;
+  }
   openDrawer(`执行 ${stage}`);
   pollAction();
 }
+$("#jobPill").onclick = () => { $("#drawer").classList.toggle("open"); };
 
 /* ================= 日志抽屉 ================= */
 function openDrawer(t) {
@@ -394,6 +506,7 @@ function pollAction() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
     const s = await api("/api/action");
+    updateJobPill(s);
     $("#drawerTitle").textContent = s.running
       ? `执行中 ${s.action}（${s.started}）` : `执行结束 ${s.action} rc=${s.rc}`;
     $("#drawerLog").textContent = (s.log || []).join("\n") || "…";
@@ -403,6 +516,21 @@ function pollAction() {
       loadPage(S.page); loadOverview(); loadProjects(); loadFlow();
     }
   }, 1500);
+}
+
+/* 顶部任务胶囊：长任务（渲染十几分钟）进行中，用户随时能看到「还在跑」，
+ * 不用一直开着日志抽屉。之前没有这个，用户只能盯着抽屉里一行日志。
+ */
+function updateJobPill(s) {
+  const pill = $("#jobPill");
+  if (!pill) return;
+  if (s && s.running) {
+    pill.hidden = false;
+    $("#jobPillText").textContent = `${s.action || "任务"} · 进行中`;
+    pill.title = "点开看实时日志";
+  } else {
+    pill.hidden = true;
+  }
 }
 
 /* ================= 页面调度 ================= */
@@ -472,14 +600,19 @@ async function loadScript() {
       <div class="spacer"></div>
       <button class="btn primary" id="btnSaveEp">保存</button>
     </div>`;
-  $("#btnSaveEp").onclick = async () => {
-    const r = await post("/api/episode/edit", {
-      title: $("#edTitle").value, synopsis: $("#edSyn").value,
-      hook_3s: $("#edHook").value, cliffhanger: $("#edCliff").value,
-      target_seconds: parseFloat($("#edSec").value || 0),
-    });
-    alert(r.ok ? "已保存：" + r.saved : "保存失败：" + (r.error || ""));
-    if (r.ok) loadScript();
+  $("#btnSaveEp").onclick = async (e) => {
+    if (UI.isBusy(e.currentTarget)) return;
+    UI.busy(e.currentTarget, true);
+    let r;
+    try {
+      r = await post("/api/episode/edit", {
+        title: $("#edTitle").value, synopsis: $("#edSyn").value,
+        hook_3s: $("#edHook").value, cliffhanger: $("#edCliff").value,
+        target_seconds: parseFloat($("#edSec").value || 0),
+      });
+    } finally { UI.busy(e.currentTarget, false); }
+    if (r.ok) { toast("已保存：" + (r.saved || ""), "ok"); loadScript(); }
+    else toast("保存失败：" + (r.error || ""), "err");
   };
 
   const acts = d.acts || [];
@@ -509,14 +642,23 @@ async function bindScriptLineOps() {
     const seg = b.dataset.lineSave;
     const inp = document.querySelector(`input.line-edit[data-seg="${seg}"]`);
     const r = await post("/api/line/edit", { seg, text: inp.value });
-    alert(r.ok ? "台词已保存；该句配音/渲染已标记待重做，点「只重做这句」→ 再跑配音/渲染。" : "失败：" + (r.error || ""));
+    if (r.ok) {
+      toast("台词已保存。这句的配音和画面已标记待重做 —— " +
+            "点「只重做这句」，再跑配音和渲染。", "ok", 5000);
+    } else toast("失败：" + (r.error || ""), "err");
   });
   $$("button[data-rerun]").forEach((b) => b.onclick = async () => {
     const key = b.dataset.rerun;
-    if (!confirm(`只重做镜 ${key}？会清掉该句配音与渲染完成状态，随后需跑「配音」「渲染」阶段补回。`)) return;
+    const ok = await UI.confirmBox(
+      `只重做镜 ${key}？`,
+      { title: "重做这一句", okText: "重做",
+        detail: "会清掉这句的配音与渲染完成状态，随后需要跑「配音」「渲染」补回来。" });
+    if (!ok) return;
     const r = await post("/api/shot/rerun", { key, parts: ["voice", "render"] });
-    alert(r.ok ? `已标记镜 ${key} 待重做：${(r.cleared || []).join(",")}` : "失败：" + (r.error || ""));
-    loadScript();
+    if (r.ok) {
+      toast(`已标记镜 ${key} 待重做：${(r.cleared || []).join("、")}`, "ok");
+      loadScript();
+    } else toast("失败：" + (r.error || ""), "err");
   });
 }
 
@@ -541,6 +683,25 @@ async function loadScriptSubs() {
 }
 
 /* ================= 分镜页 ================= */
+async function loadEstimateStrip() {
+  const host = $("#sbEstimate");
+  if (!host) return;
+  const e = await loadEstimate();
+  if (!e) { host.innerHTML = ""; return; }
+  if (!e.pending && !e.stills_pending) {
+    host.innerHTML = `<span class="est-ok">✓ 这一集画面和配音都做完了（${e.dialogue} 条对白，${e.seconds} 秒）</span>`;
+    return;
+  }
+  const parts = [];
+  if (e.stills_pending)
+    parts.push(`首帧 <b>${e.stills_pending}</b> 张 ≈ <b>${Math.round(e.stills_pending * e.per_shot_minutes / 60 * 10) / 10}h</b>`);
+  if (e.pending)
+    parts.push(`渲染 <b>${e.pending}</b> 条 ≈ <b>${e.render_hours}h</b>`);
+  host.innerHTML = `<div class="est-warn">
+    <i>⏱</i><span>还要做：${parts.join("　·　")}</span>
+    <span class="dim">（按每条约 ${e.per_shot_minutes} 分钟估算，不影响其他操作）</span></div>`;
+}
+
 async function loadStoryboard() {
   renderForm("storyboard");
   // api() 会自动带 project/episode（ctxQS）——服务端靠它定位到具体一集，
@@ -550,6 +711,7 @@ async function loadStoryboard() {
   const pr = d.progress || {};
   $("#sbProg").innerHTML = Object.entries(pr).map(([k, v]) =>
     `<span class="ps-item"><i class="ps-dot ${String(v).includes("/") && !String(v).startsWith("0/") ? "ok" : ""}"></i>${esc(k)} <b>${esc(v)}</b></span>`).join("");
+  loadEstimateStrip();
   const cards = d.cards || [];
   $("#sbGrid").innerHTML = cards.length ? cards.map((c) => `
     <div class="scard" data-sid="${esc(c.id || "")}">
@@ -680,7 +842,7 @@ async function loadSegments() {
 
 async function segEdit(op, id, params, msg) {
   const r = await post("/api/timeline/edit", Object.assign({ op, id }, params || {}));
-  if (!r.ok) { alert("剪辑失败：" + (r.error || "")); return; }
+  if (!r.ok) { toast("剪辑失败：" + (r.error || ""), "err"); return; }
   $("#segStat").textContent = `已保存 · ${r.segments} 段 / ${r.total_frames} 帧`;
   await loadSegments();
 }
@@ -692,9 +854,15 @@ function bindSegOps() {
     };
   });
   $$(".seg-ops button").forEach((b) => {
-    b.onclick = () => {
+    b.onclick = async () => {
       const id = b.dataset.id, op = b.dataset.op;
-      if (op === "delete" && !confirm(`删除段 ${id}？此操作即时写盘。`)) return;
+      if (op === "delete") {
+        const ok = await UI.confirmBox(
+          `确定删除段 ${id} 吗？`,
+          { title: "删除段落", okText: "删除", danger: true,
+            detail: "删除后这一段的画面和声音会从成片里消失。<br>旧版本会留在备份目录里，可以用「回退」找回。" });
+        if (!ok) return;
+      }
       const segs = S._segs || [];
       if (op === "up" || op === "down") {
         const i = segs.findIndex((s) => s.id === id);
@@ -990,16 +1158,22 @@ async function loadJobs() {
     ], jobs, "还没有任务记录");
   $$("#jobsBody [data-job-detail]").forEach((b) => b.onclick = () => showJobLog(Number(b.dataset.jobDetail)));
   $$("#jobsBody [data-job-retry]").forEach((b) => b.onclick = async () => {
-    if (!confirm("确认用原参数重新创建任务？")) return;
+    const ok = await UI.confirmBox(
+      "用原来的参数重新跑一次这个任务？",
+      { title: "重试任务", okText: "重试",
+        detail: "如果上次是渲染，这次会再花一次 GPU 时间。" });
+    if (!ok) return;
     const r = await post(`/api/jobs/${b.dataset.jobRetry}/retry`, {});
-    alert(r.ok ? (r.msg || "已重试") : ("重试失败：" + (r.error || r.msg || "")));
-    if (r.ok) { openDrawer("重试任务"); pollAction(); }
+    if (r.ok) {
+      toast(r.msg || "已重试", "ok");
+      openDrawer("重试任务"); pollAction();
+    } else toast("重试失败：" + (r.error || r.msg || ""), "err");
     loadJobs();
   });
 }
 async function showJobLog(id) {
   const d = await api(`/api/jobs/${id}`);
-  if (d.error) { alert(d.error); return; }
+  if (d.error) { toast(d.error, "err"); return; }
   openDrawer(`任务 #${id} · ${d.job?.kind || ""}`);
   $("#drawerLog").textContent = (d.events || []).map((e) => `[${e.at || e.ts || ""}] ${e.level || ""} ${e.msg || ""}`).join("\n") || "暂无日志";
 }
@@ -1141,21 +1315,29 @@ function renderShotReview(rows) {
   $$("#shotReview [data-sr]").forEach((b) => b.onclick = async () => {
     let comment = "";
     if (b.dataset.sv === "rejected") {
-      comment = prompt(`驳回镜 ${b.dataset.sr} 的原因：`) || "";
-      if (!comment) return;
+      comment = await UI.promptBox(
+        `镜 ${b.dataset.sr} 哪里不对？写清楚一点，方便后面返工。`,
+        { title: "驳回这一镜", placeholder: "例如：表情不对 / 台词念错了 / 画面太暗" });
+      if (comment === null) return;
     }
     const r = await post("/api/review/shot", { key: b.dataset.sr, status: b.dataset.sv, comment });
-    if (!r.ok) alert("失败：" + (r.error || "")); else loadAcceptance();
+    if (r.ok) { toast("已记录审核意见", "ok"); loadAcceptance(); }
+    else toast("失败：" + (r.error || ""), "err");
   });
   $$("#shotReview [data-lip]").forEach((b) => b.onclick = async () => {
     const status = b.dataset.lv;
     let comment = "";
     if (status === "fail") {
-      comment = prompt(`镜 ${b.dataset.lip} 口型判不过，怎么处理？（重渲 / 改音频 / 删句）`) || "";
-      if (!comment) { alert("判不通过必须写明处理方式"); return; }
+      comment = await UI.promptBox(
+        `镜 ${b.dataset.lip} 的口型对不上，怎么处理？`,
+        { title: "口型判不通过",
+          placeholder: "例如：重新渲染这句 / 换配音音频 / 删掉这句" });
+      if (comment === null) return;
+      if (!comment.trim()) { toast("判不通过必须写明处理方式", "warn"); return; }
     }
     const r = await post("/api/lipsync/review", { key: b.dataset.lip, status, comment });
-    if (!r.ok) alert("失败：" + (r.error || "")); else loadAcceptance();
+    if (r.ok) { toast("已记录", "ok"); loadAcceptance(); }
+    else toast("失败：" + (r.error || ""), "err");
   });
 }
 async function loadAcceptance() {
@@ -1210,23 +1392,59 @@ async function loadDelivery() {
 }
 
 /* ================= 新建弹窗 ================= */
-function openModal(mode) {
+/* ================= 新建项目向导 =================
+ *
+ * 之前是一次性弹窗，要用户自己想好「代号、名称、梗概、集数、题材」五个字段，
+ * 其中「代号」是机器概念（目录名），普通用户根本不知道要填什么。
+ *
+ * 现在分三步：
+ *   1 讲个故事 —— 只要说清「谁、遇到什么事、结果怎样」，代号系统自动生成
+ *   2 选题材   —— 挑一个类型，系统据此决定画面风格、场景和光线
+ *   3 生成初稿 —— 一键生成大纲/分镜/角色卡（不烧显卡，几分钟）
+ */
+const WIZ = { step: 1, genre: null, genres: [], detail: null, data: {} };
+
+/** 从故事梗概自动生成一个项目代号（用户不用自己想）。 */
+function autoCode(title, story) {
+  const base = (title || story || "").trim();
+  let s = "";
+  for (const ch of base) {
+    if (/[A-Za-z0-9]/.test(ch)) s += ch.toUpperCase();
+    else if (/[一-龥]/.test(ch)) { /* 中文标题走拼音太复杂，改用序号 */ }
+    if (s.length >= 8) break;
+  }
+  if (s.length < 2) {
+    // 没有英文字母：用「项目 + 时间戳」保证唯一
+    const d = new Date();
+    s = "PRJ" + String(d.getMonth() + 1).padStart(2, "0") +
+        String(d.getDate()).padStart(2, "0") +
+        String(d.getHours()).padStart(2, "0") +
+        String(d.getMinutes()).padStart(2, "0");
+  }
+  return s;
+}
+
+async function openModal(mode) {
   S.modal = mode;
-  $("#modalTitle").textContent = mode === "project" ? "新建项目" : "新建剧集";
   $("#modalStat").textContent = "";
   if (mode === "project") {
-    $("#modalBody").innerHTML = `
-      <label class="fld wide"><span>项目代号（做目录名，英文/数字）</span><input id="npCode" placeholder="如 NOIR01"></label>
-      <label class="fld wide"><span>项目名称</span><input id="npTitle" placeholder="如 死后三天的签名"></label>
-      <label class="fld wide"><span>故事梗概（喂给 DeepSeek 生成大纲与分镜）</span>
-        <textarea id="npStory" rows="4" placeholder="核心事件、主角困境、反转…"></textarea></label>
-      <div class="pf-row">
-        <label class="fld"><span>规划集数</span><input id="npEps" type="number" value="30"></label>
-        <label class="fld"><span>题材</span><select id="npStyle">
-          <option>都市悬疑</option><option>情感虐恋</option><option>复仇爽剧</option><option>古装宅斗</option>
-        </select></label>
-      </div>`;
+    WIZ.step = 1;
+    WIZ.genre = null;
+    WIZ.detail = null;
+    WIZ.data = {};
+    $("#modalTitle").textContent = "新建短剧";
+    $("#wizardSteps").hidden = false;
+    $("#modalBack").hidden = true;
+    $("#modalOk").textContent = "下一步";
+    $("#modalBox").classList.add("modal-wide");
+    renderWizardStep1();
   } else {
+    WIZ.step = 1;
+    $("#modalTitle").textContent = "新建剧集";
+    $("#wizardSteps").hidden = true;
+    $("#modalBack").hidden = true;
+    $("#modalOk").textContent = "创建";
+    $("#modalBox").classList.remove("modal-wide");
     $("#modalBody").innerHTML = `
       <div class="note">在项目 <b>${esc(S.cur.project || "")}</b> 下新建一集（继承该项目的规格）</div>
       <label class="fld wide"><span>剧集代号</span><input id="neCode" placeholder="如 EP02"></label>
@@ -1235,35 +1453,253 @@ function openModal(mode) {
   }
   $("#modal").hidden = false;
 }
+
+function renderWizardStep1() {
+  // 回填：用户从第二步返回时，之前写的故事不能丢。
+  const d = WIZ.data || {};
+  $("#modalBody").innerHTML = `
+    <div class="wiz-intro">
+      <h3>先讲个故事</h3>
+      <p>不用写得很完整，说清「谁、遇到什么事、最后怎么样」就行。
+         AI 会据此写出大纲、分镜和角色。</p>
+    </div>
+    <label class="fld wide"><span>这个故事叫什么？（可留空，让 AI 起名）</span>
+      <input id="wzTitle" value="${esc(d.title || "")}" placeholder="如 死后三天的签名"></label>
+    <label class="fld wide"><span>故事讲了什么？</span>
+      <textarea id="wzStory" rows="6"
+        placeholder="例：女主在整理父亲遗物时，发现一张三天前就已去世的陌生人照片，照片背后写着她的名字。她开始追查，发现整栋楼的人都在说谎。">${esc(d.story || "")}</textarea></label>
+    <div class="pf-row">
+      <label class="fld"><span>打算做几集</span><input id="wzEps" type="number" value="${esc(d.eps || 10)}" min="1" max="100"></label>
+      <label class="fld"><span>每集多长（秒）</span><input id="wzSec" type="number" value="${esc(d.sec || 60)}" min="30" max="180"></label>
+    </div>
+    <div class="wiz-tips">
+      <b>写故事的小提示</b>
+      <ul>
+        <li>有主角，最好有明确的困境</li>
+        <li>有一两个反转或悬念</li>
+        <li>说清楚结局方向（圆满 / 悲剧 / 开放式）</li>
+      </ul>
+    </div>`;
+  setWizStep(1);
+  const ta = $("#wzStory");
+  ta.focus();
+  // 光标放到末尾，接着写就行
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+
+/** 把第一步填的内容暂存下来，切换步骤时不丢。 */
+function stashStep1() {
+  const t = $("#wzTitle"), s = $("#wzStory"), e = $("#wzEps"), c = $("#wzSec");
+  if (!s) return;
+  WIZ.data = Object.assign({}, WIZ.data, {
+    title: t ? t.value : (WIZ.data.title || ""),
+    story: s.value,
+    eps: e ? e.value : (WIZ.data.eps || 10),
+    sec: c ? c.value : (WIZ.data.sec || 60),
+  });
+}
+
+async function renderWizardStep2() {
+  const d = await api("/api/genres");
+  WIZ.genres = d.genres || [];
+  if (!WIZ.genre) WIZ.genre = d.default || "都市悬疑";
+  const cur = WIZ.genres.find((g) => g.key === WIZ.genre);
+  $("#modalBody").innerHTML = `
+    <div class="wiz-intro">
+      <h3>选一个题材</h3>
+      <p>题材决定了整部剧的<b>画面风格、常用场景、光线和色调</b>。
+         选好了，出图和渲染就会自动往这个方向走。</p>
+    </div>
+    <div class="genre-grid" id="genreGrid">
+      ${WIZ.genres.map((g) => `
+        <button class="gcard ${g.key === WIZ.genre ? "sel" : ""}" data-g="${esc(g.key)}">
+          <b>${esc(g.label)}</b>
+          <span>${esc(g.hint || "")}</span>
+        </button>`).join("")}
+    </div>
+    <div class="genre-detail" id="genreDetail"></div>
+    <label class="fld wide"><span>额外要求（可留空）</span>
+      <input id="wzExtra" placeholder="如：女主是短发 / 多在雨天的城市 / 不要出现医院场景"></label>`;
+  setWizStep(2);
+  $$("#genreGrid .gcard").forEach((b) => b.onclick = async () => {
+    WIZ.genre = b.dataset.g;
+    $$("#genreGrid .gcard").forEach((x) => x.classList.toggle("sel", x === b));
+    await showGenreDetail();
+  });
+  await showGenreDetail();
+}
+
+async function showGenreDetail() {
+  const d = await api("/api/genres?genre=" + encodeURIComponent(WIZ.genre));
+  const det = d.detail;
+  if (!det) return;
+  WIZ.detail = det;
+  $("#genreDetail").innerHTML = `
+    <b>你的片子会长这样：</b>
+    <div class="kv">
+      <span>色调</span><b>${esc(det.palette || "—")}</b>
+      <span>光线</span><b>${esc(det.light || "—")}</b>
+      <span>机位</span><b>${esc(det.camera || "—")}</b>
+      <span>常见场景</span><b>${esc((det.places || []).slice(0, 3).join("；") || "—")}</b>
+    </div>`;
+}
+
+function renderWizardStep3() {
+  // 从暂存里取，不再从 DOM 取 —— 追到第三步时第一步的输入框已经不在页面上。
+  const d = WIZ.data || {};
+  const title = (d.title || "").trim();
+  const story = (d.story || "").trim();
+  const eps = parseInt(d.eps || 10, 10);
+  const sec = parseInt(d.sec || 60, 10);
+  // 第二步的「额外要求」在这里带走
+  const extraEl = $("#wzExtra");
+  if (extraEl) d.extra = extraEl.value.trim();
+  WIZ.data = { title, story, eps, sec, extra: d.extra || "" };
+  $("#modalBody").innerHTML = `
+    <div class="wiz-intro">
+      <h3>确认一下，然后开始</h3>
+      <p>接下来会调用 AI 生成 <b>大纲、分镜、角色卡</b>。
+         这几步<b>不占用显卡</b>，通常 1–3 分钟出结果。</p>
+    </div>
+    <div class="kv">
+      <span>故事</span><b>${esc(title || "（让 AI 起名）")}</b>
+      <span>题材</span><b>${esc(WIZ.genre || "—")}</b>
+      <span>集数</span><b>${eps} 集 × ${sec} 秒</b>
+    </div>
+    <div class="wiz-next">
+      <b>生成完之后你可以：</b>
+      <ul>
+        <li>改大纲、台词、镜头时长 —— 都能直接编辑</li>
+        <li>满意了再点「渲染」，把画面做成视频（这一步很慢）</li>
+        <li>不满意就改梗概，重新生成</li>
+      </ul>
+    </div>`;
+  setWizStep(3);
+}
+
+function setWizStep(n) {
+  WIZ.step = n;
+  $$("#wizardSteps .ws").forEach((el, i) => {
+    el.classList.toggle("active", i + 1 === n);
+    el.classList.toggle("done", i + 1 < n);
+  });
+  $("#modalBack").hidden = n <= 1;
+  $("#modalOk").textContent = n >= 3 ? "创建并生成" : "下一步";
+  $("#modalStat").textContent = "";
+}
+
+function wizardValidate() {
+  if (WIZ.step === 1) {
+    const story = ($("#wzStory") && $("#wzStory").value.trim()) || "";
+    if (story.length < 10) {
+      toast("故事至少写 10 个字，让 AI 知道要写什么", "warn");
+      return false;
+    }
+    return true;
+  }
+  // 第二步：校验用的是暂存的梗概（此时第一步的输入框已不在 DOM 里）
+  if (WIZ.step === 2) {
+    const story = ((WIZ.data || {}).story || "").trim();
+    if (story.length < 10) {
+      toast("故事太短了，返回上一步补几句再继续", "warn");
+      return false;
+    }
+    return true;
+  }
+  return true;
+}
+
 async function submitModal() {
-  $("#modalStat").textContent = "创建中…";
   if (S.modal === "project") {
-    const code = $("#npCode").value.trim();
-    if (!code) { $("#modalStat").textContent = "项目代号必填"; return; }
-    // kind 标明意图：新建「项目」不能继承当前项目上下文，否则会被当成加一集
-    const r = await post("/api/project/new", {
-      kind: "project",
-      name: code, title: $("#npTitle").value.trim() || code,
-      story: $("#npStory").value, episodes: parseInt($("#npEps").value || 30, 10),
-    });
-    $("#modalStat").textContent = r.ok ? "已创建" : "失败：" + (r.error || "");
-    if (r.ok) { $("#modal").hidden = true; await loadProjects(); openProject(code); }
+    if (WIZ.step < 3) {
+      if (!wizardValidate()) return;
+      stashStep1();
+      if (WIZ.step === 1) { renderWizardStep2(); return; }
+      renderWizardStep3();
+      return;
+    }
+    await createProjectFromWizard();
+    return;
+  }
+  $("#modalStat").textContent = "创建中…";
+  const code = $("#neCode").value.trim();
+  if (!code) { $("#modalStat").textContent = "剧集代号必填"; return; }
+  const r = await post("/api/project/new", {
+    kind: "episode",
+    name: code, title: $("#neTitle").value.trim() || code,
+    story: $("#neStory").value, project: S.cur.project,
+  });
+  if (r.ok) {
+    $("#modal").hidden = true;
+    toast("剧集已创建", "ok");
+    await loadProjects(); openProject(S.cur.project);
   } else {
-    const code = $("#neCode").value.trim();
-    if (!code) { $("#modalStat").textContent = "剧集代号必填"; return; }
-    const r = await post("/api/project/new", {
-      kind: "episode",
-      name: code, title: $("#neTitle").value.trim() || code,
-      story: $("#neStory").value, project: S.cur.project,
-    });
-    $("#modalStat").textContent = r.ok ? "已创建" : "失败：" + (r.error || "");
-    if (r.ok) { $("#modal").hidden = true; await loadProjects(); openProject(S.cur.project); }
+    $("#modalStat").textContent = "失败：" + (r.error || "");
+    toast("创建失败：" + (r.error || ""), "err");
   }
 }
 
+async function createProjectFromWizard() {
+  const { title, story, eps, sec } = WIZ.data;
+  const code = autoCode(title, story);
+  const btn = $("#modalOk");
+  if (UI.isBusy(btn)) return;
+  UI.busy(btn, true);
+  $("#modalStat").textContent = "创建项目…";
+  try {
+    const r = await post("/api/project/new", {
+      kind: "project",
+      name: code,
+      title: title || story.slice(0, 12),
+      story: story,
+      episodes: eps,
+      genre: WIZ.genre,
+      target_seconds: sec,
+    });
+    if (!r.ok) {
+      $("#modalStat").textContent = "失败：" + (r.error || "");
+      toast("创建失败：" + (r.error || ""), "err");
+      return;
+    }
+    $("#modalStat").textContent = "项目已创建，正在生成大纲和分镜…";
+    // 切到新建的项目并跑「快速开始」：大纲 → 分镜 → 角色卡
+    await loadProjects();
+    S.cur = { project: code, episode: "EP01" };
+    await post("/api/select", { project: code, episode: "EP01" });
+    openDrawer("生成初稿（大纲 → 分镜 → 角色卡）");
+    const st = await post("/api/stage", {
+      stage: "快速开始", project: code, episode: "EP01",
+      params: { episodes: eps, target_seconds: sec },
+    });
+    if (!st.ok) {
+      UI.busy(btn, false);
+      $("#modalStat").textContent = "已创建项目，但生成初稿失败：" + (st.error || st.msg || "");
+      toast("项目已创建，但自动生成初稿失败，可以在剧本页手动跑「生成大纲」", "warn", 6000);
+      $("#modal").hidden = true;
+      await openProject(code);
+      return;
+    }
+    UI.busy(btn, false);
+    $("#modal").hidden = true;
+    toast("项目已创建，正在生成大纲和分镜…", "ok");
+    pollAction();
+  } finally {
+    UI.busy(btn, false);
+  }
+}
+
+async function wizardBack() {
+  if (WIZ.step <= 1) return;
+  if (WIZ.step === 3) return renderWizardStep2();
+  return renderWizardStep1();
+}
 /* ================= 事件绑定 ================= */
 $("#btnHome").onclick = () => {
   $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-home");
+};
+$("#btnHomeNew").onclick = () => openModal("project");
+$("#btnHomeList").onclick = () => {
+  $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
 };
 $("#sideNewProj").onclick = () => openModal("project");
 $("#treeSearch").oninput = renderTree;
@@ -1291,6 +1727,7 @@ $("#btnNewProject").onclick = () => openModal("project");
 $("#btnNewEpisode").onclick = () => openModal("episode");
 $("#modalClose").onclick = $("#modalCancel").onclick = () => { $("#modal").hidden = true; };
 $("#modalOk").onclick = submitModal;
+$("#modalBack").onclick = wizardBack;
 $("#drawerClose").onclick = closeDrawer;
 $("#projSearch").oninput = renderProjects;
 $("#nav1").addEventListener("click", (e) => {
@@ -1337,40 +1774,77 @@ $("#btnClone").onclick = async () => {
     : "失败：" + (r.error || "");
   if (r.ok) { $("#cloneCode").value = ""; loadProjects(); }
 };
-$("#btnUpload").onclick = async () => {
+$("#btnUpload").onclick = async (e) => {
+  const btn = e.currentTarget;
   const f = $("#upFile").files[0];
-  if (!f) { $("#upStat").textContent = "先选文件"; return; }
+  if (!f) { toast("先选一个文件", "warn"); return; }
+  if (UI.isBusy(btn)) return;
+  UI.busy(btn, true);
   $("#upStat").textContent = "上传中…";
-  const buf = await f.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 8192)
-    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-  const r = await post("/api/asset/upload", {
-    kind: $("#upKind").value, filename: f.name,
-    data: btoa(bin), replace: true });
-  $("#upStat").textContent = r.ok
-    ? `已替换 ${f.name}${r.backup ? `（旧版备份 ${r.backup}）` : ""}`
-    : "失败：" + (r.error || "");
-  if (r.ok) loadAssets();
+  try {
+    const buf = await f.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 8192)
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    const r = await post("/api/asset/upload", {
+      kind: $("#upKind").value, filename: f.name,
+      data: btoa(bin), replace: true });
+    if (r.ok) {
+      $("#upStat").textContent = `已替换 ${f.name}${r.backup ? `（旧版备份 ${r.backup}）` : ""}`;
+      toast("素材已替换" + (r.backup ? "，旧版已备份可回退" : ""), "ok");
+      loadAssets();
+    } else {
+      $("#upStat").textContent = "失败：" + (r.error || "");
+      toast("上传失败：" + (r.error || ""), "err");
+    }
+  } finally { UI.busy(btn, false); }
 };
 $("#btnFlowReload").onclick = loadFlow;
 $("#btnFlowNext").onclick = runFlowNext;
 $("#btnFlowAll").onclick = runFlowAll;
-$("#btnGenExtras").onclick = async () => {
-  $("#genExtrasStat").textContent = "生成中…";
-  const r = await post("/api/delivery/extras", {});
-  if (!r.ok) { $("#genExtrasStat").textContent = "失败：" + (r.error || ""); return; }
-  const m = r.made || {};
-  $("#genExtrasStat").textContent = "已生成 " +
-    [m.subtitle_file && "字幕", m.cover_image && "封面"].filter(Boolean).join(" + ");
-  loadDelivery();
+$("#btnExport").onclick = async (e) => {
+  const btn = e.currentTarget;
+  if (UI.isBusy(btn)) return;
+  UI.busy(btn, true);
+  $("#exportStat").textContent = "正在生成字幕和封面…";
+  try {
+    // 先补字幕/封面（没有也不阻断，只是包里少两样）
+    await post("/api/delivery/extras", {});
+    $("#exportStat").textContent = "正在打包…";
+    const r = await post("/api/delivery/export", {});
+    if (!r.ok) {
+      $("#exportStat").textContent = "打包失败：" + (r.error || "");
+      toast("打包失败：" + (r.error || ""), "err");
+      return;
+    }
+    $("#exportStat").textContent = `已打包 ${kb(r.size)} · ${(r.items || []).length} 个文件`;
+    toast("交付包已生成，开始下载", "ok");
+    // 触发下载
+    const a = document.createElement("a");
+    a.href = r.url + "?download=1";
+    a.download = r.file;
+    document.body.appendChild(a); a.click(); a.remove();
+    loadDelivery();
+  } finally {
+    UI.busy(btn, false);
+  }
 };
 $("#btnValidationReload").onclick = loadValidation;
 $("#btnJobsReload").onclick = loadJobs;
 setInterval(() => {
   $("#clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
 }, 1000);
+
+// 每 5 秒检查一次是否有任务在跑（不需要用户先点开抽屉），
+// 这样顶部胶囊能自动出现/消失。
+setInterval(async () => {
+  if (pollTimer) return;  // 已经在轮询，不重复请求
+  try {
+    const s = await api("/api/action");
+    updateJobPill(s);
+  } catch (e) { /* 轮询失败静默，不影响界面 */ }
+}, 5000);
 
 loadProjects();
 loadOverview();

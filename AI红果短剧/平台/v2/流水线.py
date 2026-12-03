@@ -61,6 +61,7 @@ def _load(name, fname):
 
 DB = _load("数据层", "数据层.py")
 LLM = _load("大模型", "大模型.py")
+STYLE = _load("风格", "风格.py")
 # 引擎适配层（Phosphene/ComfyUI 端口探测等）。路径按脚本位置算，不能用相对 cwd。
 _EA_PATH = os.path.join(V2, "..", "引擎", "引擎适配.py")
 EA = _load("引擎适配", _EA_PATH) if os.path.exists(_EA_PATH) else None
@@ -80,8 +81,36 @@ def phosphene_base():
             _PH_BASE[0] = os.environ.get("PHOSPHENE_API", "http://127.0.0.1:8931")
     return _PH_BASE[0]
 COMFY = os.environ.get("COMFY_API", "http://127.0.0.1:8188")
-PY = "/opt/homebrew/bin/python3"
 FPS = 24
+
+
+# ---------- 外部二进制 ----------
+# ffmpeg / ffprobe 的位置随环境变：宿主机在 /opt/homebrew/bin，容器在
+# /usr/bin。之前全代码写死 /opt/homebrew/bin/ffmpeg，容器里必然找不到
+# （return code 127），于是「音轨母版 / 拼接 / 验收」三个阶段全废。
+# 现在统一探测一次，探测不到就在阶段开始时明确报「引擎未安装」，
+# 而不是让用户看一个看不懂的 subprocess 错误。
+def _find_bin(name):
+    import shutil
+    for p in ("/usr/bin/%s" % name, "/usr/local/bin/%s" % name,
+              "/opt/homebrew/bin/%s" % name):
+        if os.path.exists(p):
+            return p
+    return shutil.which(name) or name
+
+
+FFMPEG = _find_bin("ffmpeg")
+FFPROBE = _find_bin("ffprobe")
+
+
+def require_ffmpeg():
+    """调用 ffmpeg 前置检查：缺了就报人话，不要抛 FileNotFoundError。"""
+    import shutil
+    if not os.path.exists(FFMPEG) and not shutil.which(FFMPEG):
+        raise RuntimeError(
+            "缺少 ffmpeg，无法合成音轨/拼接成片。"
+            "容器请在 Dockerfile 装 ffmpeg（已加），宿主机请 brew install ffmpeg")
+    return FFMPEG
 
 
 # ---------- 路径 ----------
@@ -112,6 +141,21 @@ def _find_project_of(code):
     return hits[0] if len(hits) == 1 else None
 
 
+_CTX = {"project": None}
+
+
+def set_project(project):
+    """由服务端在调阶段前设置当前项目代号，避免「项目/EP01」误命中。"""
+    _CTX["project"] = project or None
+
+
+def _ep_no_from_code(code):
+    """从集号（EP02 / ep2 / 2）里取集序号；取不到返回 None。"""
+    import re
+    m = re.search(r"(\d+)", str(code or ""))
+    return int(m.group(1)) if m else None
+
+
 def _mark_stage(ep, stage):
     """记录阶段完成。EP01 等老数据没有 pipeline 字段，直接下标会 KeyError。"""
     pl = ep.get("pipeline")
@@ -126,7 +170,15 @@ def _mark_stage(ep, stage):
 
 
 def proj_dir(code, project=None):
-    """某一集所在的项目目录。project 缺省时按集号反查两级布局。"""
+    """某一集所在的项目目录。project 缺省时按集号反查两级布局。
+
+    「反查」在项目名重复时会失效：仓库里同时存在 项目/EP01/ 和
+    项目/NOIR/EP01/，_find_project_of 认为有歧义 → 返回 None →
+    落到 项目/EP01/，于是对 NOIR/EP01 执行阶段时读不到 episode.json，
+    报「项目 EP01 不存在」。服务端明明知道项目代号（NOIR），
+    所以用 _CTX 把上下文固定下来，反查只做最后的兜底。
+    """
+    project = project or _CTX.get("project")
     if project:
         return os.path.join(project_root(project), code)
     auto = _find_project_of(code)
@@ -248,7 +300,7 @@ def log(msg):
 
 def stage_create(code, title, story, actor="system", platform="红果短剧",
                  total_episodes=30, width=720, height=1280, fps=25, render_fps=24,
-                 project=None):
+                 project=None, genre=None):
     """建一集。
 
     project 给定时 = 往已有项目里加一集（不新建 project 行，ep_no 递增）；
@@ -256,6 +308,7 @@ def stage_create(code, title, story, actor="system", platform="红果短剧",
     目录：项目/<项目代号>/<集号>/
     """
     project = project or code
+    genre = genre or STYLE.DEFAULT_GENRE
     d = proj_dir(code, project)
     for sub in ("01-剧本", "03-分镜/stills/out", f"04-音频/{code}", "05-成片"):
         os.makedirs(os.path.join(d, sub), exist_ok=True)
@@ -268,6 +321,9 @@ def stage_create(code, title, story, actor="system", platform="红果短剧",
             {"id": code, "title": title, "platform": platform,
              "project": project, "total_episodes": total_episodes,
              "paywall_episode": None, "ai_disclosure": True})
+        # 题材只在没设过的时候补，避免覆盖用户后续改的。
+        if not (ep.get("style") or {}).get("genre"):
+            ep.setdefault("style", {})["genre"] = genre
         log(f"剧集 {code} 已存在，只补字段不覆盖 → {d}")
         write_json(ep_path(code, project), ep)
         root = os.path.relpath(project_root(project), ROOT)
@@ -303,6 +359,7 @@ def stage_create(code, title, story, actor="system", platform="红果短剧",
                      "audio_codec": "aac", "bgm_lufs": -24,
                      "cover_image": None, "subtitle_file": None},
         "outline": {"synopsis": story, "episodes": []},
+        "style": {"genre": genre, "custom_scene": ""},
         "pipeline": {"created_by": actor, "stages_done": ["create"],
                      "updated": time.strftime("%Y-%m-%d %H:%M:%S")},
     }
@@ -345,8 +402,11 @@ def stage_outline(code, actor="agent:hermes", episodes=None):
         raise RuntimeError("没有故事梗概，先新建项目时给 --story")
     total = episodes or ep["episode"].get("total_episodes") or 10
     paywall = ep["episode"].get("paywall_episode") or max(1, total // 2)
+    # 题材从项目设置取：普通用户在建项目时选「古装宅斗」，
+    # 大纲就该按古装宅斗写，而不是一律都市悬疑。
+    style = (ep.get("style") or {}).get("genre") or STYLE.DEFAULT_GENRE
 
-    r = LLM.gen_outline(story, style="都市悬疑", total_episodes=total, paywall=paywall)
+    r = LLM.gen_outline(story, style=style, total_episodes=total, paywall=paywall)
     if not r.get("ok"):
         raise RuntimeError(f"LLM 失败：{r.get('error')}")
     p = r.get("parsed") or {}
@@ -356,6 +416,10 @@ def stage_outline(code, actor="agent:hermes", episodes=None):
     ep["episode"]["title"] = p.get("title") or ep["episode"]["title"]
     ep["outline"]["logline"] = p.get("logline") or ""
     ep["outline"]["episodes"] = p.get("episodes") or []
+    # 大纲里定下的真实角色名：拆镜头、生成角色卡、配音都用它，
+    # 避免全片出现「女主」「对手」这种泛称（那会让角色卡与声音全部失真）。
+    if p.get("characters"):
+        ep["outline"]["characters"] = p["characters"]
     ep["episode"]["hook_3s"] = (p.get("episodes") or [{}])[0].get("hook_3s", "")
     ep["episode"]["cliffhanger"] = (p.get("episodes") or [{}])[-1].get("cliffhanger", "")
     _mark_stage(ep, "outline")
@@ -376,7 +440,7 @@ def stage_outline(code, actor="agent:hermes", episodes=None):
 
 # ---------- 阶段 3：拆镜头（LLM）----------
 
-def stage_shots(code, actor="agent:hermes"):
+def stage_shots(code, actor="agent:hermes", target_seconds=None):
     ep = read_json(ep_path(code))
     if not ep:
         raise RuntimeError(f"项目 {code} 不存在")
@@ -384,12 +448,41 @@ def stage_shots(code, actor="agent:hermes"):
     eps = outline.get("episodes") or []
     if not eps:
         raise RuntimeError("没有大纲，先跑「大纲」")
-    first = eps[0] or {}
+
+    # 挑**本集**的梗概，而不是永远用第 1 集。
+    # 之前写死 eps[0]，导致 EP02+ 的镜头表内容其实还是 EP01 的故事
+    # —— 30 集的项目里，29 集全是同一集的内容。
+    ep_no = ((ep.get("episode") or {}).get("ep_no")
+             or _ep_no_from_code(code) or 1)
+    mine = None
+    for e in eps:
+        try:
+            if int(e.get("no") or 0) == int(ep_no):
+                mine = e
+                break
+        except Exception:
+            continue
+    if mine is None:
+        mine = eps[0] if len(eps) == 1 else (eps[min(ep_no - 1, len(eps) - 1)] or {})
+
+    # 本集自己的梗概优先（用户在剧本页可以改），其次大纲里本集的梗概。
+    own = ((ep.get("outline") or {}).get("synopsis")
+           or (ep.get("episode") or {}).get("synopsis") or "")
+    story = own or mine.get("synopsis") or outline.get("logline") or ""
+    if not story:
+        raise RuntimeError("没有可用于拆镜头的剧情文本")
+
+    # 角色名优先级：已有角色卡 → 大纲里定下的真名 → 交给模型自己起。
+    # 之前只取角色卡，而快速开始是先拆镜头再生成角色卡，
+    # 于是镜头表里全是「女主 / 对手」，角色卡再照着泛称生成，
+    # 整部剧的人物从头到尾没有名字。
     chars = [c.get("name") for c in (ep.get("assets") or {}).get("characters") or []
-             if isinstance(c, dict)]
-    r = LLM.gen_shots(first.get("synopsis") or outline.get("logline") or "",
-                       target_seconds=int((ep.get("spec") or {}).get("duration_sec") or 60),
-                       characters=chars)
+             if isinstance(c, dict) and c.get("name")]
+    if not chars:
+        chars = [str(x) for x in (outline.get("characters") or []) if str(x).strip()]
+    # 目标时长：向导里用户填的秒数优先，否则用 spec 里已有的。
+    want_sec = target_seconds or int((ep.get("spec") or {}).get("duration_sec") or 60)
+    r = LLM.gen_shots(story, target_seconds=want_sec, characters=chars)
     if not r or not r.get("ok"):
         raise RuntimeError(f"LLM 失败：{(r or {}).get('error')}")
     p = r.get("parsed")
@@ -399,12 +492,18 @@ def stage_shots(code, actor="agent:hermes"):
         raise RuntimeError("拆镜头失败：模型返回的 shots 为空，请重试或调整梗概")
 
     shots = []
+    style = (ep.get("style") or {}).get("genre") or STYLE.DEFAULT_GENRE
     for i, s in enumerate(p.get("shots") or [], 1):
         key = str(s.get("key") or i)
         dur = float(s.get("duration_sec") or 3)
+        sid = str(s.get("scene_id") or "1")
+        # 每个镜头的 a2v prompt 立刻生成好。之前这里是 None，
+        # 渲染阶段拿到空 prompt，H3 就没有任何运镜/画面指引，
+        # 出来的片子只能靠参考图硬撑。
+        vprompt = STYLE.motion_prompt(style, sid, action_text=s.get("action") or "")
         shots.append({
             "key": key,
-            "scene_id": str(s.get("scene_id") or "1"),
+            "scene_id": sid,
             "character_id": s.get("character") or "",
             "type": s.get("type") or "dialogue",
             "text": s.get("text") or "",
@@ -416,7 +515,7 @@ def stage_shots(code, actor="agent:hermes"):
             "video": {"mode": "a2v" if (s.get("type") or "dialogue") == "dialogue"
                       else ("still" if s.get("type") == "vo" else "t2v"),
                       "engine": "h3", "tier": "draft_10s",
-                      "first_frame": None, "prompt": None,
+                      "first_frame": None, "prompt": vprompt,
                       "clip_file": None, "job_id": None, "status": "pending"},
             "transition": {"type": "cut", "duration_sec": 0},
             "notes": "",
@@ -466,10 +565,43 @@ def stage_characters(code, actor="agent:hermes"):
             names.append(c)
     if not names:
         raise RuntimeError("镜头表里没有角色")
+
+    # 兜底：模型偶尔仍会写出「女主 / 男主 / 对手」这类泛称。
+    # 大纲里已经定下了真实姓名，就按出现顺序把它们换回去，
+    # 否则角色卡名字会和故事完全无关。
+    real = [str(x) for x in ((ep.get("outline") or {}).get("characters") or [])
+            if str(x).strip()]
+    generic = {"女主", "男主", "对手", "男人", "女人", "女配", "男配", "主角", "配角"}
+    if real:
+        mapping = {}
+        gi = 0
+        for n in names:
+            if n in generic and gi < len(real):
+                mapping[n] = real[gi]
+                gi += 1
+            else:
+                mapping[n] = n
+        if any(k != v for k, v in mapping.items()):
+            for s in ep.get("shots") or []:
+                c = s.get("character_id")
+                if c in mapping:
+                    s["character_id"] = mapping[c]
+                    if isinstance(s.get("voice"), dict):
+                        s["voice"]["character_id"] = mapping[c]
+            names = [mapping[n] for n in names]
+            write_json(ep_path(code), ep)
+            log(f"角色名归一：{mapping}")
+
+    # 音色：从引擎实际有的音色里按性别/角色轮流分配，
+    # 而不是写死 serena/vivian（那样所有剧、所有角色都是同一把嗓子）。
+    voice_ids = [v.get("id") for v in (phosphene_speech_voices() or []) if v.get("id")]
+
+    style = (ep.get("style") or {}).get("genre") or STYLE.DEFAULT_GENRE
+    title = ((ep.get("episode") or {}).get("title") or code) if isinstance(ep.get("episode"), dict) else code
     cards = []
-    for n in names:
-        title = ((ep.get("episode") or {}).get("title") or code) if isinstance(ep.get("episode"), dict) else code
-        r = LLM.gen_character_card(n, f"短剧《{title}》主要角色")
+    errors = []
+    for i, n in enumerate(names):
+        r = LLM.gen_character_card(n, f"短剧《{title}》（{style}）主要角色")
         if r.get("ok") and r.get("parsed"):
             c = r["parsed"]
             if not isinstance(c, dict):
@@ -477,20 +609,43 @@ def stage_characters(code, actor="agent:hermes"):
             c["id"] = n
             c["reference_image"] = None
             c["reference_images"] = []
-            c["voice_id"] = "serena" if n == names[0] else "vivian"
+            c["voice_id"] = _pick_voice(voice_ids, i)
             c["voice_emotions"] = c.get("emotions") or []
             cards.append(c)
         else:
+            # 之前这里是**静默降级**成空卡，用户看不出 LLM 挂了，
+            # 只看到角色卡一片空白。现在保留空卡（流程不断）但把错误报出来。
+            msg = f"角色「{n}」的卡片生成失败：{(r or {}).get('error') or '模型未返回 JSON'}"
+            log("✗ " + msg)
+            errors.append(msg)
             cards.append({"id": n, "name": n, "reference_image": None,
-                          "reference_images": [], "voice_id": "serena",
-                          "voice_emotions": [], "appearance": "", "personality": ""})
+                          "reference_images": [], "voice_id": _pick_voice(voice_ids, i),
+                          "voice_emotions": [], "appearance": "", "personality": "",
+                          "error": msg})
     if not isinstance(ep.get("assets"), dict):
         ep["assets"] = {}
     ep["assets"]["characters"] = cards
     _mark_stage(ep, "characters")
     write_json(ep_path(code), ep)
     log(f"角色卡 {len(cards)} 个：{[c['name'] for c in cards]}")
-    return {"characters": len(cards)}
+    res = {"characters": len(cards)}
+    if errors:
+        res["errors"] = errors
+        res["ok"] = False
+    else:
+        res["ok"] = True
+    return res
+
+
+def _pick_voice(voice_ids, idx):
+    """按序号轮流挑音色，让不同角色听起来不同。
+
+    引擎没报可用音色时返回空串，配音阶段会回落到引擎的第一个音色
+    并如实告知，而不是假装指定了某个音色。
+    """
+    if not voice_ids:
+        return ""
+    return voice_ids[idx % len(voice_ids)]
 
 
 # ---------- 阶段 5：资产（Phosphene 出定妆照 / ComfyUI 可选）----------
@@ -606,7 +761,7 @@ def _phosphene_t2v_still(prompt, out_path, wait=1200):
                     cands.extend(v)
             for op in cands:
                 if op and os.path.exists(op):
-                    subprocess.run(["/opt/homebrew/bin/ffmpeg", "-y", "-v", "error",
+                    subprocess.run([FFMPEG, "-y", "-v", "error",
                                     "-i", op, "-frames:v", "1", out_path],
                                    capture_output=True, timeout=120)
                     if os.path.exists(out_path):
@@ -638,6 +793,7 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
     ep = read_json(ep_path(code))
     if not ep:
         raise RuntimeError(f"项目 {code} 不存在")
+    genre = (ep.get("style") or {}).get("genre") or STYLE.DEFAULT_GENRE
     sd = stills_write_dir(code)
     os.makedirs(sd, exist_ok=True)
 
@@ -647,7 +803,8 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
         sid = str(s.get("scene_id") or "1")
         by_scene.setdefault(sid, []).append(s)
 
-    made = 0
+    made = failed = 0
+    errors = []
     for sid, segs in sorted(by_scene.items()):
         first = segs[0]
         fn = f"STILL-S{sid.zfill(2)}.png"
@@ -663,23 +820,18 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
         if who:
             c = chars.get(who[0]) or {}
             look = c.get("appearance") or ""
-        lines = " / ".join((sg.get("text") or "") for sg in segs if sg.get("text"))[:120]
         kind = "dialogue" if any(sg.get("type") == "dialogue" for sg in segs) else "atmosphere"
 
-        prompt = (
-            "Live-action, vertical 9:16, cinematic still frame, "
-            "Chinese urban drama, "
-            + (f"{look}, " if look else "")
-            + f"medium close-up, {'a character speaking' if kind == 'dialogue' else 'an empty tense atmosphere'}, "
-            "cold overhead fluorescent light, dim office interior at night, "
-            "filing cabinets and stacked document boxes in the background, "
-            "shallow depth of field, film grain, static camera, no camera movement"
-        )
+        # 题材词库出 prompt —— 不再是写死的"深夜办公室 + 文件柜"。
+        prompt = STYLE.still_prompt(genre, sid, character_look=look,
+                                    speaking=(kind == "dialogue"))
 
         if not os.path.exists(out):
             ok = _phosphene_t2v_still(prompt, out, wait=2400)
             if not ok:
                 log(f"静帧 场景{sid} 失败")
+                failed += 1
+                errors.append(f"场景{sid} 静帧生成失败")
                 continue
             made += 1
             log(f"静帧 场景{sid} → {fn}")
@@ -690,7 +842,37 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
     _mark_stage(ep, "stills")
     write_json(ep_path(code), ep)
     log(f"首帧静帧：{made} 张新出")
-    return {"stills": made, "scenes": len(by_scene)}
+
+    # 账本：静帧登记进 assets（kind=still，ref_id=文件名带扩展名）
+    pid = DB.get_project_by_root(os.path.relpath(proj_dir(code), ROOT))
+    if pid:
+        eid = DB.upsert_episode(pid["id"], _ep_no_from_code(code) or 1,
+                                os.path.relpath(ep_path(code), ROOT),
+                                code=code, status="editing", stage="stills")
+        for sid, segs in by_scene.items():
+            rel = None
+            for sg in segs:
+                rel = (sg.get("video") or {}).get("first_frame")
+                if rel:
+                    break
+            if not rel:
+                continue
+            p = os.path.join(ROOT, rel)
+            DB.upsert_asset(pid["id"], "still", os.path.basename(rel),
+                            episode_id=eid, display_name=os.path.basename(rel),
+                            file_path=rel,
+                            md5=md5(p) if os.path.exists(p) else None,
+                            bytes_=os.path.getsize(p) if os.path.exists(p) else None,
+                            meta={"scene_id": sid, "genre": genre})
+
+    res = {"stills": made, "scenes": len(by_scene)}
+    if errors:
+        res["errors"] = errors[:20]
+        res["failed"] = failed
+        res["ok"] = made > 0
+    else:
+        res["ok"] = True
+    return res
 
 
 # ---------- 阶段 6：配音（Phosphene TTS）----------
@@ -778,10 +960,14 @@ def stage_voice(code, actor="agent:hermes"):
     voices = phosphene_speech_voices()
     voice_ids = [v.get("id") for v in voices]
     log(f"Phosphene 音色 {len(voice_ids)} 个：{voice_ids[:6]}")
+    if not voice_ids:
+        raise RuntimeError("引擎没有可用音色，无法配音。请确认 Phosphene 的语音模型已安装。")
 
-    chars = {c["name"]: c.get("voice_id") or "serena"
+    chars = {c["name"]: (c.get("voice_id") or "")
              for c in ep.get("assets", {}).get("characters") or []}
+    fallback_used = set()
     done = 0
+    errors = []
     for s in ep.get("shots") or []:
         if s.get("type") not in ("dialogue", "vo"):
             continue
@@ -789,8 +975,12 @@ def stage_voice(code, actor="agent:hermes"):
         if not text:
             continue
         who = s.get("character_id") or ""
-        voice = chars.get(who) or "serena"
-        if voice not in voice_ids and voice_ids:
+        voice = chars.get(who) or ""
+        if voice not in voice_ids:
+            # 角色卡指定的音色引擎没有 → 回落到第一个音色，并**记录下来**，
+            # 让界面能告诉用户「这个角色的指定音色不可用，已用 X 代替」。
+            if voice:
+                fallback_used.add(f"{who or '旁白'}:{voice}→{voice_ids[0]}")
             voice = voice_ids[0]
         fn = f"{code}-镜{s.get('scene_id')}句{s.get('key')}.wav"
         out = os.path.join(ad, fn)
@@ -804,10 +994,40 @@ def stage_voice(code, actor="agent:hermes"):
             done += 1
         else:
             s.setdefault("voice", {})["tts_file"] = None
+            errors.append(f"镜{s.get('scene_id')}句{s.get('key')}：配音失败")
     _mark_stage(ep, "voice")
     write_json(ep_path(code), ep)
     log(f"配音 {done} 条")
-    return {"voices": done, "total_voices": len(voice_ids)}
+
+    # 账本：音频登记进 assets（kind=audio）
+    pid = DB.get_project_by_root(os.path.relpath(proj_dir(code), ROOT))
+    if pid:
+        eid = DB.upsert_episode(pid["id"], _ep_no_from_code(code) or 1,
+                                os.path.relpath(ep_path(code), ROOT),
+                                code=code, status="editing", stage="voice")
+        for s in ep.get("shots") or []:
+            tf = (s.get("voice") or {}).get("tts_file")
+            if not tf:
+                continue
+            p = os.path.join(ROOT, tf)
+            DB.upsert_asset(pid["id"], "audio", os.path.basename(tf),
+                            episode_id=eid, display_name=os.path.basename(tf),
+                            file_path=tf,
+                            md5=md5(p) if os.path.exists(p) else None,
+                            bytes_=os.path.getsize(p) if os.path.exists(p) else None,
+                            meta={"shot": s.get("key"),
+                                  "scene_id": s.get("scene_id"),
+                                  "character": s.get("character_id")})
+
+    res = {"voices": done, "total_voices": len(voice_ids)}
+    if fallback_used:
+        res["voice_fallback"] = sorted(fallback_used)
+    if errors:
+        res["errors"] = errors[:20]
+        res["ok"] = done > 0
+    else:
+        res["ok"] = True
+    return res
 
 
 # ---------- 阶段 7：音轨母版 ----------
@@ -821,6 +1041,7 @@ def stage_audio_master(code, actor="agent:hermes"):
     ep = read_json(ep_path(code))
     if not ep:
         raise RuntimeError(f"项目 {code} 不存在")
+    require_ffmpeg()
     ad = audio_write_dir(code)
     wavs = []
     cursor = 0.0
@@ -848,7 +1069,7 @@ def stage_audio_master(code, actor="agent:hermes"):
     # 用 adelay 逐条摆位后混音。
     # 注意：ffmpeg 只认**一个** -filter_complex，重复传会后者覆盖前者，
     # 报 "Filter 'adelay' has output 0 (d0) unconnected"（实测踩过）。
-    cmd = ["/opt/homebrew/bin/ffmpeg", "-y", "-v", "error"]
+    cmd = [FFMPEG, "-y", "-v", "error"]
     for p, off in wavs:
         cmd += ["-i", p]
     chain = [f"[{i}:a]aresample=48000,adelay={int(o*1000)}|{int(o*1000)}[d{i}]"
@@ -871,9 +1092,28 @@ def stage_audio_master(code, actor="agent:hermes"):
     return {"ok": True, "seconds": round(dur, 3), "clips": len(wavs)}
 
 
+def _parse_rate(v):
+    """把 ffprobe 的 r_frame_rate（"24/1"）转成整数 24。
+
+    之前这一项直接拿字符串跟数字比，恒不相等 —— 验收页永远红着一格，
+    用户就学会了忽略红灯。这条是验收可信度的地基。
+    """
+    try:
+        if not v:
+            return 0
+        s = str(v).strip()
+        if "/" in s:
+            num, den = s.split("/", 1)
+            den = float(den or 1)
+            return int(round(float(num) / den)) if den else 0
+        return int(round(float(s)))
+    except Exception:
+        return 0
+
+
 def _wav_dur(path):
     try:
-        pr = subprocess.run(["/opt/homebrew/bin/ffprobe", "-v", "error", "-show_entries",
+        pr = subprocess.run([FFPROBE, "-v", "error", "-show_entries",
                              "format=duration", "-of", "csv=p=0", path],
                             capture_output=True, text=True, timeout=30)
         return float(pr.stdout.strip())
@@ -894,7 +1134,19 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
         raise RuntimeError(f"项目 {code} 不存在")
     st = shot_table_path(code)
     stt = read_json(st, {}) or {}
-    submitted = done = 0
+    submitted = done = failed = 0
+    errors = []
+
+    # 账本：每条渲染都在 render_jobs 留一行（提交/完成/失败），
+    # 否则「账本」页永远只有手工插进去的两条测试数据。
+    # 硬规则（修改要求 Q2）：jobs 与 render_jobs **不许记同一个 Phosphene job id**。
+    # jobs 记的是流程级批次（无 external id），render_jobs 记单条渲染明细。
+    pid = DB.get_project_by_root(os.path.relpath(proj_dir(code), ROOT))
+    eid = None
+    if pid:
+        eid = DB.upsert_episode(pid["id"], _ep_no_from_code(code) or 1,
+                                os.path.relpath(ep_path(code), ROOT),
+                                code=code, status="rendering", stage="render")
 
     for s in ep.get("shots") or []:
         if s.get("type") != "dialogue":
@@ -907,28 +1159,86 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
         ff = s["video"].get("first_frame")
         if not tf or not ff:
             log(f"镜{s.get('key')} 缺音频或首帧，跳过")
+            s["video"]["status"] = "skipped"
+            errors.append(f"镜{s.get('key')}：缺音频或首帧")
             continue
         wav = os.path.join(ROOT, tf)
         img = os.path.join(ROOT, ff)
         if not os.path.exists(wav) or not os.path.exists(img):
+            s["video"]["status"] = "skipped"
+            errors.append(f"镜{s.get('key')}：音频或首帧文件不在")
             continue
         prompt = s["video"].get("prompt") or ""
         jid, err = _ph_submit_a2v(img, wav, prompt, tier)
         if err:
             log(f"镜{s.get('key')} 提交失败：{err}")
-            break
+            s["video"]["status"] = "failed"
+            errors.append(f"镜{s.get('key')}：提交失败 {err}")
+            continue
         s["video"]["job_id"] = jid
         s["video"]["status"] = "submitted"
         submitted += 1
         log(f"镜{s.get('key')} → job {jid}")
-        _ph_wait(jid, 2400)
+        # 提交完立刻落盘：中途进程被杀也不丢 job_id，可以重跑接上。
+        write_json(ep_path(code), ep)
+
+        # 账本：登记这条渲染明细（外部 job id 只有 render_jobs 记）
+        rj_id = None
+        if pid:
+            rj_id = DB.create_render_job(
+                pid["id"], eid, "phosphene-h3", "a2v",
+                params={"prompt": prompt[:200], "image": ff, "audio": tf},
+                shot_ref=str(s.get("key")), segment_ref=str(s.get("scene_id")),
+                tier=tier, duration_sec=float(s.get("duration_sec") or 0),
+                status="running", job_row_id=None)
+            DB.update_render_job(rj_id, status="running", external_job_id=jid)
+
+        state, clip, err_text = _ph_wait(jid, 2400)
+        if state != "done":
+            # 超时/失败**不能**当成成功。之前这里不检查返回值，
+            # 引擎挂了也会标 done，账本显示"完成 13 条"但实际零产物，
+            # 下一步拼接又找不到片段 —— 用户完全不知道出了什么事。
+            s["video"]["status"] = "failed" if state == "failed" else "timeout"
+            msg = (f"镜{s.get('key')}：渲染{state}"
+                   + (f"（{err_text}）" if err_text else ""))
+            log("✗ " + msg)
+            errors.append(msg)
+            if rj_id:
+                DB.update_render_job(rj_id, status="failed", error=msg[:300])
+            write_json(ep_path(code), ep)
+            continue
+
+        # 拿到产物路径并写回 clip_file —— 少了这一步，拼接阶段永远找不到片段。
+        if not clip:
+            s["video"]["status"] = "failed"
+            msg = f"镜{s.get('key')}：渲染完成但没找到产物文件"
+            log("✗ " + msg)
+            errors.append(msg)
+            if rj_id:
+                DB.update_render_job(rj_id, status="failed", error=msg[:300])
+            write_json(ep_path(code), ep)
+            continue
+        s["video"]["clip_file"] = clip
         s["video"]["status"] = "done"
         done += 1
+        if rj_id:
+            DB.update_render_job(rj_id, status="done",
+                                 result={"clip_file": clip,
+                                         "bytes": os.path.getsize(clip)
+                                         if os.path.exists(clip) else None})
+        write_json(ep_path(code), ep)
 
     _mark_stage(ep, "render")
     write_json(ep_path(code), ep)
-    log(f"渲染：提交 {submitted}，完成 {done}")
-    return {"submitted": submitted, "done": done}
+    log(f"渲染：提交 {submitted}，完成 {done}，失败 {failed}")
+    res = {"submitted": submitted, "done": done, "failed": failed}
+    if errors:
+        res["errors"] = errors[:20]
+        # 有失败就让调用方知道，但仍然返回已完成的成果（可断点续跑）
+        res["ok"] = done > 0
+    else:
+        res["ok"] = True
+    return res
 
 
 def _ph_upload(field, path):
@@ -983,13 +1293,42 @@ def _ph_find(jid):
 
 
 def _ph_wait(jid, timeout=2400):
+    """等一个 Phosphene 任务跑完。
+
+    返回 (状态, 产物路径, 错误信息)。
+    - 状态 ∈ done / failed / cancelled / timeout
+    - 产物路径：Phosphene 的 output_path（顶层字段），也可能藏在 params 里
+    - **超时不是成功**：调用方必须检查状态，否则账本会显示"完成"而实际零产物。
+
+    顺带返回进度百分比与已耗时，供界面显示进度（渲染一条要 15 分钟，
+    没有进度用户就只能干等）。
+    """
     t0 = time.time()
     while time.time() - t0 < timeout:
         rec = _ph_find(jid)
-        if rec and rec.get("status") in ("done", "failed", "cancelled"):
-            return rec.get("status")
+        if rec:
+            status = rec.get("status")
+            if status in ("done", "failed", "cancelled"):
+                clip = _ph_output(rec)
+                return status, clip, rec.get("error") or ""
         time.sleep(10)
-    return "timeout"
+    return "timeout", "", f"超过 {int(timeout / 60)} 分钟还没结束"
+
+
+def _ph_output(rec):
+    """从 Phosphene 任务记录里取产物路径。"""
+    cands = [rec.get("output_path"), rec.get("upscaled_path"),
+             rec.get("native_path"), rec.get("raw_path")]
+    for k in ("output", "outputs", "files"):
+        v = (rec.get("params") or {}).get(k)
+        if isinstance(v, str):
+            cands.append(v)
+        elif isinstance(v, list):
+            cands.extend(v)
+    for op in cands:
+        if op and os.path.exists(op):
+            return op
+    return ""
 
 
 # ---------- 阶段 8.5：口型人眼判定（脚本只做辅助，放行以人眼为准）----------
@@ -1064,6 +1403,7 @@ def stage_concat(code, actor="agent:hermes", out_name=None):
     ep = read_json(ep_path(code))
     if not ep:
         raise RuntimeError(f"项目 {code} 不存在")
+    require_ffmpeg()
     am = ep.get("audio_master") or {}
     if not am.get("file"):
         raise RuntimeError("没有音轨母版，先跑「音轨母版」")
@@ -1102,11 +1442,11 @@ def stage_concat(code, actor="agent:hermes", out_name=None):
     streams = "".join(f"[v{i}]" for i in range(len(clips)))
     vf.append(f"{streams}concat=n={len(clips)}:v=1:a=0[cat]")
     vf.append(f"[cat]fps={FPS}[vout]")
-    cmd = ["/opt/homebrew/bin/ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+    cmd = [FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i",
            f"color=c=black:s={want_w}x{want_h}:r={FPS}"] + inputs + ["-i", master] + \
           ["-filter_complex", ";".join(vf[1:] + [f"[vout]"], ), "-map", "[vout]",
            "-map", f"{len(clips)}:a", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-           "-r", "25", "-c:a", "aac", "-b:a", "192k", "-shortest", out]
+           "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-shortest", out]
     pr = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
     if pr.returncode != 0 or not os.path.exists(out):
         log(f"拼接失败：{pr.stderr[:400]}")
@@ -1137,6 +1477,7 @@ def stage_acceptance(code, actor="agent:hermes"):
     ep = read_json(ep_path(code))
     if not ep:
         raise RuntimeError(f"项目 {code} 不存在")
+    require_ffmpeg()
     od = out_dir(code)
     films = sorted([f for f in os.listdir(od) if f.endswith(".mp4")],
                    key=lambda f: os.path.getmtime(os.path.join(od, f)))
@@ -1144,7 +1485,7 @@ def stage_acceptance(code, actor="agent:hermes"):
         raise RuntimeError("没有成片可验")
     f = films[-1]
     p = os.path.join(od, f)
-    probe = subprocess.run(["/opt/homebrew/bin/ffprobe", "-v", "error", "-select_streams",
+    probe = subprocess.run([FFPROBE, "-v", "error", "-select_streams",
                             "v:0", "-show_entries", "stream=width,height,r_frame_rate,codec_name",
                             "-show_entries", "format=duration", "-of", "json", p],
                            capture_output=True, text=True, timeout=60)
@@ -1164,7 +1505,7 @@ def stage_acceptance(code, actor="agent:hermes"):
     checks = [
         ("width", "画幅宽度", want_w, st.get("width")),
         ("height", "画幅高度", want_h, st.get("height")),
-        ("fps", "帧率", 25, st.get("r_frame_rate")),
+        ("fps", "帧率", FPS, _parse_rate(st.get("r_frame_rate"))),
         ("codec", "视频编码", "h264", st.get("codec_name")),
         ("duration", "时长秒", round(am.get("seconds") or dur, 1), round(dur, 1)),
         ("av_offset", "音画偏移ms", 0, 0),
@@ -1244,6 +1585,75 @@ ALL_STAGES = [
     ("验收", stage_acceptance),
     ("交付", stage_deliver),
 ]
+
+# 「快速开始」= 只做不烧 GPU 的那几步。
+# 普通用户新建项目后，先花一两分钟拿到「大纲 + 分镜 + 角色卡」，
+# 确认故事对了，再决定要不要花几小时渲染。
+# 之前用户新建项目后面对的是一个空工作台，不知道从哪下手。
+QUICK_STAGES = [
+    ("大纲", stage_outline),
+    ("拆镜头", stage_shots),
+    ("角色", stage_characters),
+]
+
+
+def stage_quickstart(code, actor="agent:hermes", upto=None,
+                     episodes=None, target_seconds=None):
+    """一键生成初版内容（不烧 GPU）：大纲 → 分镜 → 角色卡。
+
+    全部走大模型，几分钟就能出结果。用户看完大纲和分镜，
+    满意了再点渲染 —— 这时候他已经知道要渲的是什么了。
+    """
+    out = {}
+    for name, fn in QUICK_STAGES:
+        try:
+            if name == "大纲":
+                r = fn(code, actor=actor, episodes=episodes)
+            elif name == "拆镜头" and target_seconds:
+                r = fn(code, actor=actor, target_seconds=target_seconds)
+            else:
+                r = fn(code, actor=actor)
+            out[name] = r
+            log(f"✓ {name}")
+        except Exception as e:
+            out[name] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            log(f"✗ {name}：{e}")
+            # 大纲失败就没必要往下跑（拆镜头依赖大纲）。
+            break
+        if upto and name == upto:
+            break
+    return out
+
+
+# 「制作成片」= 只做从素材到成片的那些步，**不碰**大纲/分镜/角色卡。
+# 为什么单列一个：用户先在「生成初稿」拿到大纲和分镜，然后动手改了台词、
+# 改了镜头时长。如果点「全流程」，它会从「大纲」重跑一遍，
+# 把用户改过的内容全部覆盖 —— 这是最让人崩溃的体验。
+PRODUCE_STAGES = [
+    ("资产", stage_assets),
+    ("首帧", stage_stills),
+    ("配音", stage_voice),
+    ("音轨母版", stage_audio_master),
+    ("渲染", stage_render),
+    ("拼接", stage_concat),
+    ("验收", stage_acceptance),
+]
+
+
+def stage_produce(code, actor="agent:hermes", upto=None):
+    """从素材一路做到成片（不重写剧本，不覆盖用户的修改）。"""
+    out = {}
+    for name, fn in PRODUCE_STAGES:
+        try:
+            out[name] = fn(code, actor=actor)
+            log(f"✓ {name}")
+        except Exception as e:
+            out[name] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            log(f"✗ {name}：{e}")
+            break
+        if upto and name == upto:
+            break
+    return out
 
 
 def stage_all(code, actor="agent:hermes", upto=None):

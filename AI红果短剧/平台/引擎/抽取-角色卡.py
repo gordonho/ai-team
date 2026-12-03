@@ -3,7 +3,7 @@
 """从既有素材抽取角色卡 / 场景卡，写进 episode.json 的 assets。
 
 为什么需要：
-  episode.schema.json 预留了 assets.characters / assets.scenes，
+  episode.schema.json（已归档到 平台/misc/schema/）预留了 assets.characters / assets.scenes，
   但一直是空的——界面上的「角色」「美术」两页因此没有内容。
   角色信息其实散在三个地方：
     1. 剪辑稿 §4 的台词表：角色列（林晚 / 镜中人 / 同事）

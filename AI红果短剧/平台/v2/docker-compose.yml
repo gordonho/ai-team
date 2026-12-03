@@ -64,6 +64,8 @@ services:
     environment:
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
+      # 容器默认 UTC，会把审核/任务时间写成 08:52 而人看是 16:52，全部落库时间错 8 小时。
+      TZ: Asia/Shanghai
       EP_NAME: "${EP_NAME:-EP01}"
       PLATFORM_HOST: "0.0.0.0"
       PLATFORM_PORT: "8080"
@@ -84,7 +86,13 @@ services:
       DB_NAME: "${MYSQL_DATABASE:-ai_platform}"
       DB_USER: "${MYSQL_USER:-aiteam}"
       DB_PASSWORD: "${MYSQL_PASSWORD:-aiteampw}"
-      LLM_PROVIDER: "${LLM_PROVIDER:-minimax}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-deepseek}"
+      # 大模型密钥：由同目录 .env 注入（.env 不进版本库）。
+      # 之前容器里没有任何 LLM 配置 → 「生成大纲」直接报「没有 api_key」，
+      # 用户点第一步就失败，整个平台看起来是坏的。
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-}"
+      LLM_MODEL: "${LLM_MODEL:-}"
     volumes:
       # 本 compose 文件在 平台/v2/ 下，相对路径以 平台/v2/ 为基准。
       # episode.json 在 平台/01-剧本/ → 从 v2/ 看是 ../01-剧本
