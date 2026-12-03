@@ -429,6 +429,19 @@ def _ep_sort_key(code):
     return (int(m.group(2)), m.group(1) + m.group(3))
 
 
+def _in_project_layout(proj, code):
+    """该集是否真的落在 项目/<项目>/<集>/ 新布局下。
+
+    只要房子在，这一集的剧本/分镜/音频/成片就**只认本项目目录**。
+    以前这些路径函数会继续回落到 项目/<集>/ 或仓库根 03-分镜/，
+    新建项目的 EP01 就会读到旧项目同名集的分镜和素材
+    （2026-12-03 用户反馈：新项目分镜页全是上一部剧的内容）。
+    """
+    if not proj or not code:
+        return False
+    return (PROJECTS_DIR / proj / code / "01-剧本" / f"{code}.episode.json").exists()
+
+
 def ep_json_path(code=None, proj=None):
     """某一集的 episode.json。
 
@@ -439,6 +452,8 @@ def ep_json_path(code=None, proj=None):
     """
     code = code or CURRENT["episode"] or EP_NAME
     proj = proj or CURRENT["project"]
+    if _in_project_layout(proj, code):
+        return PROJECTS_DIR / proj / code / "01-剧本" / f"{code}.episode.json"
     cands = []
     if proj:
         cands.append(PROJECTS_DIR / proj / code / "01-剧本" / f"{code}.episode.json")
@@ -453,6 +468,10 @@ def ep_json_path(code=None, proj=None):
 def shot_table_path(code=None, proj=None):
     code = code or CURRENT["episode"] or EP_NAME
     proj = proj or CURRENT["project"]
+    # 新布局项目：没生成过分镜表就返回本项目里的空路径，绝不能拿
+    # 项目/<集>/ 或仓库根同名的旧镜头表来充数。
+    if _in_project_layout(proj, code):
+        return PROJECTS_DIR / proj / code / "03-分镜" / f"{code}-镜头表.json"
     cands = []
     if proj:
         cands.append(PROJECTS_DIR / proj / code / "03-分镜" / f"{code}-镜头表.json")
@@ -473,6 +492,8 @@ def _proj_sub(code, sub, project=None):
     proj = project if project is not None else CURRENT["project"]
     if proj:
         d = PROJECTS_DIR / proj / code / sub
+        if _in_project_layout(proj, code):
+            return d
         if d.exists():
             return d
         d2 = PROJECTS_DIR / code / sub
@@ -508,7 +529,10 @@ def _root_legacy(kind, code):
 
 def stills_dir(code=None, project=None):
     code = code or CURRENT["episode"] or EP_NAME
-    d = _proj_sub(code, "03-分镜/stills/out", project)
+    proj = project if project is not None else CURRENT["project"]
+    d = _proj_sub(code, "03-分镜/stills/out", proj)
+    if _in_project_layout(proj, code):
+        return d
     if d.exists():
         return d
     legacy = PROJECTS_DIR / code / "03-分镜" / "stills" / "out"
@@ -520,7 +544,10 @@ def stills_dir(code=None, project=None):
 
 def audio_dir(code=None, project=None):
     code = code or CURRENT["episode"] or EP_NAME
-    d = _proj_sub(code, f"04-音频/{code}", project)
+    proj = project if project is not None else CURRENT["project"]
+    d = _proj_sub(code, f"04-音频/{code}", proj)
+    if _in_project_layout(proj, code):
+        return d
     if d.exists():
         return d
     legacy = PROJECTS_DIR / code / "04-音频" / code
@@ -532,7 +559,10 @@ def audio_dir(code=None, project=None):
 
 def out_dir(code=None, project=None):
     code = code or CURRENT["episode"] or EP_NAME
-    d = _proj_sub(code, "05-成片", project)
+    proj = project if project is not None else CURRENT["project"]
+    d = _proj_sub(code, "05-成片", proj)
+    if _in_project_layout(proj, code):
+        return d
     if d.exists():
         return d
     legacy = PROJECTS_DIR / code / "05-成片"
@@ -661,11 +691,17 @@ def shot_table():
     if not shots:
         return st
     segs = []
+    cursor = 0
     for sh_ in shots:
         sf = sh_.get("start_frame")
         ef = sh_.get("end_frame")
+        # 新项目拆完镜头只有 duration_sec，没有绝对帧位。
+        # 这里按顺序补算（只读，不写回），分镜页/时间轴才能显示本集内容，
+        # 而不是空表。真正写回由流水线拆镜头阶段负责。
         if sf is None or ef is None:
-            continue
+            frames = max(1, int(round(float(sh_.get("duration_sec") or 3) * FPS)))
+            sf, ef = cursor, cursor + frames - 1
+        cursor = int(ef) + 1
         frames = max(1, int(ef) - int(sf) + 1)
         typ = sh_.get("type") or ""
         src = {"dialogue": "a2v", "vo": "a2v", "i2v": "i2v"}.get(typ, "still")

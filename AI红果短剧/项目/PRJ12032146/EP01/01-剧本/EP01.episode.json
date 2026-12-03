@@ -1,0 +1,826 @@
+{
+  "episode": {
+    "id": "EP01",
+    "title": "退学后我成了全校老大",
+    "platform": "红果短剧",
+    "project": "PRJ12032146",
+    "code": "EP01",
+    "total_episodes": 10,
+    "paywall_episode": null,
+    "ai_disclosure": true,
+    "hook_3s": "教导主任当众念退学通知，陆野一脚踹翻讲台。",
+    "cliffhanger": "男主转身走向主任办公室，手放在门把上，却迟迟没推开。"
+  },
+  "spec": {
+    "fps": 25,
+    "width": 720,
+    "height": 1280,
+    "render_fps": 24,
+    "duration_sec": 56.0,
+    "hook_3s": "",
+    "cliffhanger": ""
+  },
+  "assets": {
+    "characters": [
+      {
+        "name": "陆野",
+        "appearance": "十七岁少年，眉眼锋利，黑发微乱，白衬衫校服外套随意搭肩，身形清瘦挺拔，手腕戴旧红绳。",
+        "personality": "外冷内热，嘴硬心软，护短，重情义，藏事不露。",
+        "voice_hint": "清冷少年音，语速偏慢，尾音微沉，偶尔带点懒散笑意。",
+        "emotions": [
+          "冷淡",
+          "护短",
+          "隐忍",
+          "心动"
+        ],
+        "id": "陆野",
+        "reference_image": null,
+        "reference_images": [],
+        "voice_id": "ryan",
+        "voice_emotions": [
+          "冷淡",
+          "护短",
+          "隐忍",
+          "心动"
+        ]
+      },
+      {
+        "name": "沈清音",
+        "appearance": "清瘦高挑，齐肩黑发，常穿简约校服外套配白衬衫，眼神清亮带点倔强",
+        "personality": "外冷内热，嘴硬心软，护短讲义气",
+        "voice_hint": "清亮偏冷，语速平稳，偶尔带点调侃的尾音",
+        "emotions": [
+          "冷静",
+          "倔强",
+          "温柔",
+          "警惕"
+        ],
+        "id": "沈清音",
+        "reference_image": null,
+        "reference_images": [],
+        "voice_id": "aiden",
+        "voice_emotions": [
+          "冷静",
+          "倔强",
+          "温柔",
+          "警惕"
+        ]
+      },
+      {
+        "name": "周明远",
+        "appearance": "清瘦高挑，白衬衫外搭深灰针织背心，黑发微乱，眼神沉静，指节常夹一支笔。",
+        "personality": "外冷内热，理性缜密，护短且嘴硬心软。",
+        "voice_hint": "偏低沉清冷，语速平稳，关键处略压低声线。",
+        "emotions": [
+          "冷静",
+          "隐忍",
+          "温柔",
+          "警觉"
+        ],
+        "id": "周明远",
+        "reference_image": null,
+        "reference_images": [],
+        "voice_id": "serena",
+        "voice_emotions": [
+          "冷静",
+          "隐忍",
+          "温柔",
+          "警觉"
+        ]
+      }
+    ],
+    "scenes": [
+      {
+        "id": "1",
+        "title": "校门口对峙",
+        "duration_sec": 18,
+        "reference_image": null,
+        "prompt": "Vertical 9:16 shot, daytime, school gate. LU YE, a rebellious teen in a black jacket, stands face to face with SHEN QINGYIN, a stern female discipline director in a gray suit. Tension in the air. Background students whisper."
+      },
+      {
+        "id": "2",
+        "title": "走廊回忆",
+        "duration_sec": 15,
+        "reference_image": null,
+        "prompt": "Vertical 9:16 shot, school corridor. LU YE walks alone, flashback overlay of being expelled, papers flying. His expression is defiant but hurt."
+      },
+      {
+        "id": "3",
+        "title": "办公室真相",
+        "duration_sec": 27,
+        "reference_image": null,
+        "prompt": "Vertical 9:16 shot, principal's office. SHEN QINGYIN sits behind desk, LU YE stands opposite. ZHOU MINGYUAN, a middle-aged teacher, enters with a file. Tense atmosphere, close-ups on faces."
+      }
+    ]
+  },
+  "shots": [
+    {
+      "key": "1",
+      "scene_id": "1",
+      "character_id": "陆野",
+      "type": "dialogue",
+      "text": "沈主任，全校都服我，就你不服？",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "陆野",
+        "emotion": "挑衅",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a campus path under cherry trees, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "2",
+      "scene_id": "1",
+      "character_id": "沈清音",
+      "type": "dialogue",
+      "text": "你被退学的原因，真以为没人知道？",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "沈清音",
+        "emotion": "冷静",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a campus path under cherry trees, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "3",
+      "scene_id": "1",
+      "character_id": "",
+      "type": "atmosphere",
+      "text": "",
+      "duration_sec": 2.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "紧张",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a campus path under cherry trees, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "4",
+      "scene_id": "1",
+      "character_id": "陆野",
+      "type": "dialogue",
+      "text": "少唬我，我混成这样，你怕了吧？",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "陆野",
+        "emotion": "不屑",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a campus path under cherry trees, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "5",
+      "scene_id": "1",
+      "character_id": "沈清音",
+      "type": "dialogue",
+      "text": "我怕你连自己为什么被退学都不敢说。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "沈清音",
+        "emotion": "犀利",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a campus path under cherry trees, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "6",
+      "scene_id": "1",
+      "character_id": "",
+      "type": "empty",
+      "text": "",
+      "duration_sec": 2.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "沉默",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a campus path under cherry trees, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "7",
+      "scene_id": "1",
+      "character_id": "陆野",
+      "type": "vo",
+      "text": "这女人，怎么什么都知道？",
+      "duration_sec": 2.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "陆野",
+        "emotion": "疑惑",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "still",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a campus path under cherry trees, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "8",
+      "scene_id": "2",
+      "character_id": "",
+      "type": "atmosphere",
+      "text": "",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "压抑",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a cozy cafe table by the window, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "9",
+      "scene_id": "2",
+      "character_id": "陆野",
+      "type": "vo",
+      "text": "退学那天，我以为这辈子完了。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "陆野",
+        "emotion": "苦涩",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "still",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a cozy cafe table by the window, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "10",
+      "scene_id": "2",
+      "character_id": "陆野",
+      "type": "vo",
+      "text": "可我不服，我要让所有人正眼看我。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "陆野",
+        "emotion": "倔强",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "still",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a cozy cafe table by the window, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "11",
+      "scene_id": "2",
+      "character_id": "",
+      "type": "empty",
+      "text": "",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "孤独",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a cozy cafe table by the window, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "12",
+      "scene_id": "2",
+      "character_id": "陆野",
+      "type": "vo",
+      "text": "除了她，沈清音。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "陆野",
+        "emotion": "不甘",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "still",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a cozy cafe table by the window, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "13",
+      "scene_id": "3",
+      "character_id": "沈清音",
+      "type": "dialogue",
+      "text": "陆野，你折腾这么久，不就是想让我正眼看你？",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "沈清音",
+        "emotion": "平静",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a grocery store aisle, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "14",
+      "scene_id": "3",
+      "character_id": "陆野",
+      "type": "dialogue",
+      "text": "你软硬不吃，到底想怎样？",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "陆野",
+        "emotion": "急躁",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a grocery store aisle, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "15",
+      "scene_id": "3",
+      "character_id": "沈清音",
+      "type": "dialogue",
+      "text": "我在等你亲口说出真相。",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "沈清音",
+        "emotion": "认真",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a grocery store aisle, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "16",
+      "scene_id": "3",
+      "character_id": "周明远",
+      "type": "dialogue",
+      "text": "陆野，你替人背锅的事，沈主任早知道了。",
+      "duration_sec": 4.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "周明远",
+        "emotion": "叹息",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a grocery store aisle, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "17",
+      "scene_id": "3",
+      "character_id": "陆野",
+      "type": "dialogue",
+      "text": "你们……都知道？",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "陆野",
+        "emotion": "震惊",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a grocery store aisle, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "18",
+      "scene_id": "3",
+      "character_id": "沈清音",
+      "type": "dialogue",
+      "text": "现在，你愿意说了吗？",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "沈清音",
+        "emotion": "期待",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "a2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a grocery store aisle, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    },
+    {
+      "key": "19",
+      "scene_id": "3",
+      "character_id": "",
+      "type": "empty",
+      "text": "",
+      "duration_sec": 3.0,
+      "start_frame": null,
+      "end_frame": null,
+      "voice": {
+        "character_id": "",
+        "emotion": "悬念",
+        "tts_file": null,
+        "audio_duration_sec": null
+      },
+      "video": {
+        "mode": "t2v",
+        "engine": "h3",
+        "tier": "draft_10s",
+        "first_frame": null,
+        "prompt": "Live-action, vertical 9:16, cinematic still frame, Chinese sweet romance, bright airy color grading, clean pastel accents, soft natural light, gentle bokeh, fine film grain, static camera, no camera movement, close-up, eye-level, bright open framing, bright even daylight with soft highlights, cream, blush and sky-blue pastel palette, a grocery store aisle, subtle natural movement, continuous motion, stable camera, no camera shake",
+        "clip_file": null,
+        "job_id": null,
+        "status": "pending"
+      },
+      "transition": {
+        "type": "cut",
+        "duration_sec": 0
+      },
+      "notes": ""
+    }
+  ],
+  "audio_master": {
+    "file": null,
+    "frames": null,
+    "seconds": null,
+    "max_offset_ms": null
+  },
+  "delivery": {
+    "container": "mp4",
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "bgm_lufs": -24,
+    "cover_image": null,
+    "subtitle_file": null
+  },
+  "outline": {
+    "synopsis": "主角是个被学校劝退的男生，本来以为这辈子完了，结果退学后反而混成了全校老大。他想要的无非是让那些曾经瞧不起他的人正眼看他一次，可偏偏卡在一个人身上——新来的教导主任软硬不吃，还放话要把他彻底赶出校门。最大的反转是，他折腾半天才发现，这位主任早就知道他被退学的真正原因，一直等着他自己把真相说出来。",
+    "episodes": [
+      {
+        "no": 1,
+        "title": "退学通知书",
+        "synopsis": "陆野被当众宣读退学通知，全校嘲笑。他撕碎通知书，放话要混出人样。当晚他带人堵住告密者，却撞见新来的教导主任沈清音。",
+        "hook_3s": "教导主任当众念退学通知，陆野一脚踹翻讲台。",
+        "cliffhanger": "沈清音捡起通知书：'你被退学的真正原因，不想知道吗？'"
+      },
+      {
+        "no": 2,
+        "title": "校门口的老大",
+        "synopsis": "陆野在校门口摆摊收保护费，被沈清音当场抓包。他耍横耍赖，沈清音却只淡淡记下他的名字。陆野发现她居然是自己新班主任。",
+        "hook_3s": "陆野叼着烟收钱，一只手从背后抽走他的烟。",
+        "cliffhanger": "沈清音翻开点名册：'陆野，明天起你坐第一排。'"
+      },
+      {
+        "no": 3,
+        "title": "第一排的钉子",
+        "synopsis": "陆野坐第一排各种捣乱，沈清音软硬不吃。他带人逃课，沈清音追到网吧，当众把他拎回教室。全校开始传主任盯上他了。",
+        "hook_3s": "陆野把凳子搬到讲台边：'我就坐这，看你能怎样。'",
+        "cliffhanger": "沈清音掏出手机：'你妈刚给我发了条语音，要听吗？'"
+      },
+      {
+        "no": 4,
+        "title": "老大翻车",
+        "synopsis": "陆野想给沈清音下马威，组织全班罢课。结果沈清音直接宣布自习，没人敢动。陆野成了光杆司令，还被周明远嘲笑。",
+        "hook_3s": "陆野拍桌喊'罢课'，全班齐刷刷低头写卷子。",
+        "cliffhanger": "沈清音单独留下他：'你闹这么大，不就是想让我问你一句话？'"
+      },
+      {
+        "no": 5,
+        "title": "你早就知道",
+        "synopsis": "沈清音摊牌：她看过陆野的档案，退学另有隐情。陆野嘴硬不认，沈清音说'我等你亲口说'。陆野第一次慌了。",
+        "hook_3s": "沈清音把档案袋拍在桌上：'这上面写的，是假的吧？'",
+        "cliffhanger": "陆野转身要跑，沈清音说：'你跑了，我就真把你开除。'"
+      },
+      {
+        "no": 6,
+        "title": "主任的软钉子",
+        "synopsis": "男主带小弟在走廊造势，新主任当众表扬他‘有组织能力’，反手让他负责全校纪律，男主骑虎难下。",
+        "hook_3s": "男主把校服甩肩上：‘这学校，我说了算。’身后主任鼓掌：‘好，纪律归你管。’",
+        "cliffhanger": "男主接下任务，却发现第一个要管的人是自己兄弟。"
+      },
+      {
+        "no": 7,
+        "title": "兄弟翻脸",
+        "synopsis": "男主为立威罚兄弟扫操场，兄弟怒骂他‘被主任收编’，两人冷战，男主心里憋屈却嘴硬。",
+        "hook_3s": "兄弟把扫把摔地上：‘你变了，你现在是主任的狗。’",
+        "cliffhanger": "主任路过，淡淡一句：‘连兄弟都管不住，你凭什么当老大？’"
+      },
+      {
+        "no": 8,
+        "title": "主任的旧照片",
+        "synopsis": "男主偷翻主任办公室想抓把柄，却看到一张旧照片——主任竟是他退学那天的监考老师。",
+        "hook_3s": "男主拉开抽屉，照片上的人正是退学那天站在考场门口的主任。",
+        "cliffhanger": "主任推门进来：‘找到了？那你知道我为什么来了吧。’"
+      },
+      {
+        "no": 9,
+        "title": "真相的边角",
+        "synopsis": "主任逼问退学当天细节，男主支吾其词，主任点破‘你替人背了锅’，男主震惊否认。",
+        "hook_3s": "主任把照片拍桌上：‘你替谁顶的罪，说。’男主脸色煞白。",
+        "cliffhanger": "男主冲出办公室，迎面撞上当年真正作弊的那个人。"
+      },
+      {
+        "no": 10,
+        "title": "说不出口的名字",
+        "synopsis": "男主与作弊者对质，对方威胁他闭嘴，男主攥紧拳头却想起主任的话，最终没动手。",
+        "hook_3s": "作弊者冷笑：‘你敢说出去，你妈的工作就别想要了。’",
+        "cliffhanger": "男主转身走向主任办公室，手放在门把上，却迟迟没推开。"
+      }
+    ],
+    "logline": "退学渣男逆袭成校霸，却栽在新教导主任手里，真相藏不住了。",
+    "characters": [
+      "陆野",
+      "沈清音",
+      "周明远"
+    ]
+  },
+  "style": {
+    "genre": "甜宠日常",
+    "custom_scene": ""
+  },
+  "pipeline": {
+    "created_by": "human:local",
+    "stages_done": [
+      "characters",
+      "create",
+      "outline",
+      "shots"
+    ],
+    "updated": "2026-12-03 21:46:51",
+    "llm_usage": {
+      "prompt_tokens": 382,
+      "completion_tokens": 590,
+      "total_tokens": 972,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 382
+    }
+  }
+}

@@ -187,10 +187,23 @@ def proj_dir(code, project=None):
     return os.path.join(ROOT, "项目", code)
 
 
+def _in_project_layout(code, project=None):
+    """这一集是否在 项目/<项目>/<集>/ 新布局下。
+
+    是的话，剧本/镜头表/资产一律只认本项目目录：不能回落到 项目/<集>/
+    或仓库根 03-分镜/、04-音频/——同名集会把旧项目的内容顶进来。
+    """
+    project = project or _CTX.get("project")
+    if not project:
+        return False
+    return os.path.exists(os.path.join(
+        ROOT, "项目", project, code, "01-剧本", f"{code}.episode.json"))
+
+
 def _ep_file(code, project=None):
     """集的 episode.json 路径：新布局优先，旧布局回退。"""
     p = os.path.join(proj_dir(code, project), "01-剧本", f"{code}.episode.json")
-    if os.path.exists(p):
+    if os.path.exists(p) or _in_project_layout(code, project):
         return p
     legacy = os.path.join(ROOT, "项目", code, "01-剧本", f"{code}.episode.json")
     return legacy if os.path.exists(legacy) else p
@@ -202,7 +215,7 @@ def ep_path(code, project=None):
 
 def shot_table_path(code, project=None):
     p = os.path.join(proj_dir(code, project), "03-分镜", f"{code}-镜头表.json")
-    if os.path.exists(p):
+    if os.path.exists(p) or _in_project_layout(code, project):
         return p
     legacy = os.path.join(ROOT, "项目", code, "03-分镜", f"{code}-镜头表.json")
     return legacy if os.path.exists(legacy) else p
@@ -249,6 +262,10 @@ _LEGACY = {
 def _pick(code, project, kind, sub):
     sub = sub or ""
     p = os.path.join(proj_dir(code, project), kind, sub)
+    # 新布局项目只认自己的目录，缺目录就返回它（由调用方创建/判空），
+    # 否则新项目的同一集号会读到旧项目放在仓库根的素材。
+    if _in_project_layout(code, project):
+        return p
     if os.path.exists(p):
         return p
     legacy_ep = os.path.join(ROOT, "项目", code, kind, sub)
@@ -550,6 +567,14 @@ def stage_shots(code, actor="agent:hermes", target_seconds=None):
             "transition": {"type": "cut", "duration_sec": 0},
             "notes": "",
         })
+    # 按顺序补绝对帧位：分镜页、时间轴、音轨母版都依赖 start_frame。
+    # 之前这里留 None，页面只能靠服务端临时补算，一保存就丢。
+    cursor = 0
+    for s in shots:
+        fr = max(1, int(round(float(s.get("duration_sec") or 3) * FPS)))
+        s["start_frame"] = cursor
+        s["end_frame"] = cursor + fr - 1
+        cursor = s["end_frame"] + 1
     ep["shots"] = shots
     _mark_stage(ep, "shots")
     write_json(ep_path(code), ep)
