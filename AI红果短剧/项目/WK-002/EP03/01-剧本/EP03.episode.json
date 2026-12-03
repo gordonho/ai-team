@@ -1,0 +1,215 @@
+{
+ "episode": {
+  "id": "EP03",
+  "title": "满墙旧照，新娘竟是我",
+  "platform": "红果短剧",
+  "project": "WK-002",
+  "code": "EP03",
+  "total_episodes": 30,
+  "paywall_episode": null,
+  "ai_disclosure": true,
+  "synopsis": "古画修复师江晚车祸失忆，被医生陆砚以修画为名接回家。她翻看满屋旧照，越看越心惊——照片里那个“白月光”竟和自己长得一模一样。顺着线索追下去，三年前那场婚礼浮出水面：新郎是陆砚，新娘就是她。可真相尽头，是母亲死的那一夜，是她不敢想起的自己。记忆回笼那一刻，她抬头只问一句：“你早就知道是我害死我妈，为什么还要娶我？”",
+  "hook_3s": "江晚砸碎床头相框，玻璃飞溅，照片里女人的脸竟和她一模一样。",
+  "cliffhanger": "警笛响起，陆砚微笑：“你失忆前最后一句是‘帮我藏好’。”江晚愣住——她才是主谋。",
+  "ep_no": 3
+ },
+ "spec": {
+  "fps": 25,
+  "width": 720,
+  "height": 1280,
+  "render_fps": 24,
+  "duration_sec": 28.0,
+  "hook_3s": "",
+  "cliffhanger": ""
+ },
+ "assets": {
+  "characters": [
+   {
+    "name": "江晚",
+    "appearance": "二十八岁，清瘦，齐肩黑发常别在耳后，米色风衣配深色长裤，眼神警觉。",
+    "personality": "冷静敏锐，外柔内刚，执拗追真相。",
+    "voice_hint": "偏低女中音，语速平缓，压着情绪说话。",
+    "emotions": [
+     "警觉",
+     "隐忍",
+     "疑惑",
+     "坚定"
+    ],
+    "id": "江晚",
+    "reference_image": null,
+    "reference_images": [],
+    "voice_id": "ryan",
+    "voice_emotions": [
+     "警觉",
+     "隐忍",
+     "疑惑",
+     "坚定"
+    ]
+   },
+   {
+    "name": "陆砚",
+    "appearance": "三十岁上下，清瘦高挑，深灰风衣配黑高领，眉骨深、眼神冷，左手常戴旧银戒。",
+    "personality": "冷静缜密，寡言多疑，执念深，藏事不露。",
+    "voice_hint": "低沉稳男声，语速偏慢，句尾压低声线，克制带沙哑。",
+    "emotions": [
+     "警觉",
+     "隐忍",
+     "试探",
+     "压抑愤怒"
+    ],
+    "id": "陆砚",
+    "reference_image": null,
+    "reference_images": [],
+    "voice_id": "aiden",
+    "voice_emotions": [
+     "警觉",
+     "隐忍",
+     "试探",
+     "压抑愤怒"
+    ]
+   },
+   {
+    "name": "林知夏",
+    "appearance": "二十七岁，齐肩黑发常扎低马尾，素色衬衫配米色风衣，眼神清亮却带倦意，指节常沾相框木屑。",
+    "personality": "冷静细致，执拗追真，外柔内刚，习惯独自扛事。",
+    "voice_hint": "清亮偏低的都市女声，语速平稳，压着情绪时尾音微颤。",
+    "emotions": [
+     "警觉",
+     "隐忍",
+     "疑惑",
+     "坚定"
+    ],
+    "id": "林知夏",
+    "reference_image": null,
+    "reference_images": [],
+    "voice_id": "serena",
+    "voice_emotions": [
+     "警觉",
+     "隐忍",
+     "疑惑",
+     "坚定"
+    ]
+   }
+  ],
+  "scenes": [
+   {
+    "id": "1",
+    "title": "卧室·砸相框",
+    "duration_sec": 12,
+    "reference_image": null,
+    "prompt": "Vertical 9:16 close-up of a woman's trembling hand smashing a bedside photo frame, glass shards flying in slow motion, warm dim bedroom light, shallow depth of field, cinematic tension"
+   },
+   {
+    "id": "2",
+    "title": "卧室·照片真相",
+    "duration_sec": 10,
+    "reference_image": null,
+    "prompt": "Vertical 9:16 over-the-shoulder shot of a woman picking up a cracked photo from shattered glass, her own face visible in the photo, reflection in broken mirror shards, cold blue moonlight mixed with warm lamp, emotional close-up"
+   },
+   {
+    "id": "3",
+    "title": "客厅·对峙",
+    "duration_sec": 6,
+    "reference_image": null,
+    "prompt": "Vertical 9:16 medium two-shot in a dim living room, a man in a dark sweater standing still, a woman facing him holding the broken photo, tense atmosphere, soft rim light, shallow focus"
+   }
+  ]
+ },
+ "shots": [],
+ "audio_master": {},
+ "delivery": {
+  "container": "mp4",
+  "video_codec": "h264",
+  "audio_codec": "aac",
+  "bgm_lufs": -24,
+  "cover_image": null,
+  "subtitle_file": null
+ },
+ "outline": {
+  "synopsis": "她砸碎丈夫床头的相框，才发现照片里那个 “白月光”，是她自己失忆前的脸。\n古画修复师江晚车祸失忆，被神经外科医生陆砚以 “修画委托” 的名义接回家，却在一屋子旧照片里认出自己 “替身” 的身份。她一步步逼近三年前的真相 —— 那场婚礼的新郎是陆砚，新娘是她；而母亲的死，是她不敢想起的那一夜。当她终于记起一切，她只问了一句：“你早就知道是我害死我妈，为什么还要娶我？”",
+  "episodes": [
+   {
+    "no": 1,
+    "title": "床头的相框",
+    "synopsis": "江晚在陆砚家醒来，被告知是修画委托。她发现床头相框里陆砚与一女子的合影，女子脸被剪掉。她追问，陆砚只说是旧友。",
+    "hook_3s": "江晚砸碎床头相框，玻璃飞溅，照片里女人的脸竟和她一模一样。",
+    "cliffhanger": "陆砚捡起碎片，低声说：你终于想起来了？"
+   },
+   {
+    "no": 2,
+    "title": "一屋子旧照片",
+    "synopsis": "江晚在阁楼发现满墙照片，全是她和陆砚的亲密合影，日期在她失忆前。她质问陆砚，陆砚承认三年前他们结过婚。",
+    "hook_3s": "江晚推开阁楼门，满墙照片上她穿着婚纱，新郎是陆砚。",
+    "cliffhanger": "陆砚：你母亲去世那晚，你也在场。"
+   },
+   {
+    "no": 3,
+    "title": "被剪掉的脸",
+    "synopsis": "江晚找到被剪掉脸的底片，拼出自己失忆前的脸。她开始做噩梦，梦见母亲坠楼。林珊出现，警告她别再查。",
+    "hook_3s": "江晚拼合底片，照片里女人的脸正是她自己。",
+    "cliffhanger": "林珊：你再查下去，会后悔的。"
+   },
+   {
+    "no": 4,
+    "title": "婚礼录像",
+    "synopsis": "江晚找到婚礼录像，确认新娘是自己。录像最后一段，母亲在婚礼上与她激烈争吵。她头痛欲裂，记忆碎片闪现。",
+    "hook_3s": "录像里江晚穿着婚纱，对着母亲喊：你别逼我！",
+    "cliffhanger": "母亲转身走向阳台，江晚伸手没抓住。"
+   },
+   {
+    "no": 5,
+    "title": "那晚的阳台",
+    "synopsis": "江晚逼问陆砚母亲死因。陆砚带她回老宅阳台，她终于记起：争吵中她推了母亲一把，母亲坠楼。她崩溃质问陆砚为何还娶她。",
+    "hook_3s": "江晚站在阳台边，记忆闪回：她推了母亲一把。",
+    "cliffhanger": "江晚：你早就知道是我害死我妈，为什么还要娶我？"
+   },
+   {
+    "no": 6,
+    "title": "照片里的新娘",
+    "synopsis": "江晚在阁楼找到婚礼录像，新娘竟是自己。陆砚承认三年前娶她，但坚称她母亲死于意外。江晚不信，偷走病历档案。",
+    "hook_3s": "江晚掀开防尘布，满墙都是她穿婚纱的照片。",
+    "cliffhanger": "档案最后一页写着：患者江晚，车祸前曾报警称“我杀了我妈”。"
+   },
+   {
+    "no": 7,
+    "title": "被撕掉的诊断书",
+    "synopsis": "江晚逼问陆砚为何隐瞒报警记录。陆砚坦白她车祸前精神崩溃，但拒绝透露细节。江晚找到当年出警记录，发现母亲死因被改为“坠楼”。",
+    "hook_3s": "江晚把报警记录摔在陆砚面前：“你改的？”",
+    "cliffhanger": "出警记录附注：报案人江晚满手是血，反复说“她推我，我推她”。"
+   },
+   {
+    "no": 8,
+    "title": "母亲的最后一通电话",
+    "synopsis": "江晚恢复部分记忆：母亲反对她嫁给陆砚，婚礼前夜两人激烈争吵。她找到母亲旧手机，最后一条语音是“晚晚，妈不会让你嫁给他”。",
+    "hook_3s": "旧手机突然开机，播放母亲嘶吼的语音。",
+    "cliffhanger": "语音末尾有重物坠地声，紧接着是江晚自己的尖叫。"
+   },
+   {
+    "no": 9,
+    "title": "那一夜的阳台",
+    "synopsis": "江晚在催眠中重现当晚：母亲抢她手机要取消婚礼，她推搡中母亲翻出阳台栏杆。她抓住母亲手腕，却因母亲一句“你配不上他”松了手。",
+    "hook_3s": "催眠中江晚的手悬在半空，母亲在栏杆外喊“拉我”。",
+    "cliffhanger": "陆砚冲进诊疗室抱住崩溃的江晚：“是我让你松手的，我说‘她死了我们就自由了’。”"
+   },
+   {
+    "no": 10,
+    "title": "你早就知道",
+    "synopsis": "江晚记起全部：陆砚在阳台下目睹一切，帮她伪造意外现场，再以治疗名义娶她。她问出那句话，陆砚答“因为我爱你，也怕你想起”。江晚报警。",
+    "hook_3s": "江晚把陆砚的手术刀拍在桌上：“你救我，是为了让我闭嘴？”",
+    "cliffhanger": "警笛响起，陆砚微笑：“你失忆前最后一句是‘帮我藏好’。”江晚愣住——她才是主谋。"
+   }
+  ],
+  "logline": "失忆修画师砸碎相框，发现丈夫白月光竟是自己失忆前的脸。",
+  "characters": [
+   "江晚",
+   "陆砚",
+   "林珊"
+  ]
+ },
+ "pipeline": {
+  "stages_done": [
+   "create"
+  ],
+  "updated": "2026-12-03 19:32:55"
+ }
+}
