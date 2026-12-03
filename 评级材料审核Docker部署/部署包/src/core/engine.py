@@ -20,8 +20,10 @@ from . import clauselib, pdfdoc, rules, std2025, std4s
 from . import ai_rules, llm
 from .models import AuditResult, Doc, Evidence, KIND_BASIC, KIND_OPTION
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(BASE, "data")
+from . import paths as _paths
+
+BASE = _paths.BASE
+DATA = _paths.DATA
 JOBS = os.path.join(DATA, "jobs")
 RULES_YAML = os.path.join(BASE, "rules", "rules.yaml")
 AI_YAML = os.path.join(BASE, "rules", "ai.yaml")

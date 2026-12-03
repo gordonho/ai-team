@@ -17,9 +17,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from core import clauselib, engine, ocr as ocr_mod, report, rules, std4s
 from core import version as app_version
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+from core import paths as _paths
+
+BASE = _paths.BASE
 STATIC = os.path.join(BASE, "static")
-UPLOADS = os.path.join(BASE, "data", "uploads")
+UPLOADS = os.path.join(_paths.DATA, "uploads")
 os.makedirs(UPLOADS, exist_ok=True)
 
 # 单机版加固上限（可用环境变量放宽）

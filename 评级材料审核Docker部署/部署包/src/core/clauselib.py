@@ -12,7 +12,9 @@ import json
 import os
 from typing import Optional
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from . import paths as _paths
+
+BASE = _paths.BASE
 DEFAULT_LIB = os.path.join(BASE, "rules", "clause_lib.json")
 
 _CACHE: dict = {}

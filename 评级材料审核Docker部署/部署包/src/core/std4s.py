@@ -31,7 +31,9 @@ import os
 import re
 from typing import Optional
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from . import paths as _paths
+
+BASE = _paths.BASE
 DEFAULT_PATH = os.path.join(BASE, "rules", "standard_4s.json")
 ITEMS_PATH = os.path.join(BASE, "rules", "standard_4s_items.json")
 
