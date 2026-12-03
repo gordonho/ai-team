@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>短剧制作平台</title>
+<title>AI短剧制作平台</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 <header class="top">
   <div class="top-l">
     <button class="home side-toggle" id="btnSideToggle" title="隐藏项目树">◀</button>
-    <button class="home" id="btnHome" title="回到项目列表">⌂ 项目</button>
+    <button class="home" id="btnHome" title="回到项目列表">新建项目</button>
     <div class="crumb" id="crumb">全部项目</div>
   </div>
   <div class="top-r">
@@ -39,10 +39,10 @@
 <div class="app-shell" id="appShell">
   <aside class="sidebar" id="sidebar">
     <div class="side-head">
-      <span class="side-title">项目 / 剧集</span>
+      <span class="side-title">本剧剧集</span>
       <button class="side-add" id="sideNewProj" title="新建项目">+</button>
     </div>
-    <input class="tree-search" id="treeSearch" placeholder="搜索项目 / 剧集…">
+    <input class="tree-search" id="treeSearch" placeholder="搜索本剧剧集…">
     <div class="tree" id="projTree"></div>
     <div class="side-foot"><span id="treeStat">—</span></div>
   </aside>
@@ -89,8 +89,8 @@
   <div class="empty" id="projEmpty" hidden>还没有项目。点右上角「新建项目」开始。</div>
 </section>
 
-<!-- ================= 视图 B：项目内剧集 ================= -->
-<section class="view" id="v-episodes">
+<!-- ================= 视图 B：项目概览（整部剧的设定） ================= -->
+<section class="view" id="v-project">
   <div class="vhead">
     <button class="btn ghost" id="btnBackProj">← 项目</button>
     <h1 id="epProjTitle">—</h1>
@@ -101,13 +101,31 @@
     <button class="btn primary" id="btnNewEpisode">+ 新建剧集</button>
     <button class="btn ghost" id="btnDeleteProject" style="color:var(--bad);border-color:rgba(244,104,95,.45)">删除项目</button>
   </div>
-  <div class="ep-grid" id="epGrid"></div>
+  <main>
+    <div class="proj-stats" id="projStats"></div>
+
+    <div class="panel"><h3>项目设定<span class="note">（保存后写入本剧所有剧集）</span></h3>
+      <div id="projForm"></div>
+    </div>
+
+    <h2 class="sec">分集 <span class="stat" id="projEpStat"></span></h2>
+    <div class="grid" id="epGrid"></div>
+
+    <h2 class="sec">分集大纲</h2>
+    <div class="panel"><div id="projOutline"></div></div>
+
+    <h2 class="sec">全剧角色 <span class="stat" id="projCharStat"></span></h2>
+    <div id="projChars"></div>
+
+    <h2 class="sec">场景 <span class="stat" id="projSceneStat"></span></h2>
+    <div id="projScenes"></div>
+  </main>
 </section>
 
 <!-- ================= 视图 C：剧集工作台 ================= -->
 <section class="view" id="v-work">
   <div class="vhead work">
-    <button class="btn ghost" id="btnBackEps">← 剧集</button>
+    <button class="btn ghost" id="btnBackEps">← 项目</button>
     <h1 id="workTitle">—</h1>
     <span class="stat" id="workMeta"></span>
     <div class="spacer"></div>

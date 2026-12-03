@@ -42,6 +42,8 @@ async function post(p, b) {
 }
 function showView(id) {
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === id));
+  // 只有项目概览与本集工作台有「左侧树」；其余都是全局页。
+  setSidebarVisible(id === "v-project" || id === "v-work");
   window.scrollTo(0, 0);
 }
 
@@ -53,6 +55,7 @@ const AI_KIND_BY_ID = {
   edTitle: "title", edSyn: "synopsis", edHook: "hook", edCliff: "cliffhanger",
   neCode: "episode_code", neTitle: "episode_title", neStory: "synopsis",
   wzTitle: "series_title", wzStory: "story", wzExtra: "extra",
+  pjTitle: "series_title", pjStory: "story", pjLogline: "logline",
   reviewComment: "note",
 };
 const AI_KIND_BY_SE = {
@@ -83,6 +86,8 @@ function aiExtra(el) {
   }
   const syn = $("#edSyn"); if (syn && syn !== el) ex.synopsis = syn.value;
   const story = $("#wzStory"); if (story && story !== el) ex.story = story.value;
+  const pjStory = $("#pjStory"); if (pjStory && pjStory !== el) ex.story = pjStory.value;
+  const pjTitle = $("#pjTitle"); if (pjTitle && pjTitle !== el) ex.series = pjTitle.value;
   return ex;
 }
 async function aiFill(el, btn) {
@@ -268,91 +273,178 @@ function renderHome() {
 function renderTree() {
   const box = $("#projTree"); if (!box) return;
   const q = ($("#treeSearch").value || "").trim().toLowerCase();
-  const eps = S.projects.reduce((a, p) => a + (p.episode_count || 0), 0);
-  $("#treeStat").textContent = `${S.projects.length} 项目 · ${eps} 集`;
-
-  const list = S.projects.filter((p) => {
-    if (!q) return true;
-    if ((p.project + " " + (p.title || "")).toLowerCase().includes(q)) return true;
-    return (p.episodes || []).some((e) =>
-      (e.code + " " + (e.title || "")).toLowerCase().includes(q));
-  });
-  if (!list.length) {
-    box.innerHTML = `<div class="tempty">${q ? "没有匹配的项目或剧集" : "还没有项目，点右上 + 新建"}</div>`;
+  // 侧栏只服务「当前选中的项目」：别的项目请回项目列表切换，
+  // 树里再列一遍只会让「我现在在哪部剧」变模糊。
+  const cur = S.projects.find((p) => p.project === S.cur.project);
+  if (!cur) {
+    $("#treeStat").textContent = "未选项目";
+    box.innerHTML = `<div class="tempty">先在「项目」里选一部剧</div>`;
     return;
   }
-  box.innerHTML = list.map((p) => {
-    const key = p.project;
-    const open = q ? true : (S.treeOpen[key] !== false);
-    const kids = (p.episodes || []).filter((e) =>
-      !q || (p.project + " " + (p.title || "") + " " + e.code + " " + (e.title || ""))
-        .toLowerCase().includes(q));
-    const kidHtml = kids.map((e) => {
-      const active = S.cur.project === key && S.cur.episode === e.code;
+  $("#treeStat").textContent = `${cur.episode_count || (cur.episodes || []).length} 集`;
+  const key = cur.project;
+  const kids = (cur.episodes || []).filter((e) =>
+    !q || (e.code + " " + (e.title || "") + " " + (cur.title || ""))
+      .toLowerCase().includes(q));
+  if (q && !kids.length) {
+    box.innerHTML = `<div class="tempty">没有匹配的剧集</div>`;
+    return;
+  }
+  const open = true;          // 只有一部剧，默认展开，少点一次
+  box.innerHTML = `<div class="tgroup tnode tnode-proj ${S.cur.episode ? "" : "active"}" data-proj="${esc(key)}">
+    <div class="trow"><span class="tcaret open"></span>
+      <span class="tlabel">${esc(cur.title || key)}</span>
+      <span class="tcount">${kids.length}</span></div>
+    <div class="tchildren open">${kids.map((e) => {
+      const active = S.cur.episode === e.code;
       const done = (e.rendered || 0) > 0 && (e.rendered || 0) >= (e.shots || 0);
       return `<div class="tnode tnode-ep ${active ? "active" : ""} ${done ? "done" : ""}"
         data-proj="${esc(key)}" data-ep="${esc(e.code)}">
         <div class="trow"><span class="tcaret"></span><span class="tlabel">${esc(e.title || e.code)}</span>
           <span class="tcount">${esc(e.code)}</span></div>
       </div>`;
-    }).join("");
-    return `<div class="tgroup tnode tnode-proj" data-proj="${esc(key)}">
-      <div class="trow"><span class="tcaret ${open ? "open" : ""}"></span>
-        <span class="tlabel">${esc(p.title || key)}</span>
-        <span class="tcount">${kids.length}</span></div>
-      <div class="tchildren ${open ? "open" : ""}">${kidHtml || '<div class="tempty">无剧集</div>'}</div>
-    </div>`;
-  }).join("");
+    }).join("") || '<div class="tempty">无剧集</div>'}</div>
+  </div>`;
 
   $$("#projTree .tnode-proj > .trow").forEach((row) => {
-    row.onclick = () => {
-      const key = row.parentElement.dataset.proj;
-      S.treeOpen[key] = !(S.treeOpen[key] !== false);
-      row.querySelector(".tcaret").classList.toggle("open", S.treeOpen[key]);
-      row.nextElementSibling.classList.toggle("open", S.treeOpen[key]);
-    };
+    row.onclick = () => openProject(key);   // 点剧名回到项目概览
   });
   $$("#projTree .tnode-ep").forEach((node) => {
     node.onclick = () => openEpisode(node.dataset.proj, node.dataset.ep);
   });
 }
 
-/* ================= 视图 B：剧集 ================= */
-function openProject(name) {
-  S.cur.project = name;
+/* ================= 视图 B：项目概览（整部剧的设定） ================= */
+async function openProject(name) {
+  S.cur = { project: name, episode: null };
+  S.proj = null;
   $("#crumb").innerHTML = `<b>${esc(name)}</b>`;
-  renderEpisodes();
-  renderTree();
-  showView("v-episodes");
   setGlobalNav("projects");
+  setSidebarVisible(true);
+  const d = await api("/api/project?project=" + encodeURIComponent(name));
+  if (d.error) { toast("打开项目失败：" + d.error, "err"); showView("v-projects"); return; }
+  S.proj = d;
+  renderProjectPage();
+  renderTree();
+  showView("v-project");
 }
-function renderEpisodes() {
-  const p = S.projects.find((x) => x.project === S.cur.project);
-  if (!p) { showView("v-projects"); return; }
-  $("#epProjTitle").textContent = p.title || p.project;
-  $("#epProjMeta").textContent = `${p.episode_count} 集`;
-  $("#epGrid").innerHTML = (p.episodes || []).map((e) => `
-    <div class="ecard" data-ep="${esc(e.code)}">
-      <div class="ecard-top"><span class="ecode">${esc(e.code)}</span>
-        <span class="badge ${e.rendered ? "ok" : ""}">${e.rendered || 0}/${e.shots || 0} 已渲</span></div>
-      <div class="etitle">${esc(e.title || e.code)}</div>
-      <div class="emeta">${e.shots || 0} 镜 · ${e.seconds || 0}s · ${(e.stage || []).length} 阶段完成</div>
-      <div class="pfoot">进入工作台 →</div>
-    </div>`).join("");
-  $("#epGrid").innerHTML = (p.episodes || []).map((e) => `
+
+function renderProjectPage() {
+  const d = S.proj || {};
+  const st = d.stats || {};
+  $("#epProjTitle").textContent = d.title || d.project || "—";
+  $("#epProjMeta").textContent = `${d.project || ""} · ${st.episodes || 0} 集`;
+  $("#projStats").innerHTML = `
+    <div class="stat-chip gold"><b>${st.episodes || 0}</b>集</div>
+    <div class="stat-chip"><b>${st.shots || 0}</b>个镜头</div>
+    <div class="stat-chip"><b>${st.rendered || 0}</b>段已渲染</div>
+    <div class="stat-chip"><b>${st.characters || 0}</b>个角色</div>
+    <div class="stat-chip"><b>${st.scenes || 0}</b>个场景</div>
+    <div class="stat-chip"><b>${st.seconds || 0}</b>秒总时长</div>`;
+
+  $("#projForm").innerHTML = `
+    <label class="fld wide"><span>剧名</span>
+      <input id="pjTitle" value="${esc(d.title || "")}"></label>
+    <div class="pf-row">
+      <label class="fld"><span>题材</span>
+        <input id="pjGenre" data-ai="off" value="${esc(d.genre || "")}" placeholder="如 都市悬疑"></label>
+      <label class="fld"><span>平台</span>
+        <input id="pjPlatform" data-ai="off" value="${esc(d.platform || "")}"></label>
+      <label class="fld"><span>总集数</span>
+        <input id="pjTotal" type="number" min="1" value="${esc(d.total_episodes ?? "")}"></label>
+      <label class="fld"><span>每集时长(秒)</span>
+        <input id="pjSec" type="number" min="10" value="${esc(d.target_seconds ?? "")}"></label>
+    </div>
+    <label class="fld wide"><span>一句话卖点</span>
+      <input id="pjLogline" value="${esc(d.logline || "")}"
+        placeholder="一句话说清最大的悬念或反差"></label>
+    <label class="fld wide"><span>故事梗概</span>
+      <textarea id="pjStory" rows="5"
+        placeholder="主角是谁、想要什么、遇到什么阻力、最大反转是什么">${esc(d.story || "")}</textarea></label>
+    <div class="pf-row">
+      <div class="spacer"></div>
+      <button class="btn primary" id="btnSaveProj">保存项目设定</button>
+      <span class="stat" id="projSaveMsg">保存会写入本剧的每一集</span>
+    </div>`;
+  const btn = $("#btnSaveProj");
+  if (btn) btn.onclick = saveProject;
+
+  // 分集
+  const eps = d.episodes || [];
+  $("#projEpStat").textContent = `${eps.length} 集`;
+  $("#epGrid").innerHTML = eps.length ? eps.map((e) => `
     <div class="ecard" data-ep="${esc(e.code)}">
       <div class="ecard-top"><span class="ecode">${esc(e.code)}</span>
         <span class="badge ${e.rendered ? "ok" : ""}">${e.rendered || 0}/${e.shots || 0} 已渲</span>
         <button class="card-x" data-del-ep="${esc(e.code)}" title="删除剧集（软删除，可在回收站恢复）">✕</button></div>
       <div class="etitle">${esc(e.title || e.code)}</div>
       <div class="emeta">${e.shots || 0} 镜 · ${e.seconds || 0}s · ${(e.stage || []).length} 阶段完成</div>
-      <div class="pfoot">进入工作台 →</div>
-    </div>`).join("");
-  $$("#epGrid .ecard").forEach((c) => c.onclick = () => openEpisode(S.cur.project, c.dataset.ep));
+      <div class="pfoot">进入本集工作台 →</div>
+    </div>`).join("") : `<div class="empty">还没有剧集，点右上「+ 新建剧集」。</div>`;
+  $$("#epGrid .ecard").forEach((c) => c.onclick = () => openEpisode(d.project, c.dataset.ep));
   $$("#epGrid [data-del-ep]").forEach((b) => b.onclick = (e) => {
     e.stopPropagation();
-    deleteEpisode(S.cur.project, b.dataset.delEp);
+    deleteEpisode(d.project, b.dataset.delEp);
   });
+
+  // 分集大纲（一眼看完整部剧的走向）
+  $("#projOutline").innerHTML = eps.length ? tbl([
+    { h: "集", k: "code", cls: "mono" },
+    { h: "标题", f: (r) => esc(r.title || "—") },
+    { h: "本集内容", f: (r) => esc(r.synopsis || "—") },
+    { h: "镜头", f: (r) => `${r.shots || 0}` },
+    { h: "进入", f: (r) => `<button class="btn ghost sm" data-open-ep="${esc(r.code)}">打开</button>` },
+  ], eps, "还没有剧集") : `<div class="empty">还没有剧集。</div>`;
+  $$("#projOutline [data-open-ep]").forEach((b) => b.onclick = () => openEpisode(d.project, b.dataset.openEp));
+
+  // 全剧角色
+  const chars = d.characters || [];
+  $("#projCharStat").textContent = chars.length ? `${chars.length} 个` : "";
+  $("#projChars").innerHTML = chars.length ? tbl([
+    { h: "角色", k: "name" },
+    { h: "外貌 / 服装", f: (r) => esc(r.appearance || "—") },
+    { h: "性格", f: (r) => esc(r.personality || "—") },
+    { h: "音色", f: (r) => esc(r.voice_hint || "—") },
+    { h: "出现集", f: (r) => esc((r.episodes || []).join("、") || "—") },
+  ], chars, "") : `<div class="empty">还没有角色卡。在某一集跑「角色」阶段后，这里会汇总全剧角色。</div>`;
+
+  // 场景
+  const scenes = d.scenes || [];
+  $("#projSceneStat").textContent = scenes.length ? `${scenes.length} 个` : "";
+  $("#projScenes").innerHTML = scenes.length ? tbl([
+    { h: "ID", k: "id", cls: "mono" },
+    { h: "场景", f: (r) => esc(r.name || "—") },
+    { h: "提示词", f: (r) => esc(r.prompt || "—") },
+    { h: "出现集", f: (r) => esc((r.episodes || []).join("、") || "—") },
+  ], scenes, "") : `<div class="empty">还没有场景卡。跑「角色」阶段后会一并生成。</div>`;
+}
+
+async function saveProject(e) {
+  const btn = e.currentTarget;
+  if (UI.isBusy(btn)) return;
+  UI.busy(btn, true);
+  $("#projSaveMsg").textContent = "保存中…";
+  try {
+    const r = await post("/api/project/edit", {
+      title: $("#pjTitle").value,
+      story: $("#pjStory").value,
+      logline: $("#pjLogline").value,
+      genre: $("#pjGenre").value,
+      platform: $("#pjPlatform").value,
+      total_episodes: parseInt($("#pjTotal").value || "0", 10),
+      target_seconds: parseFloat($("#pjSec").value || "0"),
+    });
+    if (!r.ok) {
+      $("#projSaveMsg").textContent = "保存失败：" + (r.error || "");
+      toast("保存失败：" + (r.error || ""), "err");
+      return;
+    }
+    S.proj = r.data || S.proj;
+    renderProjectPage();
+    await loadProjects();
+    $("#projSaveMsg").textContent = `已写入 ${(r.episodes || []).length} 集`;
+    toast("项目设定已保存", "ok");
+  } finally { UI.busy(btn, false); }
 }
 
 /* ================= 软删除 / 恢复 ================= */
@@ -1970,17 +2062,23 @@ function setSidebar(collapsed) {
   b.title = collapsed ? "显示项目树" : "隐藏项目树";
   try { localStorage.setItem("wb.sideCollapsed", collapsed ? "1" : "0"); } catch (e) {}
 }
+/* 左侧树只在「选中了项目 / 剧集」时出现：项目列表、任务、工作流、回收站都是全局页 */
+function setSidebarVisible(on) {
+  $("#appShell").classList.toggle("no-side", !on);
+  const b = $("#btnSideToggle");
+  if (b) b.style.display = on ? "" : "none";
+}
 $("#btnSideToggle").onclick = () => {
   setSidebar(!$("#appShell").classList.contains("side-collapsed"));
 };
 try { setSidebar(localStorage.getItem("wb.sideCollapsed") === "1"); } catch (e) {}
 $("#btnBackProj").onclick = () => {
   $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
-  setGlobalNav("projects");
+  setGlobalNav("projects"); setSidebarVisible(false);
 };
 $("#btnBackEps").onclick = () => {
-  $("#crumb").innerHTML = `<b>${esc(S.cur.project || "")}</b>`;
-  renderEpisodes(); showView("v-episodes");
+  if (S.cur.project) openProject(S.cur.project);
+  else { showView("v-projects"); setSidebarVisible(false); }
 };
 $("#btnNewProject").onclick = () => openModal("project");
 $("#btnNewEpisode").onclick = () => openModal("episode");
@@ -2108,3 +2206,5 @@ setInterval(async () => {
 loadProjects();
 loadOverview();
 decorateAI(document);
+// 首屏是「概览」，还没选项目 —— 左侧树不显示
+setSidebarVisible(false);

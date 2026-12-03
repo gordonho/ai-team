@@ -113,18 +113,37 @@ def _ep_row(code, ep, layout):
 
 
 def list_episodes(proj=None, include_deleted=False):
-    """某项目下的所有剧集。默认过滤掉已软删除的集。"""
+    """某项目下的所有剧集。默认过滤掉已软删除的集。
+
+    两套布局都要认：
+      新：项目/<项目>/<集号>/01-剧本/<集号>.episode.json
+      旧：项目/<集号>/01-剧本/<集号>.episode.json
+    """
     proj = proj or CURRENT["project"]
     eps = []
-    d = project_dir(proj) / "01-剧本"
-    if d.exists():
-        for f in sorted(d.glob("*.episode.json")):
+    base = project_dir(proj)
+    if base.exists():
+        for sd in sorted(base.iterdir()):
+            if not sd.is_dir():
+                continue
+            f = sd / "01-剧本" / f"{sd.name}.episode.json"
+            if not f.exists():
+                continue
             dead = _ep_deleted(f)
             if dead and not include_deleted:
                 continue
-            row = _ep_row(f.name.replace(".episode.json", ""), load_json(f, {}), "project")
+            row = _ep_row(sd.name, load_json(f, {}), "project")
             row["deleted"] = dead
             eps.append(row)
+        if not eps:
+            for f in sorted((base / "01-剧本").glob("*.episode.json")):
+                dead = _ep_deleted(f)
+                if dead and not include_deleted:
+                    continue
+                row = _ep_row(f.name.replace(".episode.json", ""),
+                              load_json(f, {}), "project")
+                row["deleted"] = dead
+                eps.append(row)
     if not eps and EP_DIR.exists():
         for f in sorted(EP_DIR.glob("*.episode.json")):
             dead = _ep_deleted(f)
@@ -233,6 +252,148 @@ def list_projects(include_deleted=False):
         out.append(g)
     out.sort(key=lambda g: g["project"])
     return out
+
+
+def project_page(proj=None):
+    """项目级概览：整部剧的设定 + 全剧角色/场景 + 分集清单。
+
+    项目级字段（剧名/故事/总集数/题材/每集时长）**每集都有一份**，
+    这里取第一份非空值展示；保存时写回该项目所有集（见 project_edit）。
+    """
+    proj = proj or CURRENT["project"]
+    eps = list_episodes(proj)
+    if not eps:
+        raise ValueError(f"项目 {proj} 下还没有剧集")
+    files = [load_json(ep_json_path(e["code"], proj), {}) or {} for e in eps]
+
+    def pick(getter):
+        for ep in files:
+            v = getter(ep)
+            if v not in (None, "", []):
+                return v
+        return None
+
+    ee = lambda ep: (ep.get("episode") or {})
+    sp = lambda ep: (ep.get("spec") or {})
+    ol = lambda ep: (ep.get("outline") or {})
+
+    chars, scenes = {}, {}
+    for e, ep in zip(eps, files):
+        for ch in ((ep.get("assets") or {}).get("characters") or []):
+            if not isinstance(ch, dict):
+                continue
+            name = ch.get("name") or ch.get("id") or ""
+            if not name:
+                continue
+            row = chars.setdefault(name, {
+                "name": name, "appearance": ch.get("appearance") or "",
+                "personality": ch.get("personality") or "",
+                "voice_hint": ch.get("voice_hint") or "",
+                "episodes": []})
+            for k in ("appearance", "personality", "voice_hint"):
+                if not row[k] and ch.get(k):
+                    row[k] = ch[k]
+            if e["code"] not in row["episodes"]:
+                row["episodes"].append(e["code"])
+        for nm in (ol(ep).get("characters") or []):
+            name = nm.get("name") if isinstance(nm, dict) else nm
+            if not name:
+                continue
+            row = chars.setdefault(str(name), {"name": str(name),
+                                               "appearance": "", "personality": "",
+                                               "voice_hint": "", "episodes": []})
+            if e["code"] not in row["episodes"]:
+                row["episodes"].append(e["code"])
+        for sc in ((ep.get("assets") or {}).get("scenes") or []):
+            if not isinstance(sc, dict):
+                continue
+            sid = sc.get("id") or sc.get("name") or ""
+            if not sid:
+                continue
+            row = scenes.setdefault(str(sid), {
+                "id": str(sid), "name": sc.get("name") or sc.get("title") or str(sid),
+                "prompt": sc.get("prompt") or sc.get("description") or "",
+                "episodes": []})
+            if e["code"] not in row["episodes"]:
+                row["episodes"].append(e["code"])
+
+    shots = sum(int(e.get("shots") or 0) for e in eps)
+    rendered = sum(int(e.get("rendered") or 0) for e in eps)
+    for e, ep in zip(eps, files):
+        e["synopsis"] = (ol(ep).get("synopsis") or ee(ep).get("synopsis")
+                         or (ol(ep).get("logline")) or "")
+    return {
+        "project": proj,
+        "title": pick(lambda ep: ee(ep).get("series_title")) or proj,
+        "story": pick(lambda ep: ol(ep).get("synopsis")) or "",
+        "logline": pick(lambda ep: ol(ep).get("logline")) or "",
+        "genre": pick(lambda ep: (ep.get("style") or {}).get("genre")) or "",
+        "platform": pick(lambda ep: ee(ep).get("platform")) or "红果短剧",
+        "total_episodes": pick(lambda ep: ee(ep).get("total_episodes")) or len(eps),
+        "target_seconds": pick(lambda ep: sp(ep).get("duration_sec")) or "",
+        "episodes": eps,
+        "characters": sorted(chars.values(), key=lambda r: r["name"]),
+        "scenes": sorted(scenes.values(), key=lambda r: r["id"]),
+        "stats": {"episodes": len(eps), "shots": shots, "rendered": rendered,
+                  "seconds": round(sum(float(e.get("seconds") or 0) for e in eps), 1),
+                  "characters": len(chars), "scenes": len(scenes)},
+    }
+
+
+# 项目级字段 → episode.json 里的位置。保存时写回该项目的每一集。
+PROJ_FIELD_PATHS = {
+    "title": ("episode", "series_title"),
+    "platform": ("episode", "platform"),
+    "total_episodes": ("episode", "total_episodes"),
+    "target_seconds": ("spec", "duration_sec"),
+    "genre": ("style", "genre"),
+    "logline": ("outline", "logline"),
+    "story": ("outline", "synopsis"),
+}
+
+
+def project_edit(proj, fields, by="human:local"):
+    """改项目级设定：写入该项目**所有**集的 episode.json，并同步 DB 项目行。
+
+    为什么写所有集：剧名/故事/总集数在每一集的 episode.json 里都有一份，
+    只改第一集会造成「同一部剧，不同集显示不同剧名」。
+    """
+    proj = proj or CURRENT["project"]
+    if not proj:
+        raise ValueError("缺项目代号")
+    eps = list_episodes(proj)
+    if not eps:
+        raise ValueError(f"项目 {proj} 下还没有剧集")
+    changed = []
+    for e in eps:
+        p = ep_json_path(e["code"], proj)
+        ep = load_json(p, {}) or {}
+        for k, (sec, key) in PROJ_FIELD_PATHS.items():
+            if k not in fields or fields[k] is None:
+                continue
+            v = fields[k]
+            if key == "total_episodes":
+                v = int(v or 0)
+            elif key == "duration_sec":
+                v = float(v or 0)
+            ep.setdefault(sec, {})[key] = v
+        write_json_atomic(p, ep)
+        changed.append(e["code"])
+    try:
+        row = DB.get_project_by_root(os.path.relpath(project_dir(proj), ROOT))
+        if row:
+            DB.execute(
+                "UPDATE projects SET title=%s, logline=%s, synopsis=%s,"
+                " total_episodes=%s, target_seconds=%s WHERE id=%s",
+                (fields.get("title", ""), fields.get("logline", ""),
+                 fields.get("story", ""), int(fields.get("total_episodes") or 0),
+                 float(fields.get("target_seconds") or 0), row["id"]))
+            DB.log_activity(row["id"], None, by, "edit_project", target=proj,
+                            detail={"fields": list(fields.keys())},
+                            message=f"改项目设定：{', '.join(fields.keys())}")
+    except Exception:
+        pass          # DB 是账本，挂了不影响文件已写入
+    return {"project": proj, "episodes": changed, "saved": list(fields.keys())}
 
 
 def _ep_sort_key(code):
@@ -2643,6 +2804,8 @@ AI_FIELD_RULES = {
     "story": ("整部剧的故事梗概",
               "150–250 字：主角是谁、想要什么、遇到什么阻力、最大的反转是什么；"
               "口语化，不要文学腔，不要分点"),
+    "logline": ("一句话卖点",
+                "一句话、不超过 30 字，说清最大的悬念或反差，能让人立刻想点开"),
     "hook": ("3 秒钩子", "一句话、不超过 25 字，第一句就要抓人，可直接当开场台词或旁白"),
     "cliffhanger": ("结尾悬念", "一句话、不超过 30 字，留下强烈疑问，让人想看下一集"),
     "line": ("台词",
@@ -2672,11 +2835,15 @@ def _ai_clean(text):
     return t.strip()
 
 
-def ai_field(kind, field_label="", current="", extra=None):
-    """给某个输入框生成一段可直接填入的文本（不写文件，纯建议）。"""
+def ai_field(kind, field_label="", current="", extra=None, ep=None):
+    """给某个输入框生成一段可直接填入的文本（不写文件，纯建议）。
+
+    ep 由调用方决定传不传：在项目页生成剧名/故事时没有「当前集」，
+    不能拿上一次打开的别的剧的 episode.json 当上下文。
+    """
     extra = extra or {}
     rule_label, rule = AI_FIELD_RULES.get(kind) or AI_FIELD_RULES["generic"]
-    ep = episode() or {}
+    ep = ep if ep is not None else (episode() or {})
     ee = ep.get("episode") or {}
     st = ep.get("style") or {}
     series = ee.get("series_title") or ee.get("title") or ""
@@ -3196,6 +3363,13 @@ class Handler(BaseHTTPRequestHandler):
                         f"静帧还要 {max(0, stills)} 张。引擎排队时不另外计时。",
             })
 
+        if path == "/api/project":
+            proj = (q.get("project") or [CURRENT["project"] or ""])[0]
+            try:
+                return self._send(200, project_page(proj))
+            except ValueError as e:
+                return self._send(404, {"error": str(e)})
+
         if path == "/api/episodes":
             proj = (q.get("project") or [CURRENT["project"] or ""])[0]
             try:
@@ -3545,14 +3719,38 @@ class Handler(BaseHTTPRequestHandler):
             # 输入框旁的「AI」按钮：只返回建议文本，不写任何文件。
             # 用户确认填入后再走各自的保存流程 —— AI 不拥有事实源。
             try:
+                proj = payload.get("project") or CURRENT["project"]
+                code = payload.get("episode")
+                ctx = {}
+                if code:
+                    ctx = load_json(ep_json_path(code, proj), {}) or {}
+                elif proj:
+                    # 项目页没有具体集：拿第一集当背景，但绝不沿用上次打开的别的项目
+                    eps = list_episodes(proj)
+                    if eps:
+                        ctx = load_json(ep_json_path(eps[0]["code"], proj), {}) or {}
                 kind = str(payload.get("kind") or "generic")
                 r = ai_field(kind, str(payload.get("label") or ""),
                              str(payload.get("current") or ""),
-                             payload.get("extra") or {})
+                             payload.get("extra") or {}, ep=ctx)
             except Exception as e:
                 return self._send(400, {"ok": False,
                                         "error": f"{type(e).__name__}: {e}"})
             return self._send(200, {"ok": True, **r})
+
+        if path == "/api/project/edit":
+            proj = payload.get("project") or CURRENT["project"]
+            fields = {}
+            for k in PROJ_FIELD_PATHS:
+                if k in payload and payload[k] is not None:
+                    fields[k] = payload[k]
+            if not fields:
+                return self._send(400, {"ok": False, "error": "没有要保存的字段"})
+            try:
+                r = project_edit(proj, fields)
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r, "data": project_page(proj)})
 
         if path == "/api/project/new":
             try:
