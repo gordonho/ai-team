@@ -1,0 +1,452 @@
+{
+ "name": "医院智慧服务分级评估标准体系（试行）",
+ "short": "智慧服务分级评估",
+ "alias": "4S",
+ "doc_no": "国卫办医函〔2019〕236号",
+ "issued": "2019-03-06",
+ "source": "国家卫生健康委官网原件（docx，含附件1—3 表格）",
+ "source_url": "https://www.nhc.gov.cn/yzygj/c100068/201903/004a87a8eb3f48c48ffb120dab883c4f/files/1732873349492_13398.docx",
+ "levels": "0-5级",
+ "target": "应用信息系统提供智慧服务的二级及以上医院",
+ "scope_note": "电子病历、医院运营、教学、科研等信息化建设情况不在本评估范围内",
+ "categories": [
+  {
+   "name": "诊前服务",
+   "projects": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "name": "诊中服务",
+   "projects": [
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "name": "诊后服务",
+   "projects": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ]
+  },
+  {
+   "name": "全程服务",
+   "projects": [
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  {
+   "name": "基础与安全",
+   "projects": [
+    16,
+    17
+   ]
+  }
+ ],
+ "projects": [
+  {
+   "no": 1,
+   "category": "诊前服务",
+   "project": "诊疗预约",
+   "apply": "应用电子系统预约的人次数占总预约人次数比例",
+   "apply_type": "ratio",
+   "levels": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 24
+  },
+  {
+   "no": 2,
+   "category": "诊前服务",
+   "project": "急救衔接",
+   "apply": "具备急救衔接机制和技术手段并有应用",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 11
+  },
+  {
+   "no": 3,
+   "category": "诊前服务",
+   "project": "转诊服务",
+   "apply": "应用信息系统转诊人次数占总转诊人次数比例",
+   "apply_type": "ratio",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 6
+  },
+  {
+   "no": 4,
+   "category": "诊中服务",
+   "project": "信息推送",
+   "apply": "应用信息技术开展信息推送服务",
+   "apply_type": "flag",
+   "levels": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 18
+  },
+  {
+   "no": 5,
+   "category": "诊中服务",
+   "project": "标识与导航",
+   "apply": "具备院内导航系统",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 11
+  },
+  {
+   "no": 6,
+   "category": "诊中服务",
+   "project": "患者便利保障服务",
+   "apply": "具备患者便利保障系统并有应用",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 7
+  },
+  {
+   "no": 7,
+   "category": "诊后服务",
+   "project": "患者反馈",
+   "apply": "电子调查人次占全部调查人次比例",
+   "apply_type": "ratio",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 9
+  },
+  {
+   "no": 8,
+   "category": "诊后服务",
+   "project": "患者管理",
+   "apply": "应用电子随诊记录的随诊患者人次数占总随诊患者人次比例",
+   "apply_type": "ratio",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 13
+  },
+  {
+   "no": 9,
+   "category": "诊后服务",
+   "project": "药品调剂与配送",
+   "apply": "具有药品调剂与配送服务系统并有配送应用",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 11
+  },
+  {
+   "no": 10,
+   "category": "诊后服务",
+   "project": "家庭服务",
+   "apply": "具有电子记录的签约患者服务人次占总签约患者服务人次比例",
+   "apply_type": "ratio",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 9
+  },
+  {
+   "no": 11,
+   "category": "诊后服务",
+   "project": "基层医师指导",
+   "apply": "应用信息系统开展基层医师指导",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 9
+  },
+  {
+   "no": 12,
+   "category": "全程服务",
+   "project": "费用支付",
+   "apply": "具备电子支付系统功能并有应用",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 10
+  },
+  {
+   "no": 13,
+   "category": "全程服务",
+   "project": "智能导医",
+   "apply": "有智能导医系统功能并有应用",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 10
+  },
+  {
+   "no": 14,
+   "category": "全程服务",
+   "project": "健康宣教",
+   "apply": "有健康宣教系统并有应用",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 8
+  },
+  {
+   "no": 15,
+   "category": "全程服务",
+   "project": "远程医疗",
+   "apply": "具备远程医疗功能并有应用",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 9
+  },
+  {
+   "no": 16,
+   "category": "基础与安全",
+   "project": "安全管理",
+   "apply": "应用身份认证的系统占全部系统比例",
+   "apply_type": "ratio",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 20
+  },
+  {
+   "no": 17,
+   "category": "基础与安全",
+   "project": "服务监督",
+   "apply": "具有服务监督机制并有监督记录",
+   "apply_type": "flag",
+   "levels": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "points_total": 6
+  }
+ ],
+ "level_requirements": [
+  {
+   "level": 0,
+   "content": "医院没有或极少应用信息化手段为患者提供服务",
+   "basic_need": null,
+   "option_need": null,
+   "option_total": null,
+   "min_score": null
+  },
+  {
+   "level": 1,
+   "content": "医院应用信息化手段为门急诊或住院患者提供部分服务",
+   "basic_need": 4,
+   "option_need": 8,
+   "option_total": 13,
+   "min_score": 10
+  },
+  {
+   "level": 2,
+   "content": "医院内部的智慧服务初步建立",
+   "basic_need": 6,
+   "option_need": 6,
+   "option_total": 11,
+   "min_score": 20
+  },
+  {
+   "level": 3,
+   "content": "联通医院内外的智慧服务初步建立",
+   "basic_need": 8,
+   "option_need": 4,
+   "option_total": 9,
+   "min_score": 30
+  },
+  {
+   "level": 4,
+   "content": "医院智慧服务基本建立",
+   "basic_need": 9,
+   "option_need": 3,
+   "option_total": 8,
+   "min_score": 41
+  },
+  {
+   "level": 5,
+   "content": "基于医院的智慧医疗健康服务基本建立",
+   "basic_need": 9,
+   "option_need": 3,
+   "option_total": 8,
+   "min_score": 51
+  }
+ ],
+ "method": {
+  "local_score": "单个项目综合评分 = 功能评分 × 有效应用范围评分；各项目相加为局部应用总评分",
+  "function_score": "功能评估按实现的功能等级获得等级评分；评为某一级别必须达到前几级相应的要求（累计口径）",
+  "apply_score": "要求「有应用」的项目：实际应用记 100%，未应用记 0；要求比例的项目：实际比例即得分，精确到小数点后两位",
+  "apply_threshold": "比例项目：基本项实际应用不低于 80%，选择项不低于 50%",
+  "overall": "整体分级 = 总分达最低总分 + 相应等级基本项全部达标 + 选择项至少 50% 达标",
+  "semantics": "附件3 说明：评估内容描述为「包括」的，其后所列功能须全部实现；描述为「如」的，至少实现 1 项"
+ },
+ "notes": [
+  "「治疗」指对患者的非手术治疗（换药、透析、物理治疗、放射治疗、不计入手术的介入治疗等）",
+  "基本项/选择项按**申报目标级**认定：同一项目在不同等级的归属可能不同"
+ ],
+ "counts": {
+  "projects": 17,
+  "levels": 6,
+  "items": 87,
+  "points": 191,
+  "by_level": {
+   "0": {
+    "basic": 0,
+    "option": 17
+   },
+   "1": {
+    "basic": 4,
+    "option": 13
+   },
+   "2": {
+    "basic": 6,
+    "option": 11
+   },
+   "3": {
+    "basic": 8,
+    "option": 9
+   },
+   "4": {
+    "basic": 9,
+    "option": 8
+   },
+   "5": {
+    "basic": 9,
+    "option": 8
+   }
+  }
+ },
+ "verify": {
+  "by_level": {
+   "0": {
+    "basic": 0,
+    "option": 17,
+    "basic_need": null,
+    "option_total": null
+   },
+   "1": {
+    "basic": 4,
+    "option": 13,
+    "basic_need": 4,
+    "option_total": 13
+   },
+   "2": {
+    "basic": 6,
+    "option": 11,
+    "basic_need": 6,
+    "option_total": 11
+   },
+   "3": {
+    "basic": 8,
+    "option": 9,
+    "basic_need": 8,
+    "option_total": 9
+   },
+   "4": {
+    "basic": 9,
+    "option": 8,
+    "basic_need": 9,
+    "option_total": 8
+   },
+   "5": {
+    "basic": 9,
+    "option": 8,
+    "basic_need": 9,
+    "option_total": 8
+   }
+  },
+  "mismatch": [],
+  "gaps": []
+ },
+ "generated_by": "tools/parse_std4s_docx.py"
+}

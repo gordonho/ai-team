@@ -1,0 +1,15 @@
+.git
+.gitignore
+.github
+data
+runtime
+samples/*.pdf
+samples/.tmp
+__pycache__
+*.pyc
+*.log
+审核报告*.html
+整改清单*.xlsx
+result*.json
+.venv
+venv

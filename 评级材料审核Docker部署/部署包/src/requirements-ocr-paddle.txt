@@ -1,0 +1,20 @@
+# 可选 OCR 后端：PaddleOCR（PP-OCRv4/v5）—— Linux / macOS / Windows 通用。
+#
+#   pip install -r requirements-ocr-paddle.txt
+#
+# 不装也能跑：只是读不到截图里的文字（C 族截图合规与 AI 层的结论会变少）。
+# 体积提示：paddlepaddle 约数百 MB；首次识别会加载模型，离线环境需要预置模型。
+#
+# 环境变量（详见 core/ocr.py 顶部注释）：
+#   ZSAUDIT_OCR_BACKEND=paddle        强制使用 PaddleOCR（默认 auto：Win 先试系统 OCR）
+#   ZSAUDIT_PADDLE_LANG=ch            识别语言（ch / en / japan 等 PaddleOCR 语言码）
+#   ZSAUDIT_PADDLE_MODEL_DIR=/opt/ppocr-models
+#                                     本地模型根目录，其下有 det/ rec/ cls/ 三个子目录
+#   PADDLE_PDX_CACHE_HOME=/opt/paddlex-cache
+#                                     3.x 的模型缓存目录（完全离线时指到预置目录）
+#   ZSAUDIT_PADDLE_TIMEOUT=300        单页识别超时秒数（首次加载模型慢，别给太小）
+#
+# 只想要 CPU 版就装 paddlepaddle（不要装 paddlepaddle-gpu）。
+
+paddlepaddle>=2.6
+paddleocr>=2.7

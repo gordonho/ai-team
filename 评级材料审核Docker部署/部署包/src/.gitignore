@@ -1,0 +1,33 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 虚拟环境
+.venv/
+venv/
+env/
+ENV/
+
+# 运行产物：上传的材料、任务缓存、报告、日志
+data/
+runtime/
+samples/*.pdf
+samples/.tmp/
+*.log
+
+# 报告与清单（本地生成）
+审核报告*.html
+整改清单*.xlsx
+result*.json
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 构建
+build/
+dist/
+*.egg-info/

@@ -1,0 +1,83 @@
+# 电子病历评级材料审核 —— 规则阈值与词表
+# 业务人员可直接改这里，无需改代码。改完重启服务生效。
+
+max_pages_per_volume: 600          # 单册页数上限（超页视为不合格）
+min_stat_days: 30                  # 统计类截图最小时间跨度（天）
+fullscreen_w_ratio: 0.75           # 已废弃：占宽小属排版问题（见 C8），不再作为裁剪判据
+max_aspect: 4.0                    # 截图宽高比上限（超过视为条带裁剪，如只截了一行表格）
+min_aspect: 0.33                   # 截图宽高比下限（手机竖屏 9:19.5 约 0.46，不能按 0.5 判裁剪）
+min_image_width_px: 700            # 截图显示宽度下限（96dpi 折算像素）——只管排版占比
+min_image_dpi: 150                 # 截图有效分辨率下限（源像素/显示英寸）——低于此值打印发虚，放大无效
+min_toc_entries: 5                 # 书签数量下限
+max_evidence: 8                    # 每条问题最多保留的证据条数
+
+# —— 截图 OCR ——
+# 判据是「页内大图占页面面积的比例」，不是文字层字数：评审材料普遍有页眉页脚
+# （医院名+材料名+页码，约 120 字），按字数判断会导致整本截图册一页都不识别。
+ocr_area_ratio: 0.25               # 页内最大图面积占比 ≥ 此值 → 该页必须 OCR
+ocr_workers: 4                     # OCR 并发线程数（Windows OCR 为 CPU 绑定，4-6 合适）
+ocr_max_pages: 0                   # 单册 OCR 页数上限，0 = 不限
+
+test_account_words:
+  - test
+  - 测试
+  - 演示
+  - demo
+  - 样例
+  - 试用
+  - 测试患者
+  - 测试科室
+  - 测试医生
+  - 测试账号
+  - admin
+  - 张三
+  - 李四
+  - 王五
+
+env_words:
+  - localhost
+  - 127.0.0.1
+  - http://
+  - https://
+  - C:\Users
+  - 桌面
+  - 任务栏
+  - Chrome
+  - Microsoft Edge
+  - 未命名
+  - 开发者工具
+  - DevTools
+
+hospital_keywords:
+  - 医院
+  - 卫生院
+  - 医疗中心
+  - 医学中心
+  - 保健院
+
+share_departments:
+  - 医务科
+  - 护理部
+  - 病案室
+  - 质控科
+  - 院感科
+  - 门诊部
+  - 信息科
+  - 药学部
+
+closed_loop_words:
+  - 接收
+  - 处置
+  - 通知
+  - 记录
+  - 回签
+  - 追踪
+
+draft_words:
+  - 草稿
+  - 待补充
+  - TODO
+  - 待完善
+  - 样张
+  - 示例数据
+  - 内部审核稿

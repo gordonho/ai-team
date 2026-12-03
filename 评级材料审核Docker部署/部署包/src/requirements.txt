@@ -1,0 +1,11 @@
+# ---- 运行所需（跨平台，不含 OCR） ----
+fastapi>=0.110
+uvicorn>=0.27
+python-multipart>=0.0.9
+pymupdf>=1.24
+pillow>=10.0
+openpyxl>=3.1
+pyyaml>=6.0
+
+# Windows 系统 OCR 依赖见 requirements-ocr-windows.txt（可选）。
+# 不装也能跑：截图页退化为只用 PDF 文字层，报告里会注明 OCR 不可用。

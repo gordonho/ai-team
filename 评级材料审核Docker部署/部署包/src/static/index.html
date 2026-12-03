@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>评级材料 · 自动审核</title>
+<style>
+:root{
+  --bg:#f2f4f8; --panel:#fff; --line:#e3e8ef; --line-2:#eef1f6;
+  --txt:#141a21; --sub:#64707d; --faint:#98a2b3;
+  --blue:#1a4f8a; --blue-2:#2a6aa8; --blue-l:#eaf1f9;
+  --red:#c0392b; --red-l:#fdecea;
+  --amb:#b46700; --amb-l:#fdf4e3;
+  --grn:#0f7a4d; --grn-l:#e9f7f0;
+  --inf:#1e6ec8; --inf-l:#eaf2fb;
+  --vio:#6d4aff; --vio-l:#f1eeff;
+  --r:14px;
+  --sh:0 1px 2px rgba(16,24,40,.04), 0 10px 28px -18px rgba(16,24,40,.28);
+  --sh-h:0 2px 6px rgba(16,24,40,.06), 0 16px 34px -20px rgba(16,24,40,.34);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--txt);
+ font:14px/1.65 "PingFang SC",-apple-system,"Microsoft YaHei","Segoe UI",sans-serif;
+ -webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 20px 56px}
+b,strong{font-weight:600}
+.num,.score b,.count b{font-variant-numeric:tabular-nums}
+
+/* ---------- 顶部 ---------- */
+.hero{position:relative;overflow:hidden;border-radius:18px;padding:26px 28px 24px;
+ background:linear-gradient(135deg,#0f2f52 0%,#1a4f8a 52%,#2a6aa8 100%);
+ color:#fff;box-shadow:0 18px 40px -26px rgba(15,47,82,.85);
+ display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.hero::after{content:"";position:absolute;right:-70px;top:-90px;width:300px;height:300px;
+ border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 68%);pointer-events:none}
+.hero::before{content:"";position:absolute;left:-40px;bottom:-120px;width:240px;height:240px;
+ border-radius:50%;background:radial-gradient(circle,rgba(120,190,255,.20),transparent 70%);pointer-events:none}
+.brand{display:flex;gap:14px;align-items:flex-start;position:relative;z-index:1;
+ flex:1 1 520px;min-width:0}
+.logo{flex:0 0 auto;width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.14);
+ border:1px solid rgba(255,255,255,.26);display:grid;place-items:center;backdrop-filter:blur(2px)}
+.logo svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h1{font-size:22px;font-weight:600;margin:0 0 6px;letter-spacing:.3px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.ver{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.4px;
+ color:#dce9f8;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);
+ border-radius:999px;padding:4px 9px 5px}
+.sub{color:rgba(255,255,255,.74);font-size:12.5px;line-height:1.8;max-width:660px}
+.hero-side{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;position:relative;
+ z-index:1;align-items:center;flex:0 0 auto}
+.badge{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.12);
+ border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:6px 12px;font-size:12px;
+ color:#eaf2fb;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.18)}
+.dot.off{background:#9fb0c4;box-shadow:0 0 0 3px rgba(159,176,196,.18)}
+
+/* ---------- 卡片 ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+ padding:20px 22px;margin-top:16px;box-shadow:var(--sh)}
+.chead{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.step{flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:var(--blue-l);color:var(--blue);
+ font-size:13px;font-weight:600;display:grid;place-items:center}
+.card h2{font-size:15px;font-weight:600;margin:0}
+.chead .tail{margin-left:auto;font-size:12px;color:var(--faint)}
+.card .hint{color:var(--sub);font-size:12px;margin:0 0 14px 36px}
+
+/* ---------- 上传区 ---------- */
+#drop{position:relative;border:2px dashed #cfd8e3;border-radius:12px;padding:26px 18px;
+ text-align:center;cursor:pointer;transition:.18s ease;background:#fafcfe}
+#drop:hover,#drop.on{border-color:var(--blue-2);background:var(--blue-l);transform:translateY(-1px);
+ box-shadow:0 10px 24px -18px rgba(26,79,138,.55)}
+#drop:focus-visible{outline:3px solid rgba(42,106,168,.28);outline-offset:2px}
+#drop .ic{width:44px;height:44px;margin:0 auto 10px;border-radius:50%;background:#fff;
+ border:1px solid #dbe6f2;display:grid;place-items:center;box-shadow:0 4px 12px -8px rgba(26,79,138,.5)}
+#drop .ic svg{width:21px;height:21px;stroke:var(--blue);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#drop b{display:block;font-weight:500;margin-bottom:3px;font-size:13.5px}
+#drop span{color:var(--sub);font-size:12px}
+
+.files{margin-top:12px;display:flex;flex-direction:column;gap:7px}
+.file{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f8fafc;
+ border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:13px}
+.file .fn{display:flex;align-items:center;gap:8px;min-width:0}
+.file .fn span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfchip{flex:0 0 auto;font:600 9px/1 ui-monospace,monospace;color:#b42318;background:#fee4e2;
+ border-radius:4px;padding:3px 4px;letter-spacing:.4px}
+.file .k{color:var(--sub);font-size:12px;margin-right:4px}
+.file button{border:0;background:none;color:var(--faint);cursor:pointer;font-size:16px;line-height:1;
+ padding:2px 6px;border-radius:6px;transition:.15s}
+.file button:hover{background:#eef2f7;color:var(--red)}
+
+/* ---------- 选项 ---------- */
+.opt{display:flex;gap:16px;align-items:center;margin-top:16px;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+.opt label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.opt select{font-size:13px;padding:4px 7px;border:1px solid var(--line);border-radius:7px;
+ background:#fff;color:var(--txt);cursor:pointer}
+.opt select:focus{outline:2px solid var(--blue-l);border-color:var(--blue-2)}
+.opt input[type=checkbox]{accent-color:var(--blue)}
+.link{color:var(--blue);font-size:12px;text-decoration:none;border-bottom:1px dashed rgba(26,79,138,.35)}
+.link:hover{border-bottom-style:solid}
+.fbtn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.fbtn .chip{font-size:12px;color:var(--blue);background:#fff;border:1px solid #c9d8e8;
+ border-radius:6px;padding:3px 9px}
+.fbtn:hover .chip{background:var(--blue-l);border-color:#a9c3de}
+.fbtn .fname{font-size:11.5px;color:var(--faint);max-width:150px;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- 按钮 ---------- */
+.row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;align-items:center}
+button.primary{background:linear-gradient(180deg,#2a6aa8,#1a4f8a);color:#fff;border:0;border-radius:9px;
+ padding:11px 26px;font-size:14px;cursor:pointer;font-weight:500;letter-spacing:.3px;
+ box-shadow:0 8px 18px -12px rgba(26,79,138,.9);transition:.18s}
+button.primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 12px 22px -12px rgba(26,79,138,.95)}
+button.primary:disabled{background:#c3cddb;box-shadow:none;cursor:not-allowed}
+button.ghost{background:#fff;color:var(--blue);border:1px solid #c9d8e8;border-radius:9px;
+ padding:10px 18px;font-size:13px;cursor:pointer;transition:.18s}
+button.ghost:hover{background:var(--blue-l);border-color:#a9c3de}
+button.ghost:disabled{color:var(--faint);border-color:var(--line);cursor:not-allowed;background:#fff}
+
+.bar{height:8px;background:#e8ecf1;border-radius:99px;overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;width:0;border-radius:99px;
+ background:linear-gradient(90deg,#2a6aa8,#4b8fd0);transition:width .35s ease}
+#status{font-size:12px;color:var(--sub);margin-top:9px;min-height:18px}
+
+/* ---------- 结果 ---------- */
+.scorewrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:6px}
+.ring{--p:0;--pc:var(--blue);width:128px;height:128px;border-radius:50%;flex:0 0 auto;
+ background:conic-gradient(var(--pc) calc(var(--p)*1%), #e8ecf1 0);
+ display:grid;place-items:center;transition:background .5s ease}
+.ring-in{width:104px;height:104px;border-radius:50%;background:#fff;display:grid;place-items:center;
+ box-shadow:inset 0 0 0 1px var(--line-2)}
+.score{display:flex;align-items:flex-end;gap:5px}
+.score b{font-size:34px;line-height:1;font-weight:600}
+.score em{font-style:normal;color:var(--sub);font-size:12px;padding-bottom:4px}
+.scorecol{display:flex;flex-direction:column;gap:8px}
+.grade{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12px;
+ background:var(--blue-l);color:var(--blue);font-weight:500}
+.tag-warn{background:#fef3c7;color:#92400e}
+#scopeHint{color:var(--faint);font-size:12px;margin-top:8px}
+
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin-top:18px}
+.count{border:1px solid var(--line);border-top:3px solid #dbe3ec;border-radius:10px;
+ padding:11px 13px;background:#fbfcfe;transition:.18s}
+.count:hover{box-shadow:0 8px 18px -16px rgba(16,24,40,.5);transform:translateY(-1px)}
+.count b{display:block;font-size:22px;font-weight:600;line-height:1.3}
+.count span{font-size:12px;color:var(--sub)}
+.count.k-b{border-top-color:#e2564a}.count.k-b b{color:var(--red)}
+.count.k-w{border-top-color:#e0a43a}.count.k-w b{color:var(--amb)}
+.count.k-i{border-top-color:#5b9bd5}.count.k-i b{color:var(--inf)}
+.count.k-p{border-top-color:#c3ccd8}
+.count.k-o{border-top-color:#8fbfa8}
+.count.k-a{border-top-color:#9c8cf5}.count.k-a b{color:var(--vio)}
+
+.dl{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)}
+.dl a{display:inline-flex;align-items:center;gap:7px;text-decoration:none;font-size:13px;color:var(--blue);
+ border:1px solid #c9d8e8;border-radius:9px;padding:9px 16px;background:#fff;transition:.18s}
+.dl a:hover{background:var(--blue-l);border-color:#a9c3de;transform:translateY(-1px)}
+.dl a svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- 问题清单 ---------- */
+.finding{border:1px solid var(--line);border-left:3px solid #cbd5e1;border-radius:10px;
+ margin-bottom:10px;overflow:hidden;background:#fff;transition:.18s}
+.finding:hover{box-shadow:var(--sh-h)}
+.fhead{display:flex;gap:9px;align-items:flex-start;padding:13px 15px;cursor:pointer}
+.fhead:hover{background:#fafbfd}
+.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:2px 7px;border-radius:6px;
+ flex:0 0 auto;margin-top:1px;font-weight:600;letter-spacing:.2px}
+.sev{font-size:11px;padding:2px 7px;border-radius:6px;flex:0 0 auto;margin-top:1px;font-weight:500}
+.ftitle{font-weight:500;flex:1;min-width:200px;line-height:1.6}
+.fmsg{color:var(--sub);font-size:12.5px;margin-top:4px;font-weight:400}
+.caret{flex:0 0 auto;color:var(--faint);font-size:11px;margin-top:4px;transition:.2s}
+.finding.open .caret{transform:rotate(90deg)}
+.fbody{display:none;padding:0 15px 15px;border-top:1px solid var(--line-2)}
+.fbody.open{display:block}
+.adv{background:#f7f9fc;border-left:3px solid var(--blue-2);padding:10px 13px;margin:13px 0;
+ font-size:13px;border-radius:0 7px 7px 0;color:#33404f}
+.evs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}
+.ev{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.ev .m{padding:7px 10px;font-size:11px;color:var(--sub);border-bottom:1px solid var(--line-2);
+ background:#fbfcfd;display:flex;gap:6px;align-items:center}
+.ev .m i{width:4px;height:4px;border-radius:50%;background:#c3ccd8;flex:0 0 auto}
+.ev img{display:block;width:100%;height:auto;background:#f8fafc}
+.ev .s{padding:7px 10px;font-family:ui-monospace,monospace;font-size:11px;color:#4b5563;
+ border-top:1px solid var(--line-2);word-break:break-all;line-height:1.6}
+.muted{color:var(--faint);font-size:12px}
+
+/* ---------- 页脚 ---------- */
+footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);color:var(--faint);
+ font-size:12px;line-height:1.85;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+footer .l{max-width:760px}
+footer .r{display:flex;align-items:center;gap:8px;white-space:nowrap;font-family:ui-monospace,monospace;font-size:11px}
+footer .r .pill{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 9px;color:var(--sub)}
+
+/* ---------- AI 设置面板 ---------- */
+#aipanel{margin-top:12px;padding:14px 16px;background:#f8fafc;border:1px solid var(--line);border-radius:11px}
+#aipanel .note{font-size:12px;color:var(--sub);line-height:1.9}
+#aipanel .note b{color:#33404f}
+#aipanel input{width:auto;padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:12px;
+ background:#fff;color:var(--txt)}
+#aipanel input:focus{outline:2px solid var(--blue-l);border-color:var(--blue-2)}
+#aipanel code{background:#eef2f7;border-radius:4px;padding:1px 5px;font-size:11px}
+
+.hide{display:none}
+@media (max-width:760px){
+  .wrap{padding:16px 12px 40px}
+  .hero{padding:20px 18px;border-radius:15px}
+  h1{font-size:19px}
+  .card{padding:16px 15px}
+  .card .hint{margin-left:0}
+  .counts{grid-template-columns:repeat(2,1fr)}
+  .scorewrap{gap:14px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M9 3h6a1 1 0 0 1 1 1v1h1a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h1V4a1 1 0 0 1 1-1z"/><path d="M9 12.5l2 2 4-4.5"/></svg>
+    </div>
+    <div>
+      <h1>评级材料 · 自动审核 <span class="ver" id="ver">v1.1.0</span></h1>
+      <div class="sub">支持《智慧医疗分级评价方法及标准（2025版）》《电子病历系统应用水平分级评价标准（试行）》与《医院智慧服务分级评估标准体系（试行）》——逐条核查分册组织、三段式结构、截图合规、编号一致性与流程闭环</div>
+    </div>
+  </div>
+  <div class="hero-side">
+    <div class="badge"><span id="ocrdot" class="dot off"></span><span id="ocrtext">检测 OCR 引擎…</span></div>
+    <div class="badge"><span id="aidot" class="dot off"></span><span id="aitext">检测本地模型…</span></div>
+  </div>
+</header>
+
+<div class="card" id="uploadcard">
+  <div class="chead"><span class="step">1</span><h2>上传材料</h2><span class="tail">PDF · 单册 ≤ 600 页</span></div>
+  <div class="hint">支持一次上传三个分册（基本项 / 选择项 / 数据质量），也可只传其中一册先体检</div>
+  <div id="drop" role="button" tabindex="0">
+    <div class="ic" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 16V5"/><path d="M8 9l4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+    </div>
+    <b>把 PDF 拖到这里，或点击选择文件</b>
+    <span>可多选；截图里的日期、单号、病案号也会逐页识别</span>
+  </div>
+  <input type="file" id="fi" accept="application/pdf" multiple class="hide">
+  <div class="files" id="files"></div>
+  <div class="opt">
+    <label>目标级别
+      <select id="level">
+        <option value="3">3 级</option>
+        <option value="4" selected>4 级</option>
+        <option value="5">5 级</option>
+        <option value="6">6 级</option>
+        <option value="7">7 级</option>
+        <option value="8">8 级</option>
+      </select>
+    </label>
+    <label>评价标准
+      <select id="standard">
+        <option value="2025" selected>2025 版（智慧医疗分级评价）</option>
+        <option value="4s">智慧服务分级评估（试行，1-5 级）</option>
+        <option value="2018">2018 试行版（电子病历分级评价）</option>
+      </select>
+    </label>
+    <label>评级口径
+      <select id="scope">
+        <option value="auto" selected>自动（按提交分册判断）</option>
+        <option value="both">全量（基本项+选择项）</option>
+        <option value="option">仅选择项</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="useocr" checked> 启用 OCR（图像型截图必开）</label>
+    <label><input type="checkbox" id="useai" checked> 启用本地大模型语义审核</label>
+    <a href="#" id="aitoggle" class="link">模型 / OCR 设置</a>
+    <label class="fbtn" for="lib">自定义条款表 <span class="chip">选择文件</span><span class="fname" id="libname">未选择</span></label>
+    <input type="file" id="lib" accept=".xlsx,.csv,.txt,.pdf" class="hide">
+    <a href="/api/clause-lib" class="link">内置条款库（2018 试行 39 项）</a>
+  </div>
+  <div id="aipanel" class="hide">
+    <div class="note">
+      AI 只做规则判不了的语义题（说明是否切题、是否纸质搬家、功能点是否真覆盖、危急值闭环），
+      <b>结论不计入评分</b>，作为整改线索供人工复核。模型不通时自动跳过，不影响规则层结论。
+    </div>
+    <div style="display:flex;gap:10px;margin-top:11px;flex-wrap:wrap;align-items:center;font-size:12px">
+      <label>接口 <input id="aibase" style="width:200px" placeholder="http://host/v1"></label>
+      <label>模型 <input id="aimodel" style="width:150px" placeholder="deepseek-v41"></label>
+      <label>密钥 <input id="aikey" type="password" style="width:130px" placeholder="不填则沿用已保存"></label>
+      <button class="ghost" id="aisave" style="font-size:12px;padding:5px 12px">保存</button>
+      <button class="ghost" id="aiprobe" style="font-size:12px;padding:5px 12px">检测连接</button>
+      <span id="aistatus" style="color:var(--sub)"></span>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:13px;padding-top:12px;border-top:1px dashed var(--line);flex-wrap:wrap;align-items:center;font-size:12px">
+      <label>OCR 引擎
+        <select id="ocrback" style="padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:12px;background:#fff">
+          <option value="auto">自动选择</option>
+          <option value="windows">本机 Windows OCR（系统自带）</option>
+          <option value="paddle">本机 PaddleOCR</option>
+          <option value="remote">远程 PaddleOCR-VL（GPUStack）</option>
+          <option value="mineru">远程 MinerU（文档解析）</option>
+          <option value="none">关闭 OCR（只读文字层）</option>
+        </select>
+      </label>
+      <button class="ghost" id="ocrsave" style="font-size:12px;padding:5px 12px">保存并测试</button>
+      <span id="ocrstatus" style="color:var(--sub)"></span>
+    </div>
+    <div style="font-size:11px;color:var(--faint);margin-top:8px">
+      远程 PaddleOCR-VL 复用上面的接口与密钥，识别更准但更慢（小图 1 秒内，大截图 10—20 秒）；
+      MinerU 走独立文档解析服务（默认 <code>192.168.180.31:8000</code>），表格能还原成行，
+      但 CPU 上单页 5—30 秒；提示词、地址、档位、超时在 <code>rules/ocr.yaml</code>。切换即时生效，不用重启。
+    </div>
+    <div style="font-size:11px;color:var(--faint);margin-top:9px">
+      高级配置（禁用某条规则、并发、条款名映射）在 <code>rules/ai.yaml</code>
+    </div>
+  </div>
+  <div class="row">
+    <button class="primary" id="go" disabled>开始审核</button>
+    <button class="ghost" id="demo">用示例材料试跑</button>
+  </div>
+  <div class="bar hide" id="barwrap"><i id="bar"></i></div>
+  <div id="status"></div>
+</div>
+
+<div class="card hide" id="resultcard">
+  <div class="chead"><span class="step">2</span><h2>审核结论</h2><span class="tail" id="elapsed"></span></div>
+  <div class="scorewrap">
+    <div class="ring" id="ring">
+      <div class="ring-in">
+        <div class="score"><b id="score">–</b><em>/ 100</em></div>
+      </div>
+    </div>
+    <div class="scorecol">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="grade" id="grade"></span>
+        <span class="grade tag-warn" id="scopeTag"></span>
+      </div>
+      <div id="scopeHint"></div>
+    </div>
+  </div>
+  <div class="counts">
+    <div class="count k-b"><b id="c1">0</b><span>必改项</span></div>
+    <div class="count k-w"><b id="c2">0</b><span>高风险</span></div>
+    <div class="count k-i"><b id="c3">0</b><span>提示</span></div>
+    <div class="count k-p"><b id="cp">0</b><span>材料总页数</span></div>
+    <div class="count k-o"><b id="co">0</b><span>OCR 识别页（含叠加）</span></div>
+    <div class="count k-a"><b id="cai">0</b><span>AI 语义提示</span></div>
+  </div>
+  <div class="dl" id="dl"></div>
+</div>
+
+<div class="card hide" id="listcard">
+  <div class="chead"><span class="step">3</span><h2>问题清单</h2><span class="tail" id="listcount"></span></div>
+  <div class="hint">点开每一条可看到证据定位：直接框到原文与截图中的具体位置</div>
+  <div id="list"></div>
+</div>
+
+<footer>
+  <div class="l">
+    自动结论仅覆盖可判定项（材料组织、截图合规、编号一致性、闭环完整性）；
+    “真电子非纸质搬家”“说明是否切题”等需专家语义判断的内容不在自动结论内。
+    材料的真实性与合规性最终由医院负责，提交前请组织交叉审核。
+  </div>
+  <div class="r"><span class="pill" id="verfoot">v1.1.0</span><span>单机版 · 本地推理</span></div>
+</footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let picked = [], jobId = null, timer = null;
+
+// ---- OCR 引擎状态 / 切换 ----
+function paintOcr(d) {
+  const ok = d && d.available;
+  $('#ocrdot').className = 'dot' + (ok ? '' : ' off');
+  $('#ocrtext').textContent = ok ? ('OCR 就绪 · ' + d.backend) : 'OCR 不可用（仅文本层）';
+  $('#ocrtext').title = ok ? (d.detail || '') : (d.reason || d.last_error || '');
+}
+fetch('/api/health').then(r => r.json()).then(d => {
+  if (d.version) {
+    $('#ver').textContent = 'v' + d.version;
+    $('#verfoot').textContent = 'v' + d.version;
+  }
+  paintOcr(d.ocr || {});
+}).catch(() => {});
+
+fetch('/api/ocr/config').then(r => r.json()).then(c => {
+  if (c.backend) $('#ocrback').value = c.backend;
+  // 不可用的后端在下拉里标注出来，避免选了个没装/连不上的
+  (c.options || []).forEach(o => {
+    const opt = document.querySelector('#ocrback option[value="' + o.id + '"]');
+    if (opt && !o.available) opt.textContent = opt.textContent.replace(/（.*?）$/, '') + '（不可用：' + (o.detail || '') + '）';
+  });
+}).catch(() => {});
+
+$('#ocrsave').addEventListener('click', () => {
+  const backend = $('#ocrback').value;
+  $('#ocrstatus').textContent = '切换中…';
+  fetch('/api/ocr/config', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ backend }) })
+    .then(r => r.json())
+    .then(d => {
+      paintOcr(d.status || {});
+      $('#ocrstatus').textContent = '已切到 ' + (d.status && d.status.backend) + '，测试中…';
+      return fetch('/api/ocr/ping');
+    })
+    .then(r => r.json())
+    .then(t => {
+      $('#ocrstatus').textContent = t.ok
+        ? ('可用 · ' + t.backend + ' · ' + t.ms + 'ms · ' + t.lines + ' 行')
+        : ('不可用：' + (t.detail || '未知原因'));
+      $('#ocrstatus').title = t.text || '';
+    })
+    .catch(e => { $('#ocrstatus').textContent = '切换失败：' + (e.message || e); });
+});
+
+// ---- AI 模型状态 ----
+function setAiBadge(ok, text, title) {
+  $('#aidot').className = 'dot' + (ok ? '' : ' off');
+  $('#aitext').textContent = text;
+  $('#aitext').title = title || '';
+}
+let aiProbeSeq = 0;
+function probeAi(retryLeft) {
+  const seq = ++aiProbeSeq;
+  const left = (retryLeft === undefined) ? 3 : retryLeft;
+  setAiBadge(false, left === 3 ? '检测本地模型…' : ('重试中（剩 ' + left + ' 次）…'));
+  $('#aistatus').textContent = left === 3 ? '检测中…' : '重试中…';
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 45000);   // 探活不能无限等
+  return fetch('/api/ai/ping', { signal: ctl.signal }).then(r => r.json()).then(d => {
+    clearTimeout(timer);
+    if (seq !== aiProbeSeq) return d;                   // 已有更新的探测，丢弃旧结果
+    if (d.ok) {
+      if (d.soft) {
+        setAiBadge(true, 'AI 就绪（繁忙） · ' + d.model, d.detail);
+        $('#aistatus').textContent = '可用 · ' + d.model + ' · ' + (d.detail || '');
+      } else {
+        setAiBadge(true, 'AI 就绪 · ' + d.model, '延迟 ' + d.latency_ms + 'ms');
+        $('#aistatus').textContent = '可用 · ' + d.model + ' · ' + d.latency_ms + 'ms';
+      }
+    } else {
+      setAiBadge(false, '模型不可用（将跳过 AI）', d.detail);
+      $('#aistatus').textContent = d.detail || '不可用';
+    }
+    return d;
+  }).catch(e => {
+    clearTimeout(timer);
+    if (seq !== aiProbeSeq) return;
+    const why = (e && e.name === 'AbortError') ? '探测超时（45s）' : String((e && e.message) || e);
+    if (left > 1) {                                     // 断网/服务刚起：自动退避重试
+      $('#aistatus').textContent = why + '，' + (left - 1) + ' 秒后重试…';
+      setTimeout(() => { if (seq === aiProbeSeq) probeAi(left - 1); }, left === 3 ? 3000 : 6000);
+      return;
+    }
+    setAiBadge(false, '模型检测失败', why);
+    $('#aistatus').textContent = why;
+  });
+}
+fetch('/api/ai/config').then(r => r.json()).then(c => {
+  if (c.base_url) $('#aibase').value = c.base_url;
+  if (c.model) $('#aimodel').value = c.model;
+}).catch(() => {});
+// 进页面就探一次，避免徽标一直停在「检测中」
+probeAi();
+
+$('#aitoggle').addEventListener('click', e => {
+  e.preventDefault();
+  const p = $('#aipanel');
+  p.classList.toggle('hide');
+  if (!p.classList.contains('hide')) probeAi();
+});
+$('#aiprobe').addEventListener('click', () => probeAi());
+$('#aisave').addEventListener('click', () => {
+  const body = { base_url: $('#aibase').value.trim(), model: $('#aimodel').value.trim() };
+  const k = $('#aikey').value.trim();
+  if (k) body.api_key = k;
+  $('#aistatus').textContent = '保存中…';
+  fetch('/api/ai/config', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body) })
+    .then(r => r.json())
+    .then(() => { $('#aikey').value = ''; $('#aistatus').textContent = '已保存'; probeAi(); })
+    .catch(e => { $('#aistatus').textContent = '保存失败：' + e.message; });
+});
+
+const drop = $('#drop'), fi = $('#fi');
+drop.onclick = () => fi.click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fi.click(); } };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('on'); };
+drop.ondragleave = () => drop.classList.remove('on');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); add([...e.dataTransfer.files]); };
+fi.onchange = () => { add([...fi.files]); fi.value = ''; };
+$('#lib').onchange = () => {
+  const f = $('#lib').files[0];
+  $('#libname').textContent = f ? f.name : '未选择';
+  $('#libname').title = f ? f.name : '';
+};
+
+function add(list) {
+  for (const f of list) {
+    if (!/\.pdf$/i.test(f.name)) continue;
+    if (picked.some(p => p.name === f.name && p.size === f.size)) continue;
+    picked.push(f);
+  }
+  render();
+}
+function render() {
+  const box = $('#files');
+  box.innerHTML = '';
+  picked.forEach((f, i) => {
+    const d = document.createElement('div');
+    d.className = 'file';
+    d.innerHTML = `<span class="fn"><span class="pdfchip">PDF</span><span>${esc(f.name)}</span></span>
+      <span><span class="k">${(f.size/1048576).toFixed(1)} MB</span>
+      <button data-i="${i}" title="移除">×</button></span>`;
+    box.appendChild(d);
+  });
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    picked.splice(+b.dataset.i, 1); render();
+  });
+  $('#go').disabled = picked.length === 0;
+}
+
+$('#go').onclick = () => start(false);
+$('#demo').onclick = () => start(true);
+
+// 评价标准切换时目标级别范围不同：智慧服务只评 0—5 级，电子病历 0—8 级。
+// 不切换会把选中的「7 级」带给智慧服务，算出一条根本不存在的等级要求。
+const LEVEL_SET = { '2025': [3, 4, 5, 6, 7, 8], '2018': [3, 4, 5, 6, 7, 8], '4s': [1, 2, 3, 4, 5] };
+function syncLevels() {
+  const ls = LEVEL_SET[$('#standard').value] || LEVEL_SET['2025'];
+  const cur = $('#level').value;
+  $('#level').innerHTML = ls.map(v => `<option value="${v}">${v} 级</option>`).join('');
+  $('#level').value = ls.map(String).includes(cur) ? cur : String(ls.includes(4) ? 4 : ls[0]);
+}
+$('#standard').onchange = syncLevels;
+syncLevels();
+
+async function start(useDemo) {
+  $('#go').disabled = true; $('#demo').disabled = true;
+  $('#barwrap').classList.remove('hide');
+  setProgress(4, '上传中…');
+  const fd = new FormData();
+  if (useDemo) {
+    fd.append('demo', '1');
+  } else {
+    picked.forEach(f => fd.append('files', f));
+    const lib = $('#lib').files[0];
+    if (lib) fd.append('clause_lib', lib);
+  }
+  fd.append('use_ocr', $('#useocr').checked ? 'true' : 'false');
+  fd.append('use_ai', $('#useai').checked ? 'true' : 'false');
+  fd.append('level', $('#level').value);
+  fd.append('standard', $('#standard').value);
+  fd.append('scope', $('#scope').value);
+  try {
+    const r = await fetch('/api/audit' + (useDemo ? '/demo' : ''), { method: 'POST', body: fd });
+    if (!r.ok) throw new Error(await r.text());
+    const j = await r.json();
+    jobId = j.job_id;
+    poll();
+  } catch (e) {
+    setProgress(0, '提交失败：' + e.message);
+    $('#go').disabled = false; $('#demo').disabled = false;
+  }
+}
+
+function setProgress(p, msg) {
+  $('#bar').style.width = Math.max(0, Math.min(100, p)) + '%';
+  $('#status').textContent = msg;
+}
+
+function poll() {
+  clearTimeout(timer);
+  fetch('/api/job/' + jobId).then(r => r.json()).then(j => {
+    if (j.status === 'failed') {
+      setProgress(0, '审核失败：' + (j.error || ''));
+      $('#go').disabled = false; $('#demo').disabled = false;
+      return;
+    }
+    const p = j.progress || {};
+    if (j.status === 'done') {
+      setProgress(100, '完成，用时 ' + ((j.result.elapsed_ms || 0) / 1000).toFixed(1) + ' 秒');
+      $('#go').disabled = false; $('#demo').disabled = false;
+      show(j.result);
+      return;
+    }
+    let pct = 8;
+    if (p.stage === '解析材料' || p.stage === 'OCR 识别截图') pct = 8 + 70 * ((p.done || 0) / Math.max(1, p.total || 1));
+    else if (p.stage === '规则判定') pct = 78;
+    else if (p.stage === '生成证据标注') pct = 92;
+    setProgress(pct, (p.stage || '处理中') + (p.msg ? ' · ' + p.msg : ''));
+    timer = setTimeout(poll, 700);
+  }).catch(() => timer = setTimeout(poll, 1200));
+}
+
+const SEV = {
+  blocker: ['必改', 'var(--red)', 'var(--red-l)', 'var(--red)'],
+  warn: ['高风险', 'var(--amb)', 'var(--amb-l)', 'var(--amb)'],
+  info: ['提示', 'var(--inf)', 'var(--inf-l)', 'var(--inf)']
+};
+
+function show(res) {
+  const s = res.summary;
+  const col = s.score >= 90 ? 'var(--grn)' : s.score >= 60 ? 'var(--amb)' : 'var(--red)';
+  $('#score').textContent = s.score;
+  $('#score').style.color = col;
+  const ring = $('#ring');
+  ring.style.setProperty('--p', Math.max(0, Math.min(100, s.score)));
+  ring.style.setProperty('--pc', col);
+  $('#grade').textContent = s.grade;
+  const sc = (res.stats && res.stats.scope) || 'both';
+  $('#scopeTag').textContent = '口径：' + ((res.stats && res.stats.scope_label) || (sc === 'option' ? '仅选择项' : '全量'));
+  $('#scopeHint').textContent = (res.stats && res.stats.scope_reason) || '';
+  $('#elapsed').textContent = '用时 ' + ((res.elapsed_ms || 0) / 1000).toFixed(1) + ' 秒';
+  $('#c1').textContent = s.blocker; $('#c2').textContent = s.warn; $('#c3').textContent = s.info;
+  $('#cp').textContent = (res.stats && res.stats.total_pages) || 0;
+  $('#co').textContent = (res.stats && res.stats.ocr_pages) || 0;
+  const ai = (res.stats && res.stats.ai) || {};
+  const aiN = res.findings.filter(f => f.source === 'ai').length;
+  $('#cai').textContent = aiN;
+  $('#cai').parentElement.querySelector('span').textContent =
+    aiN && ai.enabled ? 'AI 语义提示（不计分）' : 'AI（未启用）';
+  $('#resultcard').classList.remove('hide');
+
+  const annot = (res.stats && res.stats.annot) || {};
+  const box = $('#list');
+  box.innerHTML = '';
+  res.findings.forEach((f, idx) => {
+    const [label, c, bg, bar] = SEV[f.severity] || SEV.info;
+    const el = document.createElement('div');
+    el.className = 'finding' + (idx === 0 ? ' open' : '');
+    el.style.borderLeftColor = bar;
+    const evs = (f.evidence || []).map(e => {
+      const key = e.doc + '|' + e.page;
+      const img = annot[key] ? `<img src="/api/annot/${jobId}/${annot[key]}" loading="lazy">` : '';
+      return `<div class="ev"><div class="m"><i></i>${esc(e.doc)} · 第 ${e.page} 页${e.note ? ' · ' + esc(e.note) : ''}</div>
+        ${img}${e.snippet ? `<div class="s">${esc(e.snippet)}</div>` : ''}</div>`;
+    }).join('');
+    el.innerHTML = `<div class="fhead">
+        <span class="code" style="background:${bg};color:${c}">${f.code}</span>
+        <span class="sev" style="background:${bg};color:${c}">${label}</span>
+        <div class="ftitle">${md(f.title)}<div class="fmsg">${md(f.message)}</div></div>
+        <span class="caret">▶</span>
+      </div>
+      <div class="fbody${idx === 0 ? ' open' : ''}">
+        ${f.advice ? `<div class="adv"><b>整改建议：</b>${md(f.advice)}</div>` : ''}
+        ${evs ? `<div class="evs">${evs}</div>` : '<div class="muted">该项为整体性判断，无单页证据。</div>'}
+      </div>`;
+    el.querySelector('.fhead').onclick = () => {
+      el.querySelector('.fbody').classList.toggle('open');
+      el.classList.toggle('open');
+    };
+    box.appendChild(el);
+  });
+  $('#listcount').textContent = res.findings.length + ' 条';
+  const dl = $('#dl');
+  dl.innerHTML = `<a href="/api/report/${jobId}" target="_blank">
+      <svg viewBox="0 0 24 24"><path d="M6 2h7l5 5v15H6z"/><path d="M13 2v5h5"/><path d="M9 13h6M9 17h6"/></svg>
+      查看完整报告（可打印）</a>
+    <a href="/api/xlsx/${jobId}">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
+      下载整改清单 Excel</a>`;
+  $('#listcard').classList.remove('hide');
+  $('#listcard').classList.toggle('hide', res.findings.length === 0);
+  $('#resultcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// 规则层的 message 里用 ** 标关键词，直接转义会把星号显示出来
+function md(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+</script>
+</body>
+</html>

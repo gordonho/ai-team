@@ -1,0 +1,47 @@
+services:
+  ratingdoc-audit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ratingdoc-audit:1.2.0-ocr-ai
+    container_name: ratingdoc-audit
+    restart: unless-stopped
+    ports:
+      # 只绑本机；要给别人用请套反向代理加认证，不要直接改成 0.0.0.0
+      - "127.0.0.1:8765:8765"
+    environment:
+      # ---- OCR ----
+      ZSAUDIT_OCR_BACKEND: "paddle"
+      ZSAUDIT_PADDLE_LANG: "ch"
+      ZSAUDIT_PADDLE_MODEL_DIR: "/opt/ppocr-models"
+      PADDLE_PDX_CACHE_HOME: "/opt/paddlex-cache"
+      ZSAUDIT_PADDLE_TIMEOUT: "300"
+      # ---- Host 校验（应用层 TrustedHost）----
+      ZSAUDIT_ALLOWED_HOSTS: "127.0.0.1,localhost,::1,[::1],*"
+      # ---- 上传限制 ----
+      ZSAUDIT_MAX_UPLOAD_MB: "300"
+      ZSAUDIT_MAX_FILES: "40"
+      # ---- ARM64 兼容：官方 aarch64 paddle wheel 在 PaddleX 管线里 SIGSEGV，
+      #      用项目内置的等价实现（同一份模型，单线程原始 predictor）----
+      ZSAUDIT_PADDLE_ARM_COMPAT: "1"
+      # ---- AI 语义层（OpenAI 兼容）----
+      # 留空则在页面「模型/OCR 设置」里填；建议用 .env 注入真实密钥
+      AUDIT_LLM_ENABLED: "${AUDIT_LLM_ENABLED:-1}"
+      AUDIT_LLM_BASE_URL: "${AUDIT_LLM_BASE_URL:-}"
+      AUDIT_LLM_API_KEY: "${AUDIT_LLM_API_KEY:-}"
+      AUDIT_LLM_MODEL: "${AUDIT_LLM_MODEL:-}"
+    volumes:
+      - ./data:/app/data
+      # 可选：把模型目录只读挂进来，镜像重建不必重新下载
+      # - ./models:/opt/ppocr-models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8765/api/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

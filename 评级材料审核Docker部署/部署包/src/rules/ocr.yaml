@@ -1,0 +1,17 @@
+backend: auto
+remote:
+  base_url: ''
+  api_key: ''
+  model: PaddleOCR-VL-0.9B
+  timeout: 180
+  max_tokens: 2048
+  max_side: 2200
+  prompt: 'OCR:'
+mineru:
+  base_url: ''          # 自建 MinerU 服务地址，留空可用环境变量 ZSAUDIT_MINERU_URL 覆盖
+  api_key: ''
+  tier: basic           # flash（最快、丢表格）/ basic（默认）/ standard（表格最准但 CPU 很慢）
+  ocr_mode: ocr         # auto / txt / ocr；截图页必须用 ocr
+  timeout: 180
+  max_side: 2200
+  concurrency: 2        # 同时提交给 MinerU 的任务数，别超过服务端 max_concurrent_jobs

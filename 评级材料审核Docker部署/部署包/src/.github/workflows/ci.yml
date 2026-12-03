@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff
+
+      - name: Static checks (syntax + undefined names)
+        run: |
+          python -m compileall -q core tools samples tests app.py cli.py
+          ruff check --select E9,F63,F7,F82 --output-format=concise core tools samples tests app.py cli.py
+
+      - name: Smoke test (rule layer, no OCR / no AI)
+        run: python tests/smoke_test.py
+
+      # 最小反例：4S 应用范围佐证、2025 测试账号痕迹各一条，锁住历史误判
+      - name: Regression — minimum counter-examples
+        run: python tests/test_min_cases.py
+
+      # OCR 适配层：用假模块验证 3.x / 2.x 结果解析与后端选择（CI 不装 paddle）
+      - name: Regression — OCR backends
+        run: python tests/test_ocr_backends.py
+
+      # 条款单元切分：说明 / 图片标题 / 截图 OCR 必须分区，防止拿图注判「说明敷衍」
+      - name: Regression — unit segments (note vs caption vs OCR)
+        run: python tests/test_unit_split.py
+
+      # 截图清晰度：显示占比小 vs 源分辨率不足，必须分开判定
+      - name: Regression — screenshot sharpness (display size vs source dpi)
+        run: python tests/test_resolution.py
+
+      # 接口加固：上传文件名不得逃出 uploads，Host 限本机
+      - name: Regression — upload path & host header hardening
+        run: python tests/test_hardening.py
+
+      # 截图完整性：手机竖屏 / 一页拼多张不得判成「局部裁剪」
+      - name: Regression — screenshot completeness (portrait vs strip vs stitched)
+        run: python tests/test_fullscreen.py
+
+      # 截图 OCR：一页多图全识，识别不足才放大重试
+      - name: Regression — multi-image OCR & adaptive upscale
+        run: python tests/test_ocr_multi.py
+
+      # 患者姓名脱敏：完整姓名必须报，打码写法（张*/张**/张某某）与 OCR 残字不得报
+      - name: Regression — patient name masking
+        run: python tests/test_patient_name.py
+
+      # AI 探活分层 + 抖动放宽熔断（避免「配置正确却显示不可用」）
+      - name: Regression — LLM probe / breaker
+        run: python tests/test_llm_ping.py
+
+      # 远程 PaddleOCR-VL：标记解析/重复折叠/配置切换（不依赖内网服务）
+      - name: Regression — remote OCR backend
+        run: python tests/test_ocr_remote.py
+
+      # MinerU 文档解析后端：表格 HTML 还原/坐标换算/配置切换（不依赖内网服务）
+      - name: Regression — MinerU OCR backend
+        run: python tests/test_ocr_mineru.py
