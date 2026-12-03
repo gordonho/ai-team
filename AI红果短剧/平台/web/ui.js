@@ -101,6 +101,9 @@
   /* ---------------- prompt ---------------- */
   function promptBox(msg, opts) {
     opts = opts || {};
+    // 有 contextLabel 时多给一个可编辑的「背景」输入框：
+    // AI 会把它作为上下文，用户可以删改，清空则完全不用背景。
+    const hasCtx = opts.contextLabel !== undefined || opts.contextValue !== undefined;
     return new Promise((resolve) => {
       const ov = document.createElement("div");
       ov.className = "confirm-ov";
@@ -112,6 +115,11 @@
             .replace(/\n/g, "<br>")}</div>
           <textarea class="confirm-input" rows="3" placeholder="${
             escAttr(opts.placeholder || "")}">${escAttr(opts.value || "")}</textarea>
+          ${hasCtx ? `<div class="confirm-msg confirm-ctx-label">${
+            escAttr(opts.contextLabel || "AI 会参考的背景（可直接修改，清空则不用）")}</div>
+          <textarea class="confirm-input confirm-context" rows="6" placeholder="${
+            escAttr(opts.contextPlaceholder || "")}">${
+            escAttr(opts.contextValue || "")}</textarea>` : ""}
           <div class="confirm-foot">
             <button class="btn ghost" data-x="0">取消</button>
             <button class="btn primary" data-x="1">${opts.okText || "确定"}</button>
@@ -119,6 +127,10 @@
         </div>`;
       document.body.appendChild(ov);
       const ta = ov.querySelector(".confirm-input");
+      const ctxTa = ov.querySelector(".confirm-context");
+      const val = () => hasCtx
+        ? { value: ta.value, context: ctxTa ? ctxTa.value : "" }
+        : ta.value;
       const done = (v) => {
         ov.classList.remove("on");
         setTimeout(() => ov.remove(), 200);
@@ -127,12 +139,12 @@
       };
       const onKey = (e) => {
         if (e.key === "Escape") done(null);
-        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) done(ta.value);
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) done(val());
       };
       document.addEventListener("keydown", onKey);
       ov.addEventListener("click", (e) => {
         const b = e.target.closest("[data-x]");
-        if (b) return done(b.dataset.x === "1" ? ta.value : null);
+        if (b) return done(b.dataset.x === "1" ? val() : null);
         if (e.target === ov) done(null);
       });
       requestAnimationFrame(() => {

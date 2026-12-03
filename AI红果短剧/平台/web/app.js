@@ -75,6 +75,17 @@ function aiLabel(el) {
 }
 function aiExtra(el) {
   const ex = {};
+  // 弹窗（新建项目/新建剧集）里只取弹窗自己的字段：
+  // 之前会顺手读到背景页面的 edSyn/edTitle/pjTitle，把当前项目的
+  // 梗概、标题、剧名塞进新项目请求，AI 生成的内容全跑偏。
+  const modal = el.closest("#modalBody");
+  if (modal) {
+    const st = modal.querySelector("#wzStory");
+    if (st && st !== el) ex.story = st.value;
+    const exr = modal.querySelector("#wzExtra");
+    if (exr && exr !== el) ex.extra = exr.value;
+    return ex;
+  }
   const card = el.closest(".scard");
   if (card) {
     const t = card.querySelector('[data-se="text"]');
@@ -84,27 +95,93 @@ function aiExtra(el) {
     if (c) ex.character = c.value;
     if (m) ex.emotion = m.value;
   }
-  const syn = $("#edSyn"); if (syn && syn !== el) ex.synopsis = syn.value;
-  const story = $("#wzStory"); if (story && story !== el) ex.story = story.value;
-  const pjStory = $("#pjStory"); if (pjStory && pjStory !== el) ex.story = pjStory.value;
-  const pjTitle = $("#pjTitle"); if (pjTitle && pjTitle !== el) ex.series = pjTitle.value;
+  // 只取**当前视图**里的字段：页签切走后 DOM 还在，之前会把上一部剧
+  // 残留在 v-work 里的梗概/标题当成当前项目上下文带进请求。
+  const view = el.closest(".view");
+  const own = (n) => n && (!view || n.closest(".view") === view) ? n : null;
+  const syn = own($("#edSyn")); if (syn && syn !== el) ex.synopsis = syn.value;
+  const et = own($("#edTitle")); if (et && et !== el) ex.title = et.value;
+  const eh = own($("#edHook")); if (eh && eh !== el) ex.hook = eh.value;
+  const story = own($("#wzStory")); if (story && story !== el) ex.story = story.value;
+  const pjStory = own($("#pjStory")); if (pjStory && pjStory !== el) ex.story = pjStory.value;
+  const pjTitle = own($("#pjTitle")); if (pjTitle && pjTitle !== el) ex.series = pjTitle.value;
+  if (card) {
+    const pr = card.querySelector('[data-se="prompt"]');
+    if (pr && pr !== el) ex.shot_prompt = pr.value;
+  }
   return ex;
 }
 async function aiFill(el, btn) {
   const kind = aiKind(el);
-  UI.busy(btn, true);
+  const label = aiLabel(el) || "这段内容";
+  // 新建项目向导里还不能带旧项目背景：此时项目还没建出来，
+  // 拿「上次打开的项目」当上下文会让 AI 写出跟新项目无关的剧名/剧情。
+  const wizard = el.closest("#modalBody") && el.id && /^wz/.test(el.id);
+  // 项目概览页只有项目、没有具体集：不要带上一次打开的集，
+  // 否则后端会去读「当前项目/旧集号」这份并不存在的文件。
+  const projView = !!el.closest("#v-project");
+  const scopeEp = (wizard || projView) ? "" : (S.cur.episode || "");
+  // 先取一份默认背景，展示在提示词下方：用户能看见、能删改，
+  // 清空则完全不使用背景。之前背景是暗中拼进去的，用户看不到。
+  let ctxText = "";
+  try {
+    const c = await post("/api/ai/context", {
+      kind, label, current: el.value || "",
+      extra: aiExtra(el),
+      project: wizard ? "" : (S.cur.project || ""),
+      episode: wizard ? "" : scopeEp,
+    });
+    if (c && c.ok) ctxText = c.text || "";
+  } catch (e) { /* 取不到背景就空着，不影响生成 */ }
+  const asked = await UI.promptBox(
+    "想让 AI 怎么写？留空就按下面的背景自动写；改背景或清空都可以。",
+    { title: "AI 生成 · " + label, okText: "生成",
+      placeholder: "例如：突出保单被改的反转，台词更狠一点", value: "",
+      contextLabel: "AI 会参考的背景（可修改；清空 = 不带任何上下文）",
+      contextPlaceholder: "留空则完全不用背景",
+      contextValue: ctxText });
+  if (asked === null) return;
+  const req = typeof asked === "string" ? asked : (asked.value || "");
+  const ctx = typeof asked === "string" ? ctxText : (asked.context || "");
   const old = btn.textContent;
+  UI.busy(btn, true);
   btn.textContent = "生成中…";
   try {
-    const r = await post("/api/ai/fill", {
-      kind, label: aiLabel(el), current: el.value || "", extra: aiExtra(el),
-    });
+    // 新建剧集弹窗：必须按「插入位置/前后集」生成，
+    // 不能走通用接口拿第一集当背景（那会写出一段跟新集无关的剧情）。
+    const modeEl = $("#neMode");
+    if (modeEl && (el.id === "neTitle" || el.id === "neStory")) {
+      const mode = modeEl.value || "append";
+      const after = mode === "insert" ? ($("#neAfter") && $("#neAfter").value) : "";
+      if (mode === "insert" && !after) {
+        toast("先选择插在哪一集之后", "warn");
+        return;
+      }
+      const r = await post("/api/episode/preview",
+        { mode, after, instruction: req });
+      if (!r.ok) { toast("AI 生成失败：" + (r.error || ""), "err", 8000); return; }
+      if ($("#neTitle")) $("#neTitle").value = r.title || $("#neTitle").value;
+      if ($("#neStory")) $("#neStory").value = r.synopsis || $("#neStory").value;
+      // 已经生成过一次：创建时直接带上钩子，不再重复调用 AI
+      S._nePreview = { hook_3s: r.hook_3s || "", cliffhanger: r.cliffhanger || "" };
+      const box = $("#neAi"); if (box) box.checked = false;
+      toast(`已按前后剧情生成：${r.title || "新剧集"}（创建时会带上本集剧情）`,
+        "ok", 6000);
+      return;
+    }
+    const body = {
+      kind, label, current: el.value || "", extra: aiExtra(el),
+      instruction: req, context: ctx,
+    };
+    if (wizard) { body.project = ""; body.episode = ""; }
+    else if (projView) { body.episode = ""; }
+    const r = await post("/api/ai/fill", body);
     if (!r.ok) { toast("AI 生成失败：" + (r.error || ""), "err", 8000); return; }
     el.value = r.text;
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.focus();
     try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
-    toast("AI 已填入，可再点一次换个版本", "ok");
+    toast("AI 已按项目背景填入，可继续修改或再生成", "ok");
   } catch (e) {
     toast("AI 生成失败：" + String(e), "err");
   } finally {
@@ -117,7 +194,7 @@ function aiSkip(el) {
   if (["number", "file", "checkbox", "radio", "search", "password", "hidden",
        "color", "range", "date", "time"].includes(t)) return true;
   if (el.readOnly || el.disabled || el.dataset.ai === "off") return true;
-  if (el.closest(".top, .sidebar, #navg, #wfParams")) return true;
+  if (el.closest(".top, .sidebar, #navg, #wfParams, .confirm-box")) return true;
   if (el.placeholder && /搜索/.test(el.placeholder)) return true;
   return false;
 }
@@ -129,7 +206,7 @@ function decorateAI(root) {
     btn.type = "button";
     btn.className = "ai-btn";
     btn.textContent = "✦ AI";
-    btn.title = "让 AI 生成内容并填入（只填不保存）";
+    btn.title = "让 AI 结合当前项目生成（可输入提示词；只填不保存）";
     btn.onclick = (e) => {
       e.preventDefault(); e.stopPropagation(); aiFill(el, btn);
     };
@@ -583,24 +660,51 @@ async function openEpisode(project, episode) {
   await loadPage(S.page);
 }
 
-/* ================= 全流程步骤条 ================= */
+/* ================= 制作流程（按页签分组的 8 个阶段） =================
+ * 后端的 11 个「执行步骤」是流水线的原子动作，页签是人的工作区。
+ * 专业做法是流程条只展示阶段、执行动作放回各页面，避免两套清单打架。
+ */
 let FLOW = [];
+const FLOW_PHASES = [
+  { name: "剧本", page: "script", stages: ["大纲"] },
+  { name: "分镜", page: "storyboard", stages: ["拆镜头"] },
+  { name: "角色美术", page: "cast", stages: ["角色"] },
+  { name: "出图", page: "assets", stages: ["资产", "首帧"] },
+  { name: "配音", page: "voice", stages: ["配音", "音轨母版"] },
+  { name: "成片", page: "film", stages: ["渲染", "拼接"] },
+  { name: "验收", page: "acceptance", stages: ["验收"] },
+  { name: "发布", page: "delivery", stages: ["交付"] },
+];
+function markFlowActive() {
+  $$("#flowSteps .flow-phase").forEach((b) =>
+    b.classList.toggle("active", b.dataset.page === S.page));
+}
 async function loadFlow() {
   const d = await api("/api/stages");
   FLOW = d.status || [];
   const doneCount = FLOW.filter((x) => x.done).length;
-  const next = FLOW.find((x) => !x.done);
-  $("#flowSteps").innerHTML = FLOW.map((x) => {
-    const isNext = next && x.stage === next.stage;
-    // title 里带上「这一步在做什么」，鼠标悬停就能看到。
-    const tip = (x.help ? x.help + "\n" : "") +
-                (x.evidence ? "当前：" + x.evidence : "还没做") +
-                (x.heavy ? "\n注意：这步会占用显卡，比较慢" : "");
-    return `<button class="flow-step ${x.done ? "done" : ""} ${isNext ? "next" : ""} ${x.heavy ? "heavy" : ""}"
-      data-stage="${esc(x.stage)}" title="${esc(tip)}">${x.done ? "✓ " : ""}${esc(x.stage)}${
-      x.heavy ? '<i class="fs-gpu">GPU</i>' : ""}</button>`;
+  const nextStage = (FLOW.find((x) => !x.done) || {}).stage;
+  $("#flowSteps").innerHTML = FLOW_PHASES.map((ph) => {
+    const items = ph.stages.map((s) => FLOW.find((x) => x.stage === s))
+      .filter(Boolean);
+    const done = items.filter((x) => x.done).length;
+    const total = items.length;
+    const allDone = total > 0 && done === total;
+    const isNext = items.some((x) => x.stage === nextStage);
+    // 悬停能看到这个阶段底下具体哪几步、各自做到什么程度
+    const tip = ph.name + "\n" + items.map((x) =>
+      `${x.done ? "✓" : "○"} ${x.stage}：${x.evidence || (x.done ? "已完成" : "还没做")}` +
+      (x.help ? "\n   " + x.help : "")
+    ).join("\n") + "\n\n点这里跳到对应页签；具体执行用页内按钮或「跑下一步」。";
+    return `<button class="flow-phase ${allDone ? "done" : ""} ${
+      isNext && !allDone ? "next" : ""}" data-page="${esc(ph.page)}" title="${esc(tip)}">
+      <span class="fp-name">${esc(ph.name)}</span>
+      <span class="fp-sub">${esc(ph.stages.join(" · "))} · ${done}/${total}</span>
+    </button>`;
   }).join("") + `<span class="stat">${doneCount}/${FLOW.length}</span>`;
-  $$(".flow-step").forEach((b) => b.onclick = () => runStage(b.dataset.stage, "confirm", null, b));
+  $$("#flowSteps .flow-phase").forEach((b) =>
+    b.onclick = () => loadPage(b.dataset.page));
+  markFlowActive();
 }
 async function runFlowNext() {
   const next = FLOW.find((x) => !x.done);
@@ -656,19 +760,18 @@ async function loadOverview() {
 /* ================= 参数表单 ================= */
 const FORMS = {
   script: {
-    fields: [
-      { k: "episodes", label: "规划总集数", type: "number", value: 10,
-        hint: "整部剧打算做几集（只影响大纲的分集）" },
-    ],
+    // 总集数是「项目」级设定，在项目概览页统一改；
+    // 放在每一集的剧本页会让人以为这一集要单独改集数。
+    fields: [],
     btns: [
-      { stage: "快速开始", label: "① 一键生成大纲+分镜+角色", primary: true,
+      { stage: "快速开始", label: "① 一键生成初稿（大纲+本集分镜+角色）", primary: true,
         tip: "不费显卡，1–3 分钟出初稿" },
-      { stage: "大纲", label: "② 只生成大纲", map: { episodes: "episodes" } },
+      { stage: "大纲", label: "② 只生成整部剧大纲" },
       { stage: "拆镜头", label: "③ 只拆分镜" },
       { stage: "角色", label: "④ 只生成角色卡" },
     ],
-    note: "第一次做就从「①」开始。它会用你的故事梗概生成大纲、分镜和角色；" +
-          "生成不满意就改梗概再点一次。这几步都不占用显卡。",
+    note: "第一次做就从「①」开始。集数取项目设定里的总集数，" +
+          "要改总集数请回项目概览页；这几步都不占用显卡。",
   },
   storyboard: {
     fields: [],
@@ -916,7 +1019,7 @@ function setGlobalNav(g) {
 function showGlobal(g) {
   setGlobalNav(g);
   if (g === "projects") { $("#crumb").textContent = "全部项目"; showView("v-projects"); loadProjects(); return; }
-  if (g === "jobs") { showView("v-jobs"); return loadJobs(); }
+  if (g === "jobs") { showView("v-jobs"); return loadJobsTab(); }
   if (g === "comfy") { showView("v-comfy"); return loadComfy(); }
   if (g === "trash") { showView("v-trash"); return loadTrash(); }
 }
@@ -924,7 +1027,12 @@ $("#navg").addEventListener("click", (e) => {
   const b = e.target.closest(".ng"); if (!b) return;
   showGlobal(b.dataset.g);
 });
-$("#jobsScope").onchange = loadJobs;
+$("#jobsScope").onchange = loadJobsTab;
+$("#jobsTabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".sn"); if (!b) return;
+  S.jobsTab = b.dataset.j;
+  loadJobsTab();
+});
 $("#btnTrashReload").onclick = loadTrash;
 $("#btnEpProjJobs").onclick = () => { $("#jobsScope").value = "project"; showGlobal("jobs"); };
 $("#btnEpProjWf").onclick = () => showGlobal("comfy");
@@ -954,6 +1062,7 @@ async function loadPage(p) {
   S.page = p;
   $$(".n1").forEach((b) => b.classList.toggle("active", b.dataset.p === p));
   $$(".page").forEach((s) => s.classList.toggle("active", s.id === "p-" + p));
+  markFlowActive();
   renderHint(p);
   if (p === "script") return loadScript();
   if (p === "storyboard") return loadStoryboard();
@@ -1563,6 +1672,73 @@ async function loadValidation() {
 }
 
 /* ================= 全局视图：任务中心 ================= */
+function loadJobsTab() {
+  const tab = S.jobsTab || "jobs";
+  $$("#jobsTabs .sn").forEach((b) => b.classList.toggle("active", b.dataset.j === tab));
+  const jp = $("#jobsPanel"), cp = $("#callsPanel"), cn = $("#callsNote");
+  if (jp) jp.hidden = tab !== "jobs";
+  if (cp) cp.hidden = tab !== "calls";
+  if (cn) cn.hidden = tab !== "calls";
+  return tab === "calls" ? loadCalls() : loadJobs();
+}
+
+const CALL_KIND = { image: "图片", audio: "音频", video: "视频", comfy: "ComfyUI" };
+const CALL_KIND_CLS = { image: "ok", audio: "ok", video: "", comfy: "" };
+
+async function loadCalls() {
+  const scope = ($("#jobsScope") && $("#jobsScope").value) || "all";
+  const scTxt = scope === "episode" ? `当前剧集 ${S.cur.project || "?"}/${S.cur.episode || "?"}`
+    : scope === "project" ? `当前项目 ${S.cur.project || "未选"}`
+    : "全部项目";
+  if (scope !== "all" && !S.cur.project) {
+    $("#jobsStat").textContent = scTxt;
+    $("#callsBody").innerHTML = `<div class="empty">还没选项目。先在左侧项目树里选一部剧，或把范围切回「全部项目」。</div>`;
+    return;
+  }
+  const d = await api("/api/calls?limit=200&scope=" + encodeURIComponent(scope));
+  const calls = d.calls || [];
+  const running = calls.filter((c) => c.status === "running").length;
+  $("#jobsStat").textContent = `${scTxt} · ${calls.length} 条生成调用 · ${running} 个进行中`;
+  if (d.error) { $("#callsBody").innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
+  $("#callsBody").innerHTML = tbl([
+    { h: "时间", f: (r) => esc(r.created_at || "—"), cls: "mono" },
+    { h: "类型", f: (r) => `<span class="badge ${CALL_KIND_CLS[r.kind] || ""}">${esc(CALL_KIND[r.kind] || r.kind || "—")}</span>` },
+    { h: "项目", f: (r) => esc(r.project_title || r.project_name || "—") },
+    { h: "集", f: (r) => esc(r.episode_code || "—") },
+    { h: "操作", f: (r) => esc(r.operation || "—") },
+    { h: "镜头", f: (r) => esc(r.shot_ref || "—") },
+    { h: "状态", f: (r) => `<span class="badge ${r.status === "succeeded" ? "ok" : (r.status === "failed" ? "bad" : "")}">${esc(r.status || "—")}</span>` },
+    { h: "耗时", f: (r) => (r.duration_ms != null ? (r.duration_ms / 1000).toFixed(1) + "s" : "—") },
+    { h: "外部任务号", f: (r) => esc(r.external_job_id || "—"), cls: "mono" },
+    { h: "操作", f: (r) => `<button class="btn ghost sm" data-call-detail="${r.id}">详情</button>` },
+  ], calls, "还没有生成调用记录（跑一次出图/配音/渲染就会出现）");
+  $$("#callsBody [data-call-detail]").forEach((b) => b.onclick = () => showCallDetail(Number(b.dataset.callDetail)));
+}
+
+async function showCallDetail(id) {
+  const d = await api(`/api/calls/${id}`);
+  if (d.error) { toast(d.error, "err"); return; }
+  const c = d.call || {};
+  const pretty = (v) => {
+    if (v == null || v === "") return "—";
+    try { return JSON.stringify(typeof v === "string" ? JSON.parse(v) : v, null, 1); }
+    catch (e) { return String(v); }
+  };
+  openDrawer(`调用 #${c.id} · ${c.operation || ""}`);
+  $("#drawerLog").textContent = [
+    `时间：${c.created_at || "—"} → ${c.finished_at || "—"}（${c.duration_ms != null ? c.duration_ms + "ms" : "—"}）`,
+    `类型：${CALL_KIND[c.kind] || c.kind || "—"} · 引擎：${c.provider || "—"} · 操作：${c.operation || "—"}`,
+    `项目/集：${c.project_id ?? "—"} / ${c.episode_id ?? "—"} · 任务：${c.job_id ?? "—"} · 镜头：${c.shot_ref || "—"}`,
+    `状态：${c.status || "—"}${c.error ? " · 错误：" + c.error : ""}`,
+    `外部任务号：${c.external_job_id || "—"}`,
+    `产物路径：${c.output_path || "—"}`,
+    "", "params:", pretty(c.params_json),
+    "", "prompt:", c.prompt || "—",
+    "", "request:", pretty(c.request_json),
+    "", "response:", pretty(c.response_json),
+  ].join("\n");
+}
+
 async function loadJobs() {
   // 任务页是全局的；范围可收窄到当前项目 / 当前剧集。
   const scope = ($("#jobsScope") && $("#jobsScope").value) || "all";
@@ -1884,6 +2060,7 @@ async function openModal(mode) {
     $("#modalBack").hidden = true;
     $("#modalOk").textContent = "创建";
     $("#modalBox").classList.remove("modal-wide");
+    S._nePreview = null;
     const eps = (S.proj && S.proj.episodes) || [];
     $("#modalBody").innerHTML = `
       <div class="note">在项目 <b>${esc(S.cur.project || "")}</b> 下新增一集（继承该项目的规格）</div>
@@ -2089,15 +2266,18 @@ async function submitModal() {
     return;
   }
   const code = $("#neCode").value.trim();
+  const pv = S._nePreview || {};
   $("#modalStat").textContent = ai ? "AI 正在按前后剧情写本集（约 10–30 秒）…" : "创建中…";
   const r = await post("/api/project/new", {
     kind: "episode",
     name: code, title: $("#neTitle").value.trim(),
     story: $("#neStory").value, project: S.cur.project,
     mode, after, ai,
+    hook_3s: pv.hook_3s || "", cliffhanger: pv.cliffhanger || "",
   });
   if (r.ok) {
     $("#modal").hidden = true;
+    S._nePreview = null;
     const got = (r.result && r.result.episode) || code || "新剧集";
     toast(ai && r.result && r.result.title
       ? `已创建 ${got}《${r.result.title}》，剧情可再手动改`
@@ -2310,7 +2490,7 @@ $("#btnExport").onclick = async (e) => {
   }
 };
 $("#btnValidationReload").onclick = loadValidation;
-$("#btnJobsReload").onclick = loadJobs;
+$("#btnJobsReload").onclick = loadJobsTab;
 setInterval(() => {
   $("#clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
 }, 1000);

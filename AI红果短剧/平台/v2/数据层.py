@@ -264,6 +264,36 @@ def set_episode_stage(eid, stage, status=None):
     return execute("UPDATE episodes SET stage=%s WHERE id=%s", (stage, eid))
 
 
+def upsert_episode_file(pid, ep_no, episode_json_path, **kw):
+    """按 episode_json_path 优先定位集，避免同项目里 ep_no 撞车互相覆盖。
+
+    episode.json 的 ep_no 是「剧集序号」，**文件路径才是这一集的唯一键**：
+    历史数据里存在同项目两集 ep_no 相同的情况（如某项目里有一集代号
+    等于项目名、ep_no=2，与真正的 EP02 冲突）。只按 (project_id, ep_no)
+    upsert 会把别人那一行改掉，正文/镜头就会在两集之间来回覆盖。
+    """
+    ex = query_one("SELECT id FROM episodes WHERE project_id=%s"
+                   " AND episode_json_path=%s ORDER BY id DESC LIMIT 1",
+                   (pid, episode_json_path))
+    if ex:
+        execute("UPDATE episodes SET ep_no=%s, code=%s, title=%s, status=%s,"
+                " stage=%s, shot_table=%s, frames_total=%s, segments_total=%s,"
+                " audio_master=%s, duration_sec=%s WHERE id=%s",
+                (ep_no, kw.get("code", ""), kw.get("title", ""),
+                 kw.get("status", "draft"), kw.get("stage", "script"),
+                 kw.get("shot_table"), kw.get("frames_total", 0),
+                 kw.get("segments_total", 0), kw.get("audio_master"),
+                 kw.get("duration_sec"), ex["id"]))
+        return ex["id"]
+    row = query_one("SELECT id FROM episodes WHERE project_id=%s AND ep_no=%s",
+                    (pid, ep_no))
+    if row:
+        m = query_one("SELECT MAX(ep_no) AS m FROM episodes WHERE project_id=%s",
+                      (pid,))
+        ep_no = int((m or {}).get("m") or 0) + 1
+    return upsert_episode(pid, ep_no, episode_json_path, **kw)
+
+
 # ---------- 业务：用户 ----------
 
 def ensure_user(name, role="editor", agent_kind=None, api_token=None):
@@ -482,3 +512,159 @@ def list_activity(project_id=None, limit=100):
         return query("SELECT * FROM activity_log WHERE project_id=%s"
                      " ORDER BY id DESC LIMIT %s", (project_id, limit))
     return query("SELECT * FROM activity_log ORDER BY id DESC LIMIT %s", (limit,))
+
+
+# ---------- 业务：正文归档（003） ----------
+# episode.json 是流水线工作副本，这里是权威归档。doc_json 存整份正文快照，
+# doc_md5 用来跳过没变过的集，避免每 5 秒把全部镜头重写一遍。
+
+def get_episode_document(episode_id):
+    return query_one("SELECT * FROM episode_documents WHERE episode_id=%s", (episode_id,))
+
+
+def upsert_episode_document(episode_id, project_id, code, doc_md5, doc_json):
+    execute("INSERT INTO episode_documents (episode_id, project_id, code, doc_md5,"
+            " doc_json) VALUES (%s,%s,%s,%s,%s)"
+            " ON DUPLICATE KEY UPDATE project_id=VALUES(project_id),"
+            " code=VALUES(code), doc_md5=VALUES(doc_md5), doc_json=VALUES(doc_json)",
+            (episode_id, project_id, code, doc_md5, doc_json))
+    return 1
+
+
+def upsert_project_document(project_id, doc_md5, doc_json):
+    execute("INSERT INTO project_documents (project_id, doc_md5, doc_json)"
+            " VALUES (%s,%s,%s)"
+            " ON DUPLICATE KEY UPDATE doc_md5=VALUES(doc_md5),"
+            " doc_json=VALUES(doc_json)",
+            (project_id, doc_md5, doc_json))
+    return 1
+
+
+def replace_shots(episode_id, rows):
+    """整集镜头重建：先删后插。rows 是 dict 列表，字段对应 shots 表。"""
+    execute("DELETE FROM shots WHERE episode_id=%s", (episode_id,))
+    seq = []
+    for r in rows:
+        seq.append((
+            episode_id, r.get("shot_key") or "", int(r.get("seq") or 0),
+            r.get("scene_id"), r.get("shot_type"), r.get("duration_sec"),
+            r.get("text"), r.get("prompt"), r.get("character_id"),
+            r.get("emotion"),
+            json.dumps(r.get("video") or {}, ensure_ascii=False),
+            json.dumps(r.get("voice") or {}, ensure_ascii=False),
+            json.dumps(r.get("still") or {}, ensure_ascii=False),
+            json.dumps(r.get("meta") or {}, ensure_ascii=False)))
+    if not seq:
+        return 0
+    return execute_many(
+        "INSERT INTO shots (episode_id, shot_key, seq, scene_id, shot_type,"
+        " duration_sec, text, prompt, character_id, emotion, video_json,"
+        " voice_json, still_json, meta_json)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
+        " ON DUPLICATE KEY UPDATE seq=VALUES(seq), scene_id=VALUES(scene_id),"
+        " shot_type=VALUES(shot_type), duration_sec=VALUES(duration_sec),"
+        " text=VALUES(text), prompt=VALUES(prompt),"
+        " character_id=VALUES(character_id), emotion=VALUES(emotion),"
+        " video_json=VALUES(video_json), voice_json=VALUES(voice_json),"
+        " still_json=VALUES(still_json), meta_json=VALUES(meta_json)", seq)
+
+
+def upsert_character(project_id, name, episode_id=None, role=None, appearance=None,
+                     personality=None, voice_id=None, meta=None):
+    execute("INSERT INTO characters (project_id, episode_id, name, role, appearance,"
+            " personality, voice_id, meta_json) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)"
+            " ON DUPLICATE KEY UPDATE episode_id=VALUES(episode_id),"
+            " role=VALUES(role), appearance=VALUES(appearance),"
+            " personality=VALUES(personality), voice_id=VALUES(voice_id),"
+            " meta_json=VALUES(meta_json)",
+            (project_id, episode_id, name, role, appearance, personality, voice_id,
+             json.dumps(meta or {}, ensure_ascii=False)))
+    return 1
+
+
+def upsert_scene(project_id, name, description=None, meta=None):
+    execute("INSERT INTO scenes (project_id, name, description, meta_json)"
+            " VALUES (%s,%s,%s,%s)"
+            " ON DUPLICATE KEY UPDATE description=VALUES(description),"
+            " meta_json=VALUES(meta_json)",
+            (project_id, name, description,
+             json.dumps(meta or {}, ensure_ascii=False)))
+    return 1
+
+
+# ---------- 业务：生成调用审计（003） ----------
+# 每一次 t2v 静帧 / TTS / a2v / ComfyUI 提交都 start + finish 一对。
+# 参数、prompt、请求体、外部 job id、产物路径、耗时、错误全部留痕，
+# 任务页的「生成调用」页签直接读这张表。
+
+def start_generation_call(kind, provider, operation, project_id=None,
+                          episode_id=None, job_id=None, stage=None,
+                          shot_ref=None, params=None, prompt="", request=None):
+    execute("INSERT INTO generation_calls (project_id, episode_id, job_id, stage,"
+            " kind, provider, operation, shot_ref, params_json, prompt,"
+            " request_json, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'running')",
+            (project_id, episode_id, job_id, stage, kind, provider, operation,
+             shot_ref, json.dumps(params or {}, ensure_ascii=False), prompt or "",
+             json.dumps(request or {}, ensure_ascii=False)))
+    # LAST_INSERT_ID 是连接级的；cursor() 用线程本地连接，取到的就是这一行
+    row = query_one("SELECT LAST_INSERT_ID() AS id")
+    return row["id"] if row else None
+
+
+def finish_generation_call(call_id, status, output_path=None, error=None,
+                           response=None, external_job_id=None,
+                           duration_ms=None):
+    if not call_id:
+        return 0
+    return execute("UPDATE generation_calls SET status=%s, output_path=%s, error=%s,"
+                   " response_json=%s, external_job_id=%s, duration_ms=%s,"
+                   " finished_at=NOW() WHERE id=%s",
+                   (status, output_path, (error or None),
+                    json.dumps(response or {}, ensure_ascii=False, default=str),
+                    external_job_id, int(duration_ms) if duration_ms is not None else None,
+                    call_id))
+
+
+def list_generation_calls(project_id=None, episode_id=None, kind=None, limit=200):
+    """生成调用列表。带出项目名/剧名/集号，任务页不用再查一次。"""
+    where, args = [], []
+    if episode_id:
+        where.append("g.episode_id=%s")
+        args.append(episode_id)
+    elif project_id:
+        where.append("g.project_id=%s")
+        args.append(project_id)
+    if kind:
+        where.append("g.kind=%s")
+        args.append(kind)
+    sql = ("SELECT g.id, g.project_id, g.episode_id, g.job_id, g.stage, g.kind,"
+           " g.provider, g.operation, g.shot_ref, g.external_job_id,"
+           " g.output_path, g.status, g.error, g.duration_ms,"
+           " g.created_at, g.finished_at,"
+           " p.name AS project_name, p.title AS project_title,"
+           " e.code AS episode_code, e.title AS episode_title"
+           " FROM generation_calls g"
+           " LEFT JOIN projects p ON p.id=g.project_id"
+           " LEFT JOIN episodes e ON e.id=g.episode_id")
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY g.id DESC LIMIT %s"
+    args.append(limit)
+    return query(sql, tuple(args))
+
+
+def get_generation_call(call_id):
+    return query_one("SELECT * FROM generation_calls WHERE id=%s", (call_id,))
+
+
+def count_rows(tables=None):
+    """各表行数，给 /api/db/status 用。表不存在就跳过。"""
+    out = {}
+    for t in (tables or ["projects", "episodes", "jobs", "job_events", "assets",
+                         "render_jobs", "deliveries", "acceptance_results",
+                         "episode_documents", "project_documents", "shots",
+                         "characters", "scenes", "generation_calls"]):
+        row = query_one("SELECT COUNT(*) AS n FROM `%s`" % t)
+        if row is not None:
+            out[t] = int(row["n"])
+    return out

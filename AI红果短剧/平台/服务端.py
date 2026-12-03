@@ -586,6 +586,13 @@ _spec3 = importlib.util.spec_from_file_location("platform_llm", PLATFORM / "v2" 
 LLM = importlib.util.module_from_spec(_spec3)
 _spec3.loader.exec_module(LLM)
 
+# 数据同步：episode.json → MySQL 归档（003 表）
+_spec_sync = importlib.util.spec_from_file_location(
+    "platform_sync", PLATFORM / "v2" / "数据同步.py")
+SYNC = importlib.util.module_from_spec(_spec_sync)
+_spec_sync.loader.exec_module(SYNC)
+SCHEMA_003 = PLATFORM / "v2" / "schema" / "003_data.sql"
+
 
 # ---------------- 数据层 ----------------
 
@@ -2467,6 +2474,11 @@ def start_stage(project, ep_code, stage, params):
 
     def worker():
         rc = 0
+        # 流水线在子进程里跑，靠这个环境变量把任务 id 带进去，
+        # 让 generation_calls 能挂到任务中心的那一条任务上。
+        old_job_env = os.environ.get("PLATFORM_JOB_ID")
+        if job_id:
+            os.environ["PLATFORM_JOB_ID"] = str(job_id)
         try:
             _action_log(f"→ {stage}  {project}/{ep_code}")
             if params:
@@ -2485,6 +2497,11 @@ def start_stage(project, ep_code, stage, params):
                     break
             _action_log(f"✗ {type(e).__name__}: {e}{where}", "error")
         finally:
+            if job_id:
+                if old_job_env is None:
+                    os.environ.pop("PLATFORM_JOB_ID", None)
+                else:
+                    os.environ["PLATFORM_JOB_ID"] = old_job_env
             with ACTION_LOCK:
                 ACTION_STATE["running"] = False
                 ACTION_STATE["rc"] = rc
@@ -2767,7 +2784,8 @@ def run_stage(project, ep_code, stage, params=None):
 
 
 def new_project(name, title, story, episodes=30, project=None, genre=None,
-                target_seconds=None, mode="append", after=None, use_ai=False):
+                target_seconds=None, mode="append", after=None, use_ai=False,
+                hook_3s=None, cliffhanger=None):
     """新建项目（或往已有项目里加一集）。
 
     新建项目时，第一集一律叫 **EP01**，项目代号才是目录名。
@@ -2779,7 +2797,8 @@ def new_project(name, title, story, episodes=30, project=None, genre=None,
     if project and project != code:
         # 在已有项目下新建一集：复用 spec，只写本集的 episode.json
         return _new_episode(pl, project, code, title, story,
-                            mode=mode, after=after, use_ai=use_ai)
+                            mode=mode, after=after, use_ai=use_ai,
+                            hook_3s=hook_3s, cliffhanger=cliffhanger)
     if not code:
         raise ValueError("项目名不能为空")
     # 新建项目 → 建它的 EP01
@@ -2857,7 +2876,7 @@ def _ep_brief(proj, code):
     return f"{code}《{ee.get('title') or ''}》：{syn[:160]}"
 
 
-def ai_preview_episode(proj, mode="append", after=None):
+def ai_preview_episode(proj, mode="append", after=None, instruction=""):
     """按前后剧情生成一集新剧情的标题/梗概/钩子（只返回文本，不建集）。
 
     插入时必须同时看「前一集」和「后一集」：只顺着前文写，新集会把
@@ -2894,13 +2913,15 @@ def ai_preview_episode(proj, mode="append", after=None):
 - 有本集自己的小冲突和一个小反转，结尾留钩子
 - 梗概 80–150 字，讲故事口吻，不要分镜术语
 
+{("用户本次要求（优先级最高）：" + instruction.strip()[:400]) if instruction.strip() else ""}
+
 只输出 JSON：
 {{"title": "本集标题（8–14 个汉字）",
   "synopsis": "本集梗概",
   "hook_3s": "开头 3 秒钩子（25 字内）",
   "cliffhanger": "结尾悬念（30 字内）"}}"""
     r = pl.LLM.chat_json(prompt, system=pl.LLM.SYS_SCRIPT,
-                         temperature=0.85, max_tokens=1200)
+                         temperature=0.8, max_tokens=1200)
     if not r.get("ok"):
         raise RuntimeError("AI 生成新剧集失败：" + str(r.get("error")))
     p = r.get("parsed") or {}
@@ -2972,7 +2993,7 @@ def _sync_total_episodes(proj, total):
 
 
 def _new_episode(pl, project, code, title, story, mode="append", after=None,
-                 use_ai=False):
+                 use_ai=False, hook_3s=None, cliffhanger=None):
     """在已有项目下加一集：继承项目的 spec，写自己的 episode.json。
 
     mode=insert 时按「after 集 + 字母后缀」生成代号（EP02A），
@@ -2998,8 +3019,8 @@ def _new_episode(pl, project, code, title, story, mode="append", after=None,
         raise ValueError(f"剧集代号 {code} 已存在")
     base_code = after if mode == "insert" else src[-1]["code"]
     ep_no = _next_ep_no(project, src)
-    extra = {"hook_3s": (gen or {}).get("hook_3s"),
-             "cliffhanger": (gen or {}).get("cliffhanger")}
+    extra = {"hook_3s": (gen or {}).get("hook_3s") or hook_3s or "",
+             "cliffhanger": (gen or {}).get("cliffhanger") or cliffhanger or ""}
     r = _create_episode_files(pl, project, code, title or code, story or "",
                               base_code, ep_no,
                               insert_after=(after if mode == "insert" else None),
@@ -3226,60 +3247,184 @@ def _ai_clean(text):
     return t.strip()
 
 
-def ai_field(kind, field_label="", current="", extra=None, ep=None):
+def _ep_own_synopsis(ep):
+    """本集自己的梗概：episode.synopsis → 大纲里对应本集那条 → 老数据兜底。"""
+    ee = (ep or {}).get("episode") or {}
+    syn = (ee.get("synopsis") or "").strip()
+    if syn:
+        return syn
+    ol = (ep or {}).get("outline") or {}
+    for it in (ol.get("episodes") or []):
+        try:
+            if int(it.get("no") or 0) == int(ee.get("ep_no") or 0):
+                return (it.get("synopsis") or "").strip()
+        except Exception:
+            continue
+    return (ol.get("synopsis") or "").strip()
+
+
+def _ai_context_lines(ep, kind, extra, project=None, episode_code=None):
+    """给「AI 填表」拼项目背景：剧名/题材/整部剧梗概/分集走向/前后集。
+
+    之前只把前端传上来的几个字段塞进提示词，页面上没填梗概时
+    AI 就等于在真空里写，生成内容跟项目无关（2026-12-03 用户反馈）。
+    现在一律从 episode.json 读取项目事实源。
+    """
+    ep = ep or {}
+    ee = ep.get("episode") or {}
+    extra = extra or {}
+    # project=None 表示「明确不要项目背景」（新建项目向导）。
+    # 只有完全没传（undefined）时才回落到 CURRENT —— 这层兜底以前写在
+    # or 链里，导致显式传空仍会拿旧项目当背景。
+    proj = (project if project is not None
+            else (ee.get("project") or CURRENT["project"] or ""))
+    page = {}
+    if proj:
+        try:
+            page = project_page(proj)
+        except Exception:
+            page = {}
+    lines = []
+    series = (page.get("title") or ee.get("series_title") or "").strip()
+    genre = (page.get("genre") or (ep.get("style") or {}).get("genre") or "").strip()
+    story = (page.get("story") or "").strip()
+    if series:
+        lines.append(f"剧名：{series}")
+    if genre:
+        lines.append(f"题材：{genre}")
+    if page.get("platform"):
+        lines.append(f"投放平台：{page['platform']}")
+    if page.get("total_episodes"):
+        lines.append(f"总集数：{page['total_episodes']}")
+    if story:
+        lines.append("整部剧梗概：" + story[:700])
+
+    plan = [e for e in (page.get("episodes") or []) if isinstance(e, dict)]
+    if plan:
+        lines.append("分集走向（后续内容必须与此一致，不得改写别的集）：")
+        for e in plan[:24]:
+            no = e.get("no")
+            label = f"第{no}集" if no else (e.get("code") or "")
+            lines.append(f"- {label}《{e.get('title') or ''}》"
+                         + (e.get("synopsis") or "")[:130])
+
+    # 项目级字段（剧名/整剧梗概）不需要「当前集」这一层
+    show_cur = bool(episode_code) or kind not in ("series_title", "story", "logline")
+    if show_cur:
+        code = ee.get("code") or episode_code or ""
+        title = ee.get("title") or ""
+        own = _ep_own_synopsis(ep)
+        lines.append(f"当前集：{code}《{title}》".strip())
+        if own:
+            lines.append("本集梗概：" + own[:450])
+        if ee.get("hook_3s"):
+            lines.append("本集开场钩子：" + str(ee["hook_3s"])[:80])
+        if ee.get("cliffhanger"):
+            lines.append("本集结尾悬念：" + str(ee["cliffhanger"])[:100])
+        # 前后集：只取分集走向里的相邻两条，保证新写的内容能接上
+        try:
+            idx = next(i for i, e in enumerate(plan)
+                       if (e.get("code") == code) or
+                       (str(e.get("no") or "") == str(ee.get("ep_no") or "")))
+            if idx > 0:
+                p = plan[idx - 1]
+                lines.append(f"上一集：第{p.get('no') or p.get('code')}集《{p.get('title') or ''}》"
+                             + (p.get("synopsis") or "")[:130])
+            if idx + 1 < len(plan):
+                n = plan[idx + 1]
+                lines.append(f"下一集：第{n.get('no') or n.get('code')}集《{n.get('title') or ''}》"
+                             + (n.get("synopsis") or "")[:130])
+        except Exception:
+            pass
+
+    if kind == "episode_code" and proj:
+        try:
+            n = len(list_episodes(proj))
+            lines.append(f"项目已有 {n} 集；追加到末尾建议代号 "
+                         f"{_new_ep_code(proj, 'append')}；插入到某集之后用「锚点集+A」")
+        except Exception:
+            pass
+
+    for key, lab in (("story", "补充设定"), ("shot", "所在镜头"),
+                     ("shot_prompt", "镜头画面"), ("character", "角色"),
+                     ("emotion", "情绪"), ("series", "剧名"),
+                     ("title", "本集标题")):
+        v = str(extra.get(key) or "").strip()
+        if not v or v in (series, ee.get("title")):
+            continue
+        lines.append(f"{lab}：{v[:300]}")
+    return lines
+
+
+def _ai_request_ctx(payload):
+    """解析 AI 请求的项目/集上下文。
+
+    显式传空字符串 = 明确「不要上下文」（新建项目弹窗），此时绝不能
+    回落到 CURRENT，否则在旧项目上点「新建」，新项目标题会拿旧项目
+    的剧情当背景（2026-12-03 用户反馈：extra 里混进 WK-002 的梗概）。
+    """
+    if "project" in payload:
+        proj = str(payload.get("project") or "").strip()
+    else:
+        proj = (CURRENT["project"] or "").strip()
+    if "episode" in payload:
+        code = str(payload.get("episode") or "").strip()
+    else:
+        code = ""
+    ctx = {}
+    if proj and code:
+        ctx = load_json(ep_json_path(code, proj), {}) or {}
+    elif proj:
+        # 项目页没有具体集：拿第一集当背景，但绝不沿用上次打开的别的项目
+        eps = list_episodes(proj)
+        if eps:
+            ctx = load_json(ep_json_path(eps[0]["code"], proj), {}) or {}
+    return proj, (code or None), ctx
+
+
+def ai_field(kind, field_label="", current="", extra=None, ep=None,
+             project=None, episode_code=None, instruction="", context_text=None):
     """给某个输入框生成一段可直接填入的文本（不写文件，纯建议）。
 
-    ep 由调用方决定传不传：在项目页生成剧名/故事时没有「当前集」，
-    不能拿上一次打开的别的剧的 episode.json 当上下文。
+    instruction 是用户在「AI」弹窗里写的本次要求，优先级最高。
+    context_text 是用户在弹窗里确认/改过的背景（可为空）：给了就用它，
+    不再自动拼项目背景 —— 新建项目时不能拿旧项目当背景。
+    其余背景一律从 episode.json / 项目分集走向读取，保证写出来的
+    内容和当前项目一致，而不是随机一段通用短剧。
     """
     extra = extra or {}
     rule_label, rule = AI_FIELD_RULES.get(kind) or AI_FIELD_RULES["generic"]
     ep = ep if ep is not None else (episode() or {})
-    ee = ep.get("episode") or {}
-    st = ep.get("style") or {}
-    series = ee.get("series_title") or ee.get("title") or ""
-    genre = st.get("genre") or ""
-
-    bg = []
-    if series:
-        bg.append(f"剧名：{series}")
-    if genre:
-        bg.append(f"题材：{genre}")
-    if ee.get("title"):
-        bg.append(f"本集：{ee.get('title')}")
-    syn = ee.get("synopsis") or (ep.get("outline") or {}).get("synopsis") or ""
-    if syn:
-        bg.append(f"本集梗概：{syn}")
-    for key, lab in (("story", "整部剧梗概"), ("shot", "所在镜头"),
-                     ("character", "角色"), ("emotion", "情绪"),
-                     ("series", "剧名"), ("title", "本集标题")):
-        v = str(extra.get(key) or "").strip()
-        if v and v not in (series, ee.get("title")):
-            bg.append(f"{lab}：{v[:300]}")
-    if kind == "episode_code" and CURRENT["project"]:
-        try:
-            n = len(list_episodes(CURRENT["project"])) + 1
-            bg.append(f"该项目已有 {n - 1} 集，下一集代号应为 EP{n:02d}")
-        except Exception:
-            pass
+    if context_text is not None:
+        bg = [ln for ln in str(context_text).splitlines() if ln.strip()]
+    else:
+        bg = _ai_context_lines(ep, kind, extra, project=project,
+                               episode_code=episode_code)
+    user_req = (instruction or "").strip()
+    if user_req:
+        bg.append("用户本次要求（优先级最高）：" + user_req[:500])
 
     prompt = f"""请为「{field_label or rule_label}」写内容。
 
-要求：{rule}
+【写作要求】
+{rule}
 
-【已知信息】
+【项目背景】
 {chr(10).join(bg) if bg else "（暂无更多背景，按短剧常规写）"}
 
 【当前内容】（可改写，也可完全重写）
 {current.strip()[:600] if current.strip() else "（空）"}
 
-只输出要填进去的内容本身：不要解释、不要加引号、不要 markdown、不要说「好的」。"""
+如果【当前内容】非空，请给出一个与它不同、但同样贴合项目背景的新版本，不要原样照抄。
+只输出要填进去的内容本身：不要解释、不要加引号、不要 markdown、不要说「好的」。
+必须与上面的项目背景一致；背景里没有的人物、地点、关键物件不要凭空添加。"""
 
     max_tokens = 900 if kind in ("synopsis", "story", "prompt") else 400
     r = LLM.chat(prompt, system=(
         "你是中文短剧编剧与分镜师，熟悉红果短剧：竖屏 9:16、单集 60–90 秒、"
-        "台词约 5 字/秒、单句不超过 70 字。只输出结果本身，不解释。"),
-        temperature=0.9, max_tokens=max_tokens)
+        "台词约 5 字/秒、单句不超过 70 字。你的所有输出都必须基于给定的项目背景，"
+        "严禁另起炉灶。只输出结果本身，不解释。"),
+        temperature=0.7 if not user_req else 0.75, max_tokens=max_tokens)
     if not r.get("ok"):
         raise RuntimeError(r.get("error") or "大模型调用失败")
     text = _ai_clean(r.get("content"))
@@ -3527,13 +3672,35 @@ def comfy_submit(name, overrides):
         node = prompt.get(nid)
         if isinstance(node, dict) and isinstance(node.get("inputs"), dict):
             node["inputs"][field] = val
+    # 生成调用审计：工作流名 + 覆盖参数 + 完整提交体 + prompt_id 全部留痕
+    pid, eid = _db_ctx()
+    ctx = SYNC.DB
+    t0 = time.time()
+    call_id = ctx.start_generation_call(
+        "image", "comfyui", name or "workflow",
+        project_id=pid, episode_id=eid,
+        job_id=None, stage="comfy",
+        params=overrides or {},
+        prompt=json.dumps({"workflow": name, "overrides": overrides or {}},
+                          ensure_ascii=False)[:4000],
+        request={"workflow": name, "overrides": overrides or {}})
     r = _http_json(f"{COMFY}/prompt",
                    {"prompt": prompt, "client_id": "ai-team-console"}, timeout=90)
     if "__error__" in r:
+        ctx.finish_generation_call(call_id, "failed", error=r["__error__"],
+                                   response=r,
+                                   duration_ms=(time.time() - t0) * 1000)
         return {"ok": False, "error": r["__error__"]}
     if r.get("error"):
+        ctx.finish_generation_call(call_id, "failed",
+                                   error=str(r.get("error"))[:500],
+                                   response=r,
+                                   duration_ms=(time.time() - t0) * 1000)
         return {"ok": False, "error": str(r.get("error"))[:500],
                 "node_errors": r.get("node_errors")}
+    ctx.finish_generation_call(call_id, "submitted",
+                               external_job_id=str(r.get("prompt_id") or "") or None,
+                               response=r, duration_ms=(time.time() - t0) * 1000)
     return {"ok": True, "prompt_id": r.get("prompt_id"), "number": r.get("number")}
 
 
@@ -3851,6 +4018,45 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, edit_page())
         if path == "/api/acceptance":
             return self._send(200, acceptance_page())
+        if path == "/api/db/status":
+            h = DB.health()
+            st = SYNC.counts()
+            return self._send(200, {"ok": h.get("ok"), "health": h,
+                                    "tables": DB.tables(),
+                                    "counts": st.get("counts") or {},
+                                    "last_sync": st.get("last_sync") or {}})
+        if path == "/api/calls":
+            try:
+                limit = max(1, min(500, int((q.get("limit") or ["200"])[0])))
+            except Exception:
+                limit = 200
+            scope = (q.get("scope") or ["all"])[0]
+            kind = (q.get("kind") or [""])[0] or None
+            pid, eid = _db_ctx()
+            if scope == "episode":
+                rows = DB.list_generation_calls(episode_id=eid, kind=kind,
+                                                limit=limit) if eid else []
+            elif scope == "project":
+                rows = DB.list_generation_calls(project_id=pid, kind=kind,
+                                                limit=limit) if pid else []
+            else:
+                rows = DB.list_generation_calls(kind=kind, limit=limit)
+            kinds = {}
+            for r in rows:
+                k = r.get("kind") or "?"
+                kinds[k] = kinds.get(k, 0) + 1
+            return self._send(200, {"calls": rows, "counts": kinds, "scope": scope,
+                                    "project_id": pid, "episode_id": eid,
+                                    "db_ok": DB.health().get("ok")})
+        if path.startswith("/api/calls/"):
+            try:
+                call_id = int(path.rsplit("/", 1)[-1])
+            except Exception:
+                return self._send(400, {"error": "call id 必须是整数"})
+            row = DB.get_generation_call(call_id)
+            if not row:
+                return self._send(404, {"error": "调用记录不存在"})
+            return self._send(200, {"call": row})
         # ---- DB 账本四表（§六 v3 接线）----
         if path == "/api/render_jobs":
             return self._send(200, render_jobs_page())
@@ -4117,24 +4323,35 @@ class Handler(BaseHTTPRequestHandler):
                                     "episodes": list_episodes(payload.get("project")
                                                               or CURRENT["project"])})
 
+        if path == "/api/ai/context":
+            # 点「AI」时先取一份默认背景，弹窗里展示并允许用户改。
+            # 新建项目弹窗显式传 project="" → 不带任何旧项目上下文。
+            try:
+                proj, code, ctx = _ai_request_ctx(payload)
+                lines = _ai_context_lines(
+                    ctx, str(payload.get("kind") or "generic"),
+                    payload.get("extra") or {},
+                    project=proj, episode_code=code)
+            except Exception as e:
+                return self._send(400, {"ok": False,
+                                        "error": f"{type(e).__name__}: {e}"})
+            return self._send(200, {"ok": True, "lines": lines,
+                                    "text": "\n".join(lines)})
+
         if path == "/api/ai/fill":
             # 输入框旁的「AI」按钮：只返回建议文本，不写任何文件。
             # 用户确认填入后再走各自的保存流程 —— AI 不拥有事实源。
             try:
-                proj = payload.get("project") or CURRENT["project"]
-                code = payload.get("episode")
-                ctx = {}
-                if code:
-                    ctx = load_json(ep_json_path(code, proj), {}) or {}
-                elif proj:
-                    # 项目页没有具体集：拿第一集当背景，但绝不沿用上次打开的别的项目
-                    eps = list_episodes(proj)
-                    if eps:
-                        ctx = load_json(ep_json_path(eps[0]["code"], proj), {}) or {}
+                proj, code, ctx = _ai_request_ctx(payload)
                 kind = str(payload.get("kind") or "generic")
                 r = ai_field(kind, str(payload.get("label") or ""),
                              str(payload.get("current") or ""),
-                             payload.get("extra") or {}, ep=ctx)
+                             payload.get("extra") or {}, ep=ctx,
+                             project=proj,
+                             episode_code=code,
+                             instruction=str(payload.get("instruction") or ""),
+                             context_text=(payload.get("context")
+                                           if "context" in payload else None))
             except Exception as e:
                 return self._send(400, {"ok": False,
                                         "error": f"{type(e).__name__}: {e}"})
@@ -4227,6 +4444,21 @@ class Handler(BaseHTTPRequestHandler):
             write_json_atomic(ep_json_path(), ep)
             return self._send(200, {"ok": True, "kind": kind, "id": key})
 
+        if path == "/api/episode/preview":
+            # 新建剧集弹窗里的「AI」：按前/后集生成，而不是拿第一集当背景
+            proj = payload.get("project") or CURRENT["project"]
+            if not proj:
+                return self._send(400, {"ok": False, "error": "没选项目"})
+            try:
+                r = ai_preview_episode(
+                    proj, mode=str(payload.get("mode") or "append"),
+                    after=payload.get("after") or None,
+                    instruction=str(payload.get("instruction") or ""))
+            except Exception as e:
+                return self._send(400, {"ok": False,
+                                        "error": f"{type(e).__name__}: {e}"})
+            return self._send(200, {"ok": True, **r})
+
         if path == "/api/project/new":
             try:
                 # post() 会给所有请求补当前 project（全局有意设计，别动它）。
@@ -4243,12 +4475,20 @@ class Handler(BaseHTTPRequestHandler):
                                 target_seconds=payload.get("target_seconds"),
                                 mode=str(payload.get("mode") or "append"),
                                 after=payload.get("after") or None,
-                                use_ai=bool(payload.get("ai")))
+                                use_ai=bool(payload.get("ai")),
+                                hook_3s=payload.get("hook_3s") or "",
+                                cliffhanger=payload.get("cliffhanger") or "")
             except Exception as e:
                 return self._send(400, {"ok": False,
                                         "error": f"{type(e).__name__}: {e}"})
             return self._send(200, {"ok": True, "result": r,
                                     "projects": list_projects()})
+
+        if path == "/api/db/sync":
+            r = SYNC.sync_all(force=bool(payload.get("force")))
+            return self._send(200 if not r.get("errors") else 207,
+                              {"ok": not r.get("errors"), "result": r,
+                               "counts": DB.count_rows()})
 
         if path == "/api/stage":
             stage = payload.get("stage") or ""
@@ -4343,6 +4583,27 @@ def main():
         if not (WEB / f).exists():
             print(f"缺前端文件 {WEB/f}")
             return 1
+    # 003：正文归档表 + 生成调用审计表。已存在的库不会重新跑 init 脚本，
+    # 所以每次启动都幂等 apply 一遍；失败只告警，不挡文件流程。
+    try:
+        ok, msg = DB.apply_schema_files([str(SCHEMA_003)])
+        if not ok:
+            print(f"[warn] 003 schema 应用失败：{msg}", flush=True)
+    except Exception as e:
+        print(f"[warn] 003 schema 应用异常：{e}", flush=True)
+
+    def _sync_loop():
+        # 首轮稍等一会儿，让服务先起来；之后每 5 秒增量同步一次。
+        time.sleep(3)
+        while True:
+            try:
+                SYNC.sync_all()
+            except Exception:
+                pass
+            time.sleep(5)
+
+    threading.Thread(target=_sync_loop, daemon=True).start()
+
     try:
         stale = DB.fail_stale_jobs()
         if stale:

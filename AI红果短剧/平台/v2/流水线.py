@@ -208,6 +208,35 @@ def shot_table_path(code, project=None):
     return legacy if os.path.exists(legacy) else p
 
 
+def _db_ctx(code):
+    """生成调用审计用的上下文：(project_id, episode_id, job_id)。
+
+    流水线只拿得到集号，项目和集的 DB 行要现查。查不到就返回空值——
+    审计写不进库绝不能影响生成本身。job_id 由服务端起阶段任务时写进
+    PLATFORM_JOB_ID 环境变量（子进程默认继承）。
+    """
+    ctx = {"project_id": None, "episode_id": None, "job_id": None}
+    try:
+        j = os.environ.get("PLATFORM_JOB_ID", "")
+        ctx["job_id"] = int(j) if j.isdigit() else None
+    except Exception:
+        pass
+    try:
+        ep = read_json(ep_path(code)) or {}
+        prow = DB.get_project_by_root(os.path.relpath(proj_dir(code), ROOT))
+        if prow:
+            ctx["project_id"] = prow["id"]
+            ee = ep.get("episode") or {}
+            ctx["episode_id"] = DB.upsert_episode(
+                prow["id"], _ep_no_from_code(code) or 1,
+                os.path.relpath(ep_path(code), ROOT),
+                code=code, title=ee.get("title") or code,
+                status="editing", stage="generation")
+    except Exception:
+        pass
+    return ctx
+
+
 # 旧布局兜底：EP0x 的资产还在仓库根的 03-分镜/ 与 04-音频/EP0x/ 下。
 # 注意这只能**读**；写入一律走新布局（项目/<项目>/<集>/），否则又会出现
 # 「资产在根、episode.json 在集目录」的分叉。
@@ -707,39 +736,67 @@ def stage_assets(code, actor="agent:hermes"):
     return {"assets": len(made)}
 
 
-def _phosphene_t2v_still(prompt, out_path, wait=1200):
+def _phosphene_t2v_still(prompt, out_path, wait=1200, ctx=None):
     """用 Phosphene 的 t2v 出静帧，取首帧存成 PNG。
 
     **必须 urlencoded**：用 JSON body 会被参数白名单静默丢弃，
     任务回落到默认引擎 LTX（实测：JSON 提交后回读 engine=ltx，
     改成 urlencoded 后回读 engine=h3 mode=t2v tier=draft_3s）。
+
+    每次调用都写 generation_calls：完整参数、prompt、提交请求体、
+    外部 job id、产物路径、耗时、失败原因都留痕（任务页可查）。
     """
     import urllib.parse
     fields = {"mode": "t2v", "engine": "h3", "prompt": prompt,
                "h3_tier": "draft_3s", "h3_quality": "draft",
                "h3_length": "3s", "h3_orientation": "portrait",
                "h3_upscale": "fit_720p", "seed": "1742511426"}
+    ctx = ctx or {}
+    t0 = time.time()
+    call_id = DB.start_generation_call(
+        "image", "phosphene", "t2v_still",
+        project_id=ctx.get("project_id"), episode_id=ctx.get("episode_id"),
+        job_id=ctx.get("job_id"), stage="stills",
+        shot_ref=os.path.basename(out_path or ""),
+        params=fields, prompt=prompt,
+        request={"url": f"{phosphene_base()}/queue/add", "body": fields})
+    trace = {"jid": "", "resp": {}, "error": ""}
+
+    def done(ok, error="", output=None):
+        if error:
+            trace["error"] = error
+        DB.finish_generation_call(
+            call_id, "succeeded" if ok else "failed",
+            output_path=output or (out_path if ok else None),
+            error=trace["error"] or None, response=trace["resp"],
+            external_job_id=trace["jid"] or None,
+            duration_ms=(time.time() - t0) * 1000)
+        return ok
+
     body = urllib.parse.urlencode(fields).encode()
     req = urllib.request.Request(f"{phosphene_base()}/queue/add", data=body,
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            jid = json.loads(r.read().decode(), strict=False).get("id")
+            submit = json.loads(r.read().decode(), strict=False)
+            jid = submit.get("id")
+            trace["jid"] = str(jid or "")
+            trace["resp"]["submit"] = submit
     except Exception as e:
         log(f"  t2v 提交失败：{e}")
-        return False
+        return done(False, f"提交失败：{e}")
     if not jid:
-        return False
+        return done(False, "提交后没拿到 job id")
     # 回读校验：确认没回落 LTX
     rec = _ph_find(jid)
     if rec:
         pp = rec.get("params") or {}
         if pp.get("engine") != "h3":
             log(f"  t2v 回落了！engine={pp.get('engine')}（期望 h3）")
-            return False
+            return done(False, f"引擎回落：engine={pp.get('engine')}（期望 h3）")
     # 轮询
-    t0 = time.time()
-    while time.time() - t0 < wait:
+    t1 = time.time()
+    while time.time() - t1 < wait:
         try:
             with urllib.request.urlopen(f"{phosphene_base()}/status", timeout=20) as r:
                 d = json.loads(r.read().decode(), strict=False)
@@ -751,6 +808,7 @@ def _phosphene_t2v_still(prompt, out_path, wait=1200):
             if x and x.get("id") == jid:
                 rec = x
         if rec and rec.get("status") == "done":
+            trace["resp"]["record"] = rec
             # 产物路径在**顶层** output_path，不在 params 里（Phosphene 的约定，
             # TTS 那边也一样）。两处都要查：顶层优先，其次 params。
             cands = [rec.get("output_path")]
@@ -766,16 +824,17 @@ def _phosphene_t2v_still(prompt, out_path, wait=1200):
                                     "-i", op, "-frames:v", "1", out_path],
                                    capture_output=True, timeout=120)
                     if os.path.exists(out_path):
-                        return True
+                        return done(True)
                     log(f"  ffmpeg 抽首帧失败：{op}")
-                    return False
+                    return done(False, f"ffmpeg 抽首帧失败：{op}")
             log(f"  t2v 完成但找不到产物：{cands}")
-            return False
+            return done(False, f"完成但找不到产物：{cands}")
         if rec and rec.get("status") == "failed":
+            trace["resp"]["record"] = rec
             log(f"  t2v 失败：{rec.get('error')}")
-            return False
+            return done(False, f"引擎失败：{rec.get('error')}")
         time.sleep(6)
-    return False
+    return done(False, f"超时（{wait}s）")
 
 
 
@@ -806,6 +865,7 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
 
     made = failed = 0
     errors = []
+    ctx = _db_ctx(code)
     for sid, segs in sorted(by_scene.items()):
         first = segs[0]
         fn = f"STILL-S{sid.zfill(2)}.png"
@@ -828,7 +888,7 @@ def stage_stills(code, actor="agent:hermes", tier="draft_3s"):
                                     speaking=(kind == "dialogue"))
 
         if not os.path.exists(out):
-            ok = _phosphene_t2v_still(prompt, out, wait=2400)
+            ok = _phosphene_t2v_still(prompt, out, wait=2400, ctx=ctx)
             if not ok:
                 log(f"静帧 场景{sid} 失败")
                 failed += 1
@@ -887,7 +947,7 @@ def phosphene_speech_voices():
 
 
 def phosphene_tts(text, voice, out_wav, speed=1.0, wait=600, style="natural",
-                 instruct=""):
+                 instruct="", ctx=None):
     """Phosphene TTS。POST /speech/generate。
 
     **参数名是简化 spec**（不是 speech_* 全名）——见 panel/routes_speech.py 的
@@ -897,42 +957,71 @@ def phosphene_tts(text, voice, out_wav, speed=1.0, wait=600, style="natural",
     **产物路径在 history 记录的顶层 output_path**（不在 params 里）。
     用 wait=False 异步提交 + 轮询，避免同步 POST 把请求挂死
     （实测同步 wait=True 会卡住 5 分钟以上，而实际合成只要 4.5 秒）。
+
+    每次调用都写 generation_calls（kind=audio）：文本、音色、风格、
+    语速、指令、外部 job id、wav 路径、耗时全部可查。
     """
-    body = json.dumps({"text": text, "voice": voice, "style": style,
-                       "speed": speed, "instruct": instruct,
-                       "language": "chinese", "wait": False}).encode()
+    body_obj = {"text": text, "voice": voice, "style": style,
+                "speed": speed, "instruct": instruct,
+                "language": "chinese", "wait": False}
+    ctx = ctx or {}
+    t0 = time.time()
+    call_id = DB.start_generation_call(
+        "audio", "phosphene", "tts",
+        project_id=ctx.get("project_id"), episode_id=ctx.get("episode_id"),
+        job_id=ctx.get("job_id"), stage="voice",
+        shot_ref=os.path.basename(out_wav or ""),
+        params=body_obj, prompt=text,
+        request={"url": f"{phosphene_base()}/speech/generate", "body": body_obj})
+    trace = {"jid": "", "resp": {}, "error": ""}
+
+    def done(ok, error="", output=None):
+        if error:
+            trace["error"] = error
+        DB.finish_generation_call(
+            call_id, "succeeded" if ok else "failed",
+            output_path=output or (out_wav if ok else None),
+            error=trace["error"] or None, response=trace["resp"],
+            external_job_id=trace["jid"] or None,
+            duration_ms=(time.time() - t0) * 1000)
+        return ok
+
+    body = json.dumps(body_obj).encode()
     req = urllib.request.Request(f"{phosphene_base()}/speech/generate", data=body,
                                  headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             d = json.loads(r.read().decode(), strict=False)
+        trace["resp"]["submit"] = d
     except urllib.error.HTTPError as e:
         log(f"  TTS HTTP {e.code}: {e.read().decode()[:200]}")
-        return False
+        return done(False, f"HTTP {e.code}")
     except Exception as e:
         log(f"  TTS 提交失败：{e}")
-        return False
+        return done(False, f"提交失败：{e}")
     if not d.get("ok"):
         log(f"  TTS 拒绝：{str(d.get('error'))[:200]}")
-        return False
+        return done(False, f"引擎拒绝：{str(d.get('error'))[:200]}")
 
     jid = d.get("job_id")
+    trace["jid"] = str(jid or "")
     if not jid:
         # 引擎直接给了产物（wait=True 的情形）
         op = d.get("output_path") or d.get("output") or ""
         if op and os.path.exists(op):
             os.makedirs(os.path.dirname(out_wav), exist_ok=True)
             subprocess.run(["cp", op, out_wav], capture_output=True)
-            return os.path.exists(out_wav)
-        return False
+            return done(os.path.exists(out_wav))
+        return done(False, "没有 job id，也没有产物")
 
     # 轮询：产物路径在记录顶层 output_path
-    t0 = time.time()
-    while time.time() - t0 < wait:
+    t1 = time.time()
+    while time.time() - t1 < wait:
         rec = _ph_find(jid)
         if rec:
             stt = rec.get("status")
             if stt == "done":
+                trace["resp"]["record"] = rec
                 op = rec.get("output_path") or rec.get("raw_path") or ""
                 if not op:
                     p = rec.get("params") or {}
@@ -940,15 +1029,16 @@ def phosphene_tts(text, voice, out_wav, speed=1.0, wait=600, style="natural",
                 if op and os.path.exists(op):
                     os.makedirs(os.path.dirname(out_wav), exist_ok=True)
                     subprocess.run(["cp", op, out_wav], capture_output=True)
-                    return os.path.exists(out_wav)
+                    return done(os.path.exists(out_wav))
                 log(f"  TTS 完成但没找到产物（{op}）")
-                return False
+                return done(False, f"完成但没找到产物（{op}）")
             if stt in ("failed", "cancelled", "stopped"):
+                trace["resp"]["record"] = rec
                 log(f"  TTS 失败：{str(rec.get('error'))[:160]}")
-                return False
+                return done(False, f"引擎{stt}：{str(rec.get('error'))[:160]}")
         time.sleep(2)
     log(f"  TTS 超时（{wait}s）")
-    return False
+    return done(False, f"超时（{wait}s）")
 
 
 def stage_voice(code, actor="agent:hermes"):
@@ -969,6 +1059,7 @@ def stage_voice(code, actor="agent:hermes"):
     fallback_used = set()
     done = 0
     errors = []
+    ctx = _db_ctx(code)
     for s in ep.get("shots") or []:
         if s.get("type") not in ("dialogue", "vo"):
             continue
@@ -990,7 +1081,7 @@ def stage_voice(code, actor="agent:hermes"):
             done += 1
             continue
         log(f"TTS 镜{s.get('scene_id')}句{s.get('key')}：{text[:18]}…（音色 {voice}）")
-        if phosphene_tts(text, voice, out):
+        if phosphene_tts(text, voice, out, ctx=ctx):
             s.setdefault("voice", {})["tts_file"] = os.path.relpath(out, ROOT)
             done += 1
         else:
@@ -1148,6 +1239,10 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
         eid = DB.upsert_episode(pid["id"], _ep_no_from_code(code) or 1,
                                 os.path.relpath(ep_path(code), ROOT),
                                 code=code, status="rendering", stage="render")
+    try:
+        job_env = int(os.environ.get("PLATFORM_JOB_ID", ""))
+    except Exception:
+        job_env = None
 
     for s in ep.get("shots") or []:
         if s.get("type") != "dialogue":
@@ -1170,9 +1265,27 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
             errors.append(f"镜{s.get('key')}：音频或首帧文件不在")
             continue
         prompt = s["video"].get("prompt") or ""
+        # 生成调用审计：a2v 的完整参数与 prompt 都留痕（任务页「生成调用」）
+        call_id = DB.start_generation_call(
+            "video", "phosphene-h3", "a2v",
+            project_id=pid["id"] if pid else None, episode_id=eid,
+            job_id=job_env, stage="render", shot_ref=str(s.get("key")),
+            params={"mode": "a2v", "engine": "h3", "tier": tier,
+                    "h3_quality": tier.split("_")[0],
+                    "h3_length": tier.split("_")[-1],
+                    "h3_orientation": "portrait", "h3_upscale": "fit_720p",
+                    "seed": "1742511426", "a2v_scene_sound": "off",
+                    "image": ff, "audio": tf},
+            prompt=prompt,
+            request={"image": img, "audio": wav, "tier": tier,
+                     "scene_id": s.get("scene_id")})
+        t_call = time.time()
         jid, err = _ph_submit_a2v(img, wav, prompt, tier)
         if err:
             log(f"镜{s.get('key')} 提交失败：{err}")
+            DB.finish_generation_call(call_id, "failed", error=f"提交失败：{err}",
+                                      external_job_id=jid or None,
+                                      duration_ms=(time.time() - t_call) * 1000)
             s["video"]["status"] = "failed"
             errors.append(f"镜{s.get('key')}：提交失败 {err}")
             continue
@@ -1204,6 +1317,11 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
                    + (f"（{err_text}）" if err_text else ""))
             log("✗ " + msg)
             errors.append(msg)
+            DB.finish_generation_call(
+                call_id, "failed", error=msg[:500],
+                response={"state": state, "detail": err_text},
+                external_job_id=jid,
+                duration_ms=(time.time() - t_call) * 1000)
             if rj_id:
                 DB.update_render_job(rj_id, status="failed", error=msg[:300])
             write_json(ep_path(code), ep)
@@ -1215,6 +1333,11 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
             msg = f"镜{s.get('key')}：渲染完成但没找到产物文件"
             log("✗ " + msg)
             errors.append(msg)
+            DB.finish_generation_call(
+                call_id, "failed", error=msg[:500],
+                response={"state": state, "detail": "done but no output"},
+                external_job_id=jid,
+                duration_ms=(time.time() - t_call) * 1000)
             if rj_id:
                 DB.update_render_job(rj_id, status="failed", error=msg[:300])
             write_json(ep_path(code), ep)
@@ -1222,6 +1345,11 @@ def stage_render(code, actor="agent:hermes", tier="draft_10s"):
         s["video"]["clip_file"] = clip
         s["video"]["status"] = "done"
         done += 1
+        DB.finish_generation_call(
+            call_id, "succeeded", output_path=clip,
+            response={"state": state},
+            external_job_id=jid,
+            duration_ms=(time.time() - t_call) * 1000)
         if rj_id:
             DB.update_render_job(rj_id, status="done",
                                  result={"clip_file": clip,

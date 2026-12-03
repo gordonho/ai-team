@@ -157,9 +157,9 @@
   </div>
   <div class="page-hint" id="pageHint"></div>
 
-  <!-- 全流程步骤条 -->
+  <!-- 全流程步骤条：按下方 8 个页签分组，点阶段直达对应页 -->
   <div class="flowbar" id="flowbar">
-    <div class="flow-title">制作流程
+    <div class="flow-title">制作阶段
       <button class="btn ghost sm" id="btnFlowReload" title="刷新状态">↻</button></div>
     <div class="flow-steps" id="flowSteps"></div>
     <div class="flow-actions">
@@ -316,8 +316,17 @@
     <button class="btn primary" id="btnJobsReload">刷新</button>
   </div>
   <main>
-    <div class="panel"><h3>持久化任务</h3><div id="jobsBody"></div></div>
+    <div class="subnav" id="jobsTabs">
+      <button class="sn active" data-j="jobs">任务</button>
+      <button class="sn" data-j="calls">生成调用</button>
+    </div>
+    <div class="panel" id="jobsPanel"><h3>持久化任务</h3><div id="jobsBody"></div></div>
+    <div class="panel" id="callsPanel" hidden>
+      <h3>生成调用（图片 / 音频 / 视频 / ComfyUI）</h3>
+      <div id="callsBody"></div>
+    </div>
     <div class="note">任务状态保存在 MySQL；服务重启后残留的运行中任务会标记为失败，可在这里重试。长渲染阶段暂不支持强制中途取消。</div>
+    <div class="note" id="callsNote">每次 t2v 静帧、TTS 配音、H3 a2v 渲染、ComfyUI 提交都会记录完整参数、prompt、外部 job id、产物路径与耗时（表 generation_calls），点「详情」查看。</div>
   </main>
 </section>
 
