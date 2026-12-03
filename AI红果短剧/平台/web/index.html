@@ -16,7 +16,7 @@
     <div class="crumb" id="crumb">全部项目</div>
   </div>
   <div class="top-r">
-    <button class="job-pill" id="jobPill" hidden title="点开看当前任务进度">
+    <button class="job-pill" id="jobPill" title="点开看当前任务进度">
       <i class="jp-spin"></i><span id="jobPillText">执行中</span>
     </button>
     <span class="eng" id="engDb" hidden title="数据库不可用"><i></i>数据库</span>
@@ -25,6 +25,15 @@
     <span class="clock" id="clock"></span>
   </div>
 </header>
+
+<!-- ================= 全局导航：任务 / 工作流是全局的，不归属某一集 ================= -->
+<nav class="navg" id="navg">
+  <button class="ng active" data-g="projects">项目</button>
+  <button class="ng" data-g="jobs">任务</button>
+  <button class="ng" data-g="comfy">工作流</button>
+  <button class="ng" data-g="trash">回收站</button>
+  <span class="navg-scope" id="navgScope"></span>
+</nav>
 
 <!-- ================= 左右布局：左侧项目/剧集树 + 右侧内容 ================= -->
 <div class="app-shell" id="appShell">
@@ -62,7 +71,7 @@
     <div class="pf-row" style="margin-top:18px;max-width:560px">
       <label class="fld"><span>复制项目（含结构）</span>
         <select id="cloneSrc"><option value="">选源项目…</option></select></label>
-      <label class="fld"><span>新代号</span><input id="cloneCode" placeholder="如 NOIR02"></label>
+      <label class="fld"><span>新代号</span><input id="cloneCode" data-ai="off" placeholder="如 NOIR02"></label>
       <button class="btn primary" id="btnClone">复制</button>
       <span class="stat" id="cloneStat"></span></div>
   </section>
@@ -87,7 +96,10 @@
     <h1 id="epProjTitle">—</h1>
     <span class="stat" id="epProjMeta"></span>
     <div class="spacer"></div>
+    <button class="btn ghost" id="btnEpProjJobs" title="查看属于本项目的任务">本项目任务</button>
+    <button class="btn ghost" id="btnEpProjWf" title="配置 / 调用本项目的工作流">工作流</button>
     <button class="btn primary" id="btnNewEpisode">+ 新建剧集</button>
+    <button class="btn ghost" id="btnDeleteProject" style="color:var(--bad);border-color:rgba(244,104,95,.45)">删除项目</button>
   </div>
   <div class="ep-grid" id="epGrid"></div>
 </section>
@@ -99,6 +111,9 @@
     <h1 id="workTitle">—</h1>
     <span class="stat" id="workMeta"></span>
     <div class="spacer"></div>
+    <button class="btn ghost sm" id="btnWorkWf" title="配置 / 调用工作流">工作流</button>
+    <button class="btn ghost sm" id="btnWorkJobs" title="只看本集任务">本集任务</button>
+    <button class="btn ghost sm" id="btnDeleteEpisode" style="color:var(--bad);border-color:rgba(244,104,95,.45)" title="删除本集（软删除，可在回收站恢复）">删除本集</button>
     <span class="stat-ok" id="workStage"></span>
   </div>
   <div class="page-hint" id="pageHint"></div>
@@ -122,9 +137,7 @@
     <button class="n1" data-p="voice">配音</button>
     <button class="n1" data-p="characters">角色</button>
     <button class="n1" data-p="art">美术</button>
-    <button class="n1" data-p="comfy">工作流</button>
     <button class="n1" data-p="validation">校验</button>
-    <button class="n1" data-p="jobs">任务</button>
     <button class="n1" data-p="acceptance">验收</button>
     <button class="n1" data-p="ledger">账本</button>
     <button class="n1" data-p="delivery">发布</button>
@@ -214,63 +227,12 @@
       <div id="artBox"></div>
     </section>
 
-    <!-- ========== 工作流（ComfyUI） ========== -->
-    <section class="page" id="p-comfy">
-      <div class="toolbar">
-        <h2 class="tb-title">工作流 · ComfyUI</h2>
-        <div class="spacer"></div>
-        <span class="stat" id="comfyStat"></span>
-        <button class="btn ghost" id="btnComfyReload">刷新</button>
-      </div>
-      <div class="panel"><h3>引擎</h3><div class="kv" id="comfyEng"></div></div>
-      <!-- 嵌入 ComfyUI 真实编辑器：节点可拖、连线、改参数、直接点运行 -->
-      <div class="panel">
-        <h3>ComfyUI 编辑器
-          <button class="btn ghost sm" id="btnComfyEmbed">嵌入 / 收起</button>
-          <a class="btn ghost sm" id="btnComfyOpen" target="_blank" rel="noopener">新窗口打开</a>
-        </h3>
-        <div class="note" id="embedNote">下面是 ComfyUI 原生界面：可以直接拖节点、连线、改参数、点「运行」。
-          平台这边的工作流模板、参数表单和运行记录在下方，两边跑的是同一个引擎。</div>
-        <div class="embed" id="comfyEmbedBox" hidden>
-          <iframe id="comfyFrame" title="ComfyUI" loading="lazy"></iframe>
-        </div>
-      </div>
-      <div class="two">
-        <div class="panel">
-          <h3>工作流模板</h3>
-          <div id="wfList"></div>
-        </div>
-        <div class="panel">
-          <h3 id="wfTitle">选一个工作流</h3>
-          <div id="wfMeta" class="note"></div>
-          <div id="wfGraph" class="graph"></div>
-          <div id="wfParams"></div>
-          <div class="toolbar" style="margin-top:10px">
-            <button class="btn primary" id="btnWfRun">提交到 ComfyUI</button>
-            <button class="btn ghost" id="btnComfyPush">推送到 ComfyUI（可在其侧栏打开编辑）</button>
-            <div class="spacer"></div>
-            <span class="stat" id="wfRunStat"></span>
-          </div>
-        </div>
-      </div>
-      <div class="panel"><h3>运行记录</h3><div id="comfyHist"></div></div>
-    </section>
-
     <!-- ========== 数据校验 ========== -->
     <section class="page" id="p-validation">
       <div class="toolbar"><h2 class="tb-title">剧集一致性校验</h2>
         <div class="spacer"></div><span class="stat" id="validationStat"></span>
         <button class="btn primary" id="btnValidationReload">重新校验</button></div>
       <div class="panel"><h3>检查结果</h3><div id="validationBody"></div></div>
-    </section>
-
-    <!-- ========== 任务中心 ========== -->
-    <section class="page" id="p-jobs">
-      <div class="toolbar"><h2 class="tb-title">任务中心</h2>
-        <div class="spacer"></div><span class="stat" id="jobsStat"></span>
-        <button class="btn ghost" id="btnJobsReload">刷新</button></div>
-      <div class="panel"><h3>持久化任务</h3><div id="jobsBody"></div></div>
-      <div class="note">任务状态保存在 MySQL；服务重启后残留的运行中任务会标记为失败，可在这里重试。长渲染阶段暂不支持强制中途取消。</div>
     </section>
 
     <!-- ========== 验收 ========== -->
@@ -319,6 +281,85 @@
       </div>
       <div class="panel"><h3>缺口清单</h3><div id="delivGaps"></div></div>
     </section>
+  </main>
+</section>
+
+<!-- ================= 全局视图：任务中心 ================= -->
+<section class="view" id="v-jobs">
+  <div class="vhead">
+    <h1>任务中心</h1>
+    <span class="stat" id="jobsStat">—</span>
+    <div class="spacer"></div>
+    <label class="fld"><span>范围</span>
+      <select id="jobsScope">
+        <option value="all">全部项目</option>
+        <option value="project">当前项目</option>
+        <option value="episode">当前剧集</option>
+      </select></label>
+    <button class="btn primary" id="btnJobsReload">刷新</button>
+  </div>
+  <main>
+    <div class="panel"><h3>持久化任务</h3><div id="jobsBody"></div></div>
+    <div class="note">任务状态保存在 MySQL；服务重启后残留的运行中任务会标记为失败，可在这里重试。长渲染阶段暂不支持强制中途取消。</div>
+  </main>
+</section>
+
+<!-- ================= 全局视图：工作流（ComfyUI） ================= -->
+<section class="view" id="v-comfy">
+  <div class="vhead">
+    <h1>工作流 · ComfyUI</h1>
+    <span class="stat" id="comfyStat"></span>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="btnComfyReload">刷新</button>
+  </div>
+  <main>
+    <div class="panel"><h3>引擎</h3><div class="kv" id="comfyEng"></div></div>
+    <div class="panel">
+      <h3>ComfyUI 编辑器
+        <button class="btn ghost sm" id="btnComfyEmbed">嵌入 / 收起</button>
+        <a class="btn ghost sm" id="btnComfyOpen" target="_blank" rel="noopener">新窗口打开</a>
+      </h3>
+      <div class="note" id="embedNote">下面是 ComfyUI 原生界面：可以直接拖节点、连线、改参数、点「运行」。
+        平台这边的工作流模板、参数表单和运行记录在下方，两边跑的是同一个引擎。</div>
+      <div class="embed" id="comfyEmbedBox" hidden>
+        <iframe id="comfyFrame" title="ComfyUI" loading="lazy"></iframe>
+      </div>
+    </div>
+    <div class="two">
+      <div class="panel">
+        <h3>工作流模板</h3>
+        <div id="wfList"></div>
+      </div>
+      <div class="panel">
+        <h3 id="wfTitle">选一个工作流</h3>
+        <div id="wfMeta" class="note"></div>
+        <div id="wfGraph" class="graph"></div>
+        <div id="wfParams"></div>
+        <div class="toolbar" style="margin-top:10px">
+          <button class="btn primary" id="btnWfRun">提交到 ComfyUI</button>
+          <button class="btn ghost" id="btnComfyPush">推送到 ComfyUI（可在其侧栏打开编辑）</button>
+          <div class="spacer"></div>
+          <span class="stat" id="wfRunStat"></span>
+        </div>
+      </div>
+    </div>
+    <div class="panel"><h3>运行记录</h3><div id="comfyHist"></div></div>
+  </main>
+</section>
+
+<!-- ================= 回收站 ================= -->
+<section class="view" id="v-trash">
+  <div class="vhead">
+    <h1>回收站</h1>
+    <span class="stat" id="trashStat">—</span>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="btnTrashReload">刷新</button>
+  </div>
+  <main>
+    <div class="panel"><h3>已删除的项目与剧集（软删除，素材仍在，可恢复）</h3>
+      <div class="note">删除只做标记，不占用额外空间、不丢任何素材。恢复后回到原位置。</div>
+      <div id="trashBody"></div>
+    </div>
   </main>
 </section>
 

@@ -59,6 +59,40 @@ def project_dir(name=None):
     return PROJECTS_DIR / (name or CURRENT["project"] or "")
 
 
+# ---------------- 软删除 ----------------
+# 删除只写一个标记文件，**不动剧集内容**（episode.json / 分镜 / 音频 / 成片
+# 全部原地保留）。列表按标记过滤，恢复就是删掉标记 —— 这是唯一事实源在
+# 文件系统时的做法：MySQL 挂了也不影响删除与恢复，且不会丢素材。
+DEL_MARK = ".deleted.json"        # 剧集标记，与 episode.json 同目录
+PROJ_DEL_MARK = ".project-deleted.json"   # 项目标记，放在项目目录下
+
+
+def project_is_deleted(proj):
+    return bool(proj) and (PROJECTS_DIR / proj / PROJ_DEL_MARK).exists()
+
+
+def _ep_deleted(ep_json):
+    """episode.json 路径 → 同目录下的删除标记是否存在。"""
+    return ep_json.with_name(
+        ep_json.name.replace(".episode.json", DEL_MARK)).exists()
+
+
+def _write_mark(path, info):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def _mark_ts(path):
+    try:
+        return (load_json(path, {}) or {}).get("deleted_at") or ""
+    except Exception:
+        return ""
+
+
 def _ep_title(ep):
     return ((ep or {}).get("episode") or {}).get("title") or ""
 
@@ -78,19 +112,27 @@ def _ep_row(code, ep, layout):
             "stage": ((ep or {}).get("pipeline") or {}).get("stages_done") or []}
 
 
-def list_episodes(proj=None):
-    """某项目下的所有剧集。"""
+def list_episodes(proj=None, include_deleted=False):
+    """某项目下的所有剧集。默认过滤掉已软删除的集。"""
     proj = proj or CURRENT["project"]
     eps = []
     d = project_dir(proj) / "01-剧本"
     if d.exists():
         for f in sorted(d.glob("*.episode.json")):
-            eps.append(_ep_row(f.name.replace(".episode.json", ""),
-                               load_json(f, {}), "project"))
+            dead = _ep_deleted(f)
+            if dead and not include_deleted:
+                continue
+            row = _ep_row(f.name.replace(".episode.json", ""), load_json(f, {}), "project")
+            row["deleted"] = dead
+            eps.append(row)
     if not eps and EP_DIR.exists():
         for f in sorted(EP_DIR.glob("*.episode.json")):
-            eps.append(_ep_row(f.name.replace(".episode.json", ""),
-                               load_json(f, {}), "flat"))
+            dead = _ep_deleted(f)
+            if dead and not include_deleted:
+                continue
+            row = _ep_row(f.name.replace(".episode.json", ""), load_json(f, {}), "flat")
+            row["deleted"] = dead
+            eps.append(row)
     return eps
 
 
@@ -104,7 +146,7 @@ def _project_of(ep, fallback):
     return e.get("project") or fallback
 
 
-def list_projects():
+def list_projects(include_deleted=False):
     """所有项目（含各自的剧集）。
 
     遍历两套布局：
@@ -112,18 +154,26 @@ def list_projects():
       旧：项目/<集号>/01-剧本/<集号>.episode.json 与 平台/01-剧本/*.episode.json
     同一项目下的集按 episode.project 归组 —— **不能把目录名当项目名**，
     否则一部剧的 N 集会被显示成 N 个项目。
+
+    软删除：项目目录里有 .project-deleted.json 的整组隐藏；
+    集目录里有 <集号>.deleted.json 的那一集隐藏。
+    include_deleted=True 时不隐藏，并给每项标 deleted=True（回收站用）。
     """
     groups = {}
 
-    def add(proj, row):
+    def add(proj, row, deleted=False):
         g = groups.setdefault(proj, {"project": proj, "title": proj,
-                                     "episodes": [], "episode_count": 0})
+                                     "episodes": [], "episode_count": 0,
+                                     "deleted": False})
+        row["deleted"] = bool(row.get("deleted"))
+        g["deleted"] = g["deleted"] or deleted
         g["episodes"].append(row)
 
     if PROJECTS_DIR.exists():
         for d in sorted(PROJECTS_DIR.iterdir()):
             if not d.is_dir():
                 continue
+            proj_dead = (d / PROJ_DEL_MARK).exists()
             # 新布局：d 下面是集目录
             sub_eps = []
             for sd in sorted(d.iterdir()):
@@ -131,22 +181,27 @@ def list_projects():
                     continue
                 f = sd / "01-剧本" / f"{sd.name}.episode.json"
                 if f.exists():
-                    sub_eps.append((sd.name, load_json(f, {}), sd.name))
+                    sub_eps.append((sd.name, load_json(f, {}), _ep_deleted(f)))
             if sub_eps:
-                for code, ep, _ in sub_eps:
-                    add(_project_of(ep, d.name),
-                        _ep_row(code, ep, "project"))
+                for code, ep, dead in sub_eps:
+                    row = _ep_row(code, ep, "project")
+                    row["deleted"] = dead
+                    add(_project_of(ep, d.name), row, proj_dead)
                 continue
             # 旧布局：d 本身是一集
             f = d / "01-剧本" / f"{d.name}.episode.json"
             if f.exists():
                 ep = load_json(f, {})
-                add(_project_of(ep, d.name), _ep_row(d.name, ep, "project"))
+                row = _ep_row(d.name, ep, "project")
+                row["deleted"] = _ep_deleted(f)
+                add(_project_of(ep, d.name), row, proj_dead)
     if EP_DIR.exists():
         for f in sorted(EP_DIR.glob("*.episode.json")):
             code = f.name.replace(".episode.json", "")
             ep = load_json(f, {})
-            add(_project_of(ep, code), _ep_row(code, ep, "flat"))
+            row = _ep_row(code, ep, "flat")
+            row["deleted"] = _ep_deleted(f)
+            add(_project_of(ep, code), row)
 
     # 项目名以 DB 的 projects.title 为准（那是剧名，不是某一集的标题）
     db_titles = {}
@@ -163,6 +218,12 @@ def list_projects():
     out = []
     for proj, g in groups.items():
         g["episodes"].sort(key=lambda r: _ep_sort_key(r["code"]))
+        live = [e for e in g["episodes"] if not e.get("deleted")]
+        if not include_deleted:
+            # 整项目软删除或整组集都软删除 → 不显示（也不进左侧树）
+            if g["deleted"] or not live:
+                continue
+            g["episodes"] = live
         g["episode_count"] = len(g["episodes"])
         # 剧名优先：集里的 series_title → 库里项目标题 → 第一集标题 → 代号。
         # 不能只用第一集标题——第一集叫「第一集」，显示出来像没起名。
@@ -334,6 +395,11 @@ _spec_db.loader.exec_module(DB)
 _spec2 = importlib.util.spec_from_file_location("engine_adapter", ENGINE_DIR / "引擎适配.py")
 EA = importlib.util.module_from_spec(_spec2)
 _spec2.loader.exec_module(EA)
+
+# 大模型层：界面上每个输入框旁边的「AI」按钮走这里
+_spec3 = importlib.util.spec_from_file_location("platform_llm", PLATFORM / "v2" / "大模型.py")
+LLM = importlib.util.module_from_spec(_spec3)
+_spec3.loader.exec_module(LLM)
 
 
 # ---------------- 数据层 ----------------
@@ -1182,6 +1248,102 @@ def project_clone(src_project, new_code, new_title=None):
     return {"from": src_project, "to": new_code, "project_id": pid,
             "episodes": len(eps), "db_ok": db_ok, "db_error": db_err,
             "files": sum(1 for _ in dst.rglob("*") if _.is_file())}
+
+
+# ---------------- 软删除 / 恢复 ----------------
+
+def soft_delete(kind, project=None, episode=None, by="human:local"):
+    """把项目或剧集移入回收站：只写标记文件，不删任何素材。
+
+    项目 → 项目/<项目>/.project-deleted.json
+    剧集 → 与 episode.json 同目录的 <集号>.deleted.json
+    恢复 = 删掉标记文件。
+    """
+    ts = time.strftime("%Y-%m-%d %H:%M:%S")
+    if kind == "project":
+        if not project:
+            raise ValueError("缺项目代号")
+        d = project_dir(project)
+        if not d.exists():
+            raise ValueError(f"项目 {project} 不存在")
+        marker = d / PROJ_DEL_MARK
+        rel = _write_mark(marker, {"kind": "project", "project": project,
+                                   "deleted_at": ts, "by": by})
+        return {"kind": "project", "project": project, "marker": rel,
+                "deleted_at": ts}
+    if kind != "episode":
+        raise ValueError(f"未知删除类型 {kind}")
+    if not project or not episode:
+        raise ValueError("删剧集需要 project + episode")
+    f = ep_json_path(episode, project)
+    if not f.exists():
+        raise ValueError(f"剧集 {project}/{episode} 不存在")
+    marker = f.with_name(f"{episode}{DEL_MARK}")
+    rel = _write_mark(marker, {"kind": "episode", "project": project,
+                               "episode": episode, "deleted_at": ts, "by": by})
+    return {"kind": "episode", "project": project, "episode": episode,
+            "marker": rel, "deleted_at": ts}
+
+
+def restore_deleted(kind, project=None, episode=None):
+    """从回收站恢复：删掉标记文件即可，内容一直都在。"""
+    if kind == "project":
+        if not project:
+            raise ValueError("缺项目代号")
+        marker = project_dir(project) / PROJ_DEL_MARK
+        what = f"项目 {project}"
+    elif kind == "episode":
+        if not project or not episode:
+            raise ValueError("恢复剧集需要 project + episode")
+        f = ep_json_path(episode, project)
+        marker = f.with_name(f"{episode}{DEL_MARK}")
+        what = f"剧集 {project}/{episode}"
+    else:
+        raise ValueError(f"未知恢复类型 {kind}")
+    if not marker.exists():
+        raise ValueError(f"{what} 不在回收站")
+    marker.unlink()
+    return {"kind": kind, "project": project, "episode": episode,
+            "restored": what}
+
+
+def list_trash():
+    """回收站：项目 + 剧集（已软删除、内容仍完整）。"""
+    projs, eps = [], []
+    seen = set()
+
+    def add_ep(project, marker):
+        code = marker.name[:-len(DEL_MARK)]
+        key = (project, code)
+        if key in seen:
+            return
+        seen.add(key)
+        eps.append({"project": project, "episode": code,
+                    "deleted_at": _mark_ts(marker)})
+
+    if PROJECTS_DIR.exists():
+        for d in sorted(PROJECTS_DIR.iterdir()):
+            if not d.is_dir():
+                continue
+            mk = d / PROJ_DEL_MARK
+            dead = mk.exists()
+            if dead:
+                projs.append({"project": d.name, "deleted_at": _mark_ts(mk)})
+                continue
+            # 旧布局：d 本身是一集，标记在 d/01-剧本/
+            for m in (d / "01-剧本").glob(f"*{DEL_MARK}"):
+                add_ep(d.name, m)
+            # 新布局：d 是项目，标记在 d/<集号>/01-剧本/
+            for sd in sorted(d.iterdir()):
+                if not sd.is_dir():
+                    continue
+                for m in (sd / "01-剧本").glob(f"*{DEL_MARK}"):
+                    add_ep(d.name, m)
+    if EP_DIR.exists():
+        for m in sorted(EP_DIR.glob(f"*{DEL_MARK}")):
+            add_ep("", m)
+    return {"projects": projs, "episodes": eps,
+            "total": len(projs) + len(eps)}
 
 
 def _srt_ts(sec):
@@ -2466,6 +2628,109 @@ def _new_episode(pl, project, code, title, story):
             "file": str(out.relative_to(ROOT))}
 
 
+# ================= 大模型：输入框旁边的「AI」按钮 =================
+# 每个字段的写作要求。前端只传 kind，规则放在后端 —— 调参时改一处即可，
+# 不用重建整个前端（前端在镜像里，重建一次要很久）。
+AI_FIELD_RULES = {
+    "title": ("本集标题",
+              "8–14 个汉字，点出本集的核心冲突或反转，不剧透结局，不加书名号"),
+    "episode_title": ("剧集标题", "6–14 个汉字，有画面感，能让人想点开"),
+    "episode_code": ("剧集代号", "形如 EP02 的代号，EP + 两位数字"),
+    "series_title": ("剧名", "6–14 个汉字，有钩子，符合题材，不加书名号"),
+    "synopsis": ("本集梗概",
+                 "80–150 字：谁遇到什么事、冲突如何升级、结尾留什么钩子；"
+                 "用讲故事的口吻，不要分镜术语"),
+    "story": ("整部剧的故事梗概",
+              "150–250 字：主角是谁、想要什么、遇到什么阻力、最大的反转是什么；"
+              "口语化，不要文学腔，不要分点"),
+    "hook": ("3 秒钩子", "一句话、不超过 25 字，第一句就要抓人，可直接当开场台词或旁白"),
+    "cliffhanger": ("结尾悬念", "一句话、不超过 30 字，留下强烈疑问，让人想看下一集"),
+    "line": ("台词",
+             "一句口语化的中文台词，不超过 70 字（约 14 秒），符合角色当下的处境；"
+             "不要引号、不要旁白说明"),
+    "prompt": ("画面提示词（给视频生成模型）",
+               "英文，40–80 词；只写场景、光线、服装、景别、机位；"
+               "**不要写身体动作细节**（会让口型同步失效）；"
+               "结尾固定加一句 Static camera, no camera movement."),
+    "character": ("角色名", "2–4 个汉字的人名，符合题材；只输出名字本身"),
+    "emotion": ("情绪标签", "2–4 个汉字，如 隐忍 / 慌乱 / 讥讽；只输出标签"),
+    "note": ("审核意见", "30–80 字，具体指出问题与修改建议，语气克制"),
+    "extra": ("补充设定",
+              "一到两句具体、可执行的补充要求，例如场景限制、人物外形、不能出现的元素"),
+    "generic": ("这段内容", "简洁、可直接使用的中文，20–60 字，贴合字段名称与上下文"),
+}
+
+
+def _ai_clean(text):
+    """模型常带「好的」「以下是」或引号/代码块，这里只留正文。"""
+    t = (text or "").strip()
+    t = t.replace("```", "").strip()
+    t = t.lstrip("「『\"'").rstrip("」』\"'")
+    for pre in ("好的，", "好的:", "好的：", "当然，", "以下是", "这是"):
+        if t.startswith(pre):
+            t = t[len(pre):].lstrip("：:，, ")
+    return t.strip()
+
+
+def ai_field(kind, field_label="", current="", extra=None):
+    """给某个输入框生成一段可直接填入的文本（不写文件，纯建议）。"""
+    extra = extra or {}
+    rule_label, rule = AI_FIELD_RULES.get(kind) or AI_FIELD_RULES["generic"]
+    ep = episode() or {}
+    ee = ep.get("episode") or {}
+    st = ep.get("style") or {}
+    series = ee.get("series_title") or ee.get("title") or ""
+    genre = st.get("genre") or ""
+
+    bg = []
+    if series:
+        bg.append(f"剧名：{series}")
+    if genre:
+        bg.append(f"题材：{genre}")
+    if ee.get("title"):
+        bg.append(f"本集：{ee.get('title')}")
+    syn = ee.get("synopsis") or (ep.get("outline") or {}).get("synopsis") or ""
+    if syn:
+        bg.append(f"本集梗概：{syn}")
+    for key, lab in (("story", "整部剧梗概"), ("shot", "所在镜头"),
+                     ("character", "角色"), ("emotion", "情绪"),
+                     ("series", "剧名"), ("title", "本集标题")):
+        v = str(extra.get(key) or "").strip()
+        if v and v not in (series, ee.get("title")):
+            bg.append(f"{lab}：{v[:300]}")
+    if kind == "episode_code" and CURRENT["project"]:
+        try:
+            n = len(list_episodes(CURRENT["project"])) + 1
+            bg.append(f"该项目已有 {n - 1} 集，下一集代号应为 EP{n:02d}")
+        except Exception:
+            pass
+
+    prompt = f"""请为「{field_label or rule_label}」写内容。
+
+要求：{rule}
+
+【已知信息】
+{chr(10).join(bg) if bg else "（暂无更多背景，按短剧常规写）"}
+
+【当前内容】（可改写，也可完全重写）
+{current.strip()[:600] if current.strip() else "（空）"}
+
+只输出要填进去的内容本身：不要解释、不要加引号、不要 markdown、不要说「好的」。"""
+
+    max_tokens = 900 if kind in ("synopsis", "story", "prompt") else 400
+    r = LLM.chat(prompt, system=(
+        "你是中文短剧编剧与分镜师，熟悉红果短剧：竖屏 9:16、单集 60–90 秒、"
+        "台词约 5 字/秒、单句不超过 70 字。只输出结果本身，不解释。"),
+        temperature=0.9, max_tokens=max_tokens)
+    if not r.get("ok"):
+        raise RuntimeError(r.get("error") or "大模型调用失败")
+    text = _ai_clean(r.get("content"))
+    if not text:
+        raise RuntimeError("模型返回了空内容，再点一次试试")
+    return {"text": text, "kind": kind, "model": r.get("model"),
+            "usage": r.get("usage")}
+
+
 # ================= ComfyUI =================
 WORKFLOW_DIR = PLATFORM / "工作流"
 COMFY = CFG.COMFY_API.rstrip("/")
@@ -2882,8 +3147,12 @@ class Handler(BaseHTTPRequestHandler):
                 state["db"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
             return self._send(200, state)
         if path == "/api/projects":
-            return self._send(200, {"projects": list_projects(),
+            return self._send(200, {"projects": list_projects(
+                                        include_deleted=bool(q.get("include_deleted"))),
                                     "current": dict(CURRENT)})
+
+        if path == "/api/trash":
+            return self._send(200, list_trash())
 
         if path == "/api/genres":
             # 题材库：给新建项目向导用。普通用户只需要选一个题材，
@@ -3046,7 +3315,17 @@ class Handler(BaseHTTPRequestHandler):
                 limit = max(1, min(200, int((q.get("limit") or ["50"])[0])))
             except Exception:
                 limit = 50
-            return self._send(200, {"jobs": DB.list_jobs(limit=limit),
+            # 任务页是全局的：默认全部，可按「当前剧集 / 当前项目」收窄。
+            scope = (q.get("scope") or ["all"])[0]
+            pid, eid = _db_ctx()
+            if scope == "episode":
+                rows = DB.list_jobs(episode_id=eid, limit=limit) if eid else []
+            elif scope == "project":
+                rows = DB.list_jobs(project_id=pid, limit=limit) if pid else []
+            else:
+                rows = DB.list_jobs(limit=limit)
+            return self._send(200, {"jobs": rows, "scope": scope,
+                                    "project_id": pid, "episode_id": eid,
                                     "db_ok": DB.health().get("ok")})
         if path.startswith("/api/jobs/"):
             try:
@@ -3213,6 +3492,66 @@ class Handler(BaseHTTPRequestHandler):
                            payload.get("episode") or payload.get("code") or "")
             except FileNotFoundError as e:
                 return self._send(404, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r})
+
+        if path == "/api/project/delete":
+            try:
+                r = soft_delete("project", project=payload.get("name") or payload.get("project"),
+                                by="human:local")
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r,
+                                    "projects": list_projects()})
+
+        if path == "/api/episode/delete":
+            try:
+                r = soft_delete("episode",
+                                project=payload.get("project") or CURRENT["project"],
+                                episode=payload.get("episode") or payload.get("code"),
+                                by="human:local")
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r,
+                                    "episodes": list_episodes(payload.get("project")
+                                                              or CURRENT["project"])})
+
+        if path == "/api/restore":
+            try:
+                r = restore_deleted(str(payload.get("kind") or ""),
+                                    payload.get("project"), payload.get("episode"))
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r, "projects": list_projects()})
+
+        if path == "/api/project/restore":
+            try:
+                r = restore_deleted("project", project=payload.get("name") or payload.get("project"))
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r, "projects": list_projects()})
+
+        if path == "/api/episode/restore":
+            try:
+                r = restore_deleted("episode",
+                                    project=payload.get("project") or CURRENT["project"],
+                                    episode=payload.get("episode") or payload.get("code"))
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e)})
+            return self._send(200, {"ok": True, **r,
+                                    "episodes": list_episodes(payload.get("project")
+                                                              or CURRENT["project"])})
+
+        if path == "/api/ai/fill":
+            # 输入框旁的「AI」按钮：只返回建议文本，不写任何文件。
+            # 用户确认填入后再走各自的保存流程 —— AI 不拥有事实源。
+            try:
+                kind = str(payload.get("kind") or "generic")
+                r = ai_field(kind, str(payload.get("label") or ""),
+                             str(payload.get("current") or ""),
+                             payload.get("extra") or {})
+            except Exception as e:
+                return self._send(400, {"ok": False,
+                                        "error": f"{type(e).__name__}: {e}"})
             return self._send(200, {"ok": True, **r})
 
         if path == "/api/project/new":

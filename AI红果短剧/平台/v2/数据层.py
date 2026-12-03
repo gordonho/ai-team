@@ -321,11 +321,22 @@ def get_job(job_id):
     return query_one("SELECT * FROM jobs WHERE id=%s", (job_id,))
 
 
-def list_jobs(episode_id=None, limit=50):
+def list_jobs(episode_id=None, limit=50, project_id=None):
+    """任务列表。episode_id 精确到集；project_id 收窄到项目（join episodes）。
+
+    项目/集号一并带出来，任务中心（全局）才看得出每条任务属于哪部剧。
+    """
+    sel = ("SELECT j.*, e.code AS episode_code, p.name AS project_name,"
+           " p.title AS project_title FROM jobs j"
+           " LEFT JOIN episodes e ON e.id=j.episode_id"
+           " LEFT JOIN projects p ON p.id=e.project_id")
     if episode_id:
-        return query("SELECT * FROM jobs WHERE episode_id=%s ORDER BY id DESC LIMIT %s",
+        return query(sel + " WHERE j.episode_id=%s ORDER BY j.id DESC LIMIT %s",
                      (episode_id, limit))
-    return query("SELECT * FROM jobs ORDER BY id DESC LIMIT %s", (limit,))
+    if project_id:
+        return query(sel + " WHERE e.project_id=%s ORDER BY j.id DESC LIMIT %s",
+                     (project_id, limit))
+    return query(sel + " ORDER BY j.id DESC LIMIT %s", (limit,))
 
 
 def fail_stale_jobs(note="服务重启，任务中断"):

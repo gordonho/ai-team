@@ -8,6 +8,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const kb = (n) => n < 1024 ? n + " B" : n < 1048576
   ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+// UI 在 ui.js 里挂在 window.UI 上；这里补一个全局别名 ——
+// 之前 app.js 到处直接写 toast(...)，而全局没有这个函数，
+// 每次提示都会抛 ReferenceError 把后续逻辑一起打断。
+const toast = (m, k, ms) => window.UI && UI.toast(m, k, ms);
 
 const S = { projects: [], cur: { project: null, episode: null }, ledgerTab: "assets", page: "script",
             sub: "outline", wfName: null, wf: null, modal: null, treeOpen: {} };
@@ -40,6 +44,100 @@ function showView(id) {
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === id));
   window.scrollTo(0, 0);
 }
+
+/* ================= 输入框旁的「AI」按钮 =================
+ * 规则在服务端（/api/ai/fill）：前端只报「哪个字段 + 当前值 + 附近上下文」，
+ * 拿回一段文本直接填入，用户再决定保存。AI 不直接写 episode.json。
+ */
+const AI_KIND_BY_ID = {
+  edTitle: "title", edSyn: "synopsis", edHook: "hook", edCliff: "cliffhanger",
+  neCode: "episode_code", neTitle: "episode_title", neStory: "synopsis",
+  wzTitle: "series_title", wzStory: "story", wzExtra: "extra",
+  reviewComment: "note",
+};
+const AI_KIND_BY_SE = {
+  text: "line", prompt: "prompt", character_id: "character", emotion: "emotion",
+};
+function aiKind(el) {
+  if (el.dataset.ai) return el.dataset.ai;
+  if (el.id && AI_KIND_BY_ID[el.id]) return AI_KIND_BY_ID[el.id];
+  if (el.dataset.se && AI_KIND_BY_SE[el.dataset.se]) return AI_KIND_BY_SE[el.dataset.se];
+  if (el.classList.contains("line-edit")) return "line";
+  return "generic";
+}
+function aiLabel(el) {
+  const lab = el.closest("label");
+  const s = lab && lab.querySelector("span");
+  return ((s ? s.textContent : el.placeholder) || "").trim();
+}
+function aiExtra(el) {
+  const ex = {};
+  const card = el.closest(".scard");
+  if (card) {
+    const t = card.querySelector('[data-se="text"]');
+    const c = card.querySelector('[data-se="character_id"]');
+    const m = card.querySelector('[data-se="emotion"]');
+    if (t && t !== el) ex.shot = t.value;
+    if (c) ex.character = c.value;
+    if (m) ex.emotion = m.value;
+  }
+  const syn = $("#edSyn"); if (syn && syn !== el) ex.synopsis = syn.value;
+  const story = $("#wzStory"); if (story && story !== el) ex.story = story.value;
+  return ex;
+}
+async function aiFill(el, btn) {
+  const kind = aiKind(el);
+  UI.busy(btn, true);
+  const old = btn.textContent;
+  btn.textContent = "生成中…";
+  try {
+    const r = await post("/api/ai/fill", {
+      kind, label: aiLabel(el), current: el.value || "", extra: aiExtra(el),
+    });
+    if (!r.ok) { toast("AI 生成失败：" + (r.error || ""), "err", 8000); return; }
+    el.value = r.text;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.focus();
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
+    toast("AI 已填入，可再点一次换个版本", "ok");
+  } catch (e) {
+    toast("AI 生成失败：" + String(e), "err");
+  } finally {
+    btn.textContent = old;
+    UI.busy(btn, false);
+  }
+}
+function aiSkip(el) {
+  const t = (el.type || "text").toLowerCase();
+  if (["number", "file", "checkbox", "radio", "search", "password", "hidden",
+       "color", "range", "date", "time"].includes(t)) return true;
+  if (el.readOnly || el.disabled || el.dataset.ai === "off") return true;
+  if (el.closest(".top, .sidebar, #navg, #wfParams")) return true;
+  if (el.placeholder && /搜索/.test(el.placeholder)) return true;
+  return false;
+}
+function decorateAI(root) {
+  (root || document).querySelectorAll("input, textarea").forEach((el) => {
+    if (aiSkip(el)) return;
+    if (el._aiBtn && el._aiBtn.isConnected) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ai-btn";
+    btn.textContent = "✦ AI";
+    btn.title = "让 AI 生成内容并填入（只填不保存）";
+    btn.onclick = (e) => {
+      e.preventDefault(); e.stopPropagation(); aiFill(el, btn);
+    };
+    el.insertAdjacentElement("afterend", btn);
+    el._aiBtn = btn;
+  });
+}
+let _aiScheduled = false;
+new MutationObserver(() => {
+  if (_aiScheduled) return;
+  _aiScheduled = true;
+  requestAnimationFrame(() => { _aiScheduled = false; decorateAI(document); });
+}).observe(document.body, { childList: true, subtree: true });
 
 /* ================= 音频播放条 + 波形 ================= */
 function audioPlayer(url, file) {
@@ -128,13 +226,18 @@ function renderProjects() {
     const done = es.reduce((a, e) => a + (e.rendered || 0), 0);
     return `<div class="pcard" data-proj="${esc(p.project)}">
       <div class="pcard-top"><span class="pcode">${esc(p.project)}</span>
-        <span class="badge">${es.length} 集</span></div>
+        <span class="badge">${es.length} 集</span>
+        <button class="card-x" data-del-proj="${esc(p.project)}" title="删除项目（软删除，可在回收站恢复）">✕</button></div>
       <div class="ptitle">${esc(p.title || p.project)}</div>
       <div class="pmeta">${shots} 个镜头 · 已渲 ${done} 段</div>
       <div class="pfoot">查看剧集 →</div>
     </div>`;
   }).join("");
   $$("#projGrid .pcard").forEach((c) => c.onclick = () => openProject(c.dataset.proj));
+  $$("#projGrid [data-del-proj]").forEach((b) => b.onclick = (e) => {
+    e.stopPropagation();
+    deleteProject(b.dataset.delProj);
+  });
 }
 
 /* ================= 左侧树：项目 → 剧集 ================= */
@@ -221,6 +324,7 @@ function openProject(name) {
   renderEpisodes();
   renderTree();
   showView("v-episodes");
+  setGlobalNav("projects");
 }
 function renderEpisodes() {
   const p = S.projects.find((x) => x.project === S.cur.project);
@@ -235,7 +339,88 @@ function renderEpisodes() {
       <div class="emeta">${e.shots || 0} 镜 · ${e.seconds || 0}s · ${(e.stage || []).length} 阶段完成</div>
       <div class="pfoot">进入工作台 →</div>
     </div>`).join("");
+  $("#epGrid").innerHTML = (p.episodes || []).map((e) => `
+    <div class="ecard" data-ep="${esc(e.code)}">
+      <div class="ecard-top"><span class="ecode">${esc(e.code)}</span>
+        <span class="badge ${e.rendered ? "ok" : ""}">${e.rendered || 0}/${e.shots || 0} 已渲</span>
+        <button class="card-x" data-del-ep="${esc(e.code)}" title="删除剧集（软删除，可在回收站恢复）">✕</button></div>
+      <div class="etitle">${esc(e.title || e.code)}</div>
+      <div class="emeta">${e.shots || 0} 镜 · ${e.seconds || 0}s · ${(e.stage || []).length} 阶段完成</div>
+      <div class="pfoot">进入工作台 →</div>
+    </div>`).join("");
   $$("#epGrid .ecard").forEach((c) => c.onclick = () => openEpisode(S.cur.project, c.dataset.ep));
+  $$("#epGrid [data-del-ep]").forEach((b) => b.onclick = (e) => {
+    e.stopPropagation();
+    deleteEpisode(S.cur.project, b.dataset.delEp);
+  });
+}
+
+/* ================= 软删除 / 恢复 ================= */
+function deleteProject(name) {
+  UI.confirmBox(
+    `确定删除项目「${name}」？`,
+    { title: "删除项目", okText: "删除", danger: true,
+      detail: "这是软删除：所有剧集与素材都还在，只是从列表隐藏。<br>想找回就去顶部「回收站」恢复。" })
+    .then((ok) => {
+      if (!ok) return null;
+      return post("/api/project/delete", { name });
+    })
+    .then(async (r) => {
+      if (!r) return;
+      if (!r.ok) { toast("删除失败：" + (r.error || r.msg || ""), "err"); return; }
+      toast(`项目「${name}」已移入回收站`, "ok");
+      const wasHere = S.cur.project === name;
+      if (wasHere) { S.cur = { project: null, episode: null }; S.page = "script"; }
+      await loadProjects();
+      if (wasHere) { showView("v-projects"); setGlobalNav("projects"); }
+      loadTrash();
+    });
+}
+function deleteEpisode(project, code) {
+  UI.confirmBox(
+    `确定删除剧集「${project}/${code}」？`,
+    { title: "删除剧集", okText: "删除", danger: true,
+      detail: "这是软删除：本集的剧本、分镜、音频与成片都还在，只是从列表隐藏。<br>想找回就去顶部「回收站」恢复。" })
+    .then((ok) => {
+      if (!ok) return null;
+      return post("/api/episode/delete", { project, episode: code });
+    })
+    .then(async (r) => {
+      if (!r) return;
+      if (!r.ok) { toast("删除失败：" + (r.error || r.msg || ""), "err"); return; }
+      toast(`剧集「${code}」已移入回收站`, "ok");
+      const wasOpen = S.cur.project === project && S.cur.episode === code;
+      if (wasOpen) { S.cur = { project, episode: null }; S.page = "script"; }
+      await loadProjects();
+      if (wasOpen) openProject(project);
+      loadTrash();
+    });
+}
+async function loadTrash() {
+  const d = await api("/api/trash");
+  const ps = d.projects || [], es = d.episodes || [];
+  $("#trashStat").textContent = `${ps.length} 个项目 · ${es.length} 集`;
+  $("#trashBody").innerHTML =
+    (ps.length ? `<h3 class="sec">已删除的项目</h3>` + tbl(
+      [{ h: "项目", k: "project" }, { h: "删除时间", k: "deleted_at", cls: "mono" },
+       { h: "操作", f: (r) => `<button class="btn ghost sm" data-restore-proj="${esc(r.project)}">恢复</button>` }],
+      ps, "") : "") +
+    (es.length ? `<h3 class="sec">已删除的剧集</h3>` + tbl(
+      [{ h: "项目", k: "project" }, { h: "剧集", k: "episode" },
+       { h: "删除时间", k: "deleted_at", cls: "mono" },
+       { h: "操作", f: (r) => `<button class="btn ghost sm" data-restore-ep="${esc(r.episode)}" data-project="${esc(r.project || "")}">恢复</button>` }],
+      es, "") : "") ||
+    `<div class="empty">回收站是空的。删除的项目 / 剧集会出现在这里，可随时恢复。</div>`;
+  $$("[data-restore-proj]").forEach((b) => b.onclick = () => restoreTrash("project", { project: b.dataset.restoreProj }));
+  $$("[data-restore-ep]").forEach((b) => b.onclick = () => restoreTrash("episode", { project: b.dataset.project, episode: b.dataset.restoreEp }));
+}
+async function restoreTrash(kind, scope) {
+  const ok = await UI.confirmBox("恢复后回到原来的位置，素材一直没动过。", { title: "恢复", okText: "恢复" });
+  if (!ok) return;
+  const r = await post("/api/restore", Object.assign({ kind }, scope));
+  if (!r.ok) { toast("恢复失败：" + (r.error || ""), "err"); return; }
+  toast(r.restored || "已恢复", "ok");
+  loadProjects(); loadTrash();
 }
 
 /* ================= 视图 C：工作台 ================= */
@@ -246,6 +431,7 @@ async function openEpisode(project, episode) {
   $("#crumb").innerHTML = `${esc(project)} / <b>${esc(episode)}</b>`;
   $("#workTitle").textContent = `${episode} · ${r.title || ""}`;
   showView("v-work");
+  setGlobalNav("projects");
   renderTree();
   await loadOverview();
   await loadFlow();
@@ -490,7 +676,7 @@ async function runStage(stage, page, extra, btn) {
   openDrawer(`执行 ${stage}`);
   pollAction();
 }
-$("#jobPill").onclick = () => { $("#drawer").classList.toggle("open"); };
+$("#jobPill").onclick = () => { showActionDrawer(); };
 
 /* ================= 日志抽屉 ================= */
 function openDrawer(t) {
@@ -501,6 +687,33 @@ function openDrawer(t) {
 function closeDrawer() {
   $("#drawer").classList.remove("open");
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+/** 打开抽屉并立刻灌入当前任务状态（不发这个请求，抽屉就一直是空白）。 */
+async function showActionDrawer() {
+  $("#drawerLog").textContent = "读取中…";
+  $("#drawer").classList.add("open");
+  const s = await api("/api/action");
+  if (!s || s.running === undefined) {
+    $("#drawerTitle").textContent = "任务状态不可用";
+    $("#drawerLog").textContent = "无法读取任务状态，请稍后重试。";
+    return;
+  }
+  if (s.running) {
+    $("#drawerTitle").textContent = `执行中：${s.action || "任务"}（${s.started || ""}）`;
+    $("#drawerLog").textContent = (s.log || []).join("\n") || "已启动，等待输出…";
+    pollAction();
+    return;
+  }
+  // 没在跑：把最近一次的结果显示出来，而不是留一片空白
+  if (s.action) {
+    $("#drawerTitle").textContent =
+      `最近一次：${s.action}（${s.rc === 0 ? "成功" : "失败 rc=" + s.rc}）`;
+    $("#drawerLog").textContent = (s.log || []).join("\n") || "这次没有输出。";
+  } else {
+    $("#drawerTitle").textContent = "当前没有任务在跑";
+    $("#drawerLog").textContent = "点任意「生成 / 渲染」按钮后，这里会实时显示进度。";
+  }
 }
 function pollAction() {
   if (pollTimer) clearInterval(pollTimer);
@@ -525,19 +738,52 @@ function updateJobPill(s) {
   const pill = $("#jobPill");
   if (!pill) return;
   if (s && s.running) {
-    pill.hidden = false;
+    pill.classList.add("on");
     $("#jobPillText").textContent = `${s.action || "任务"} · 进行中`;
     pill.title = "点开看实时日志";
   } else {
-    pill.hidden = true;
+    pill.classList.remove("on");
   }
 }
 
 /* ================= 页面调度 ================= */
+/* ================= 页面调度 ================= */
+/** 全局导航：项目 / 任务 / 工作流 / 回收站（不归属某一集）。 */
+function setGlobalNav(g) {
+  $$("#navg .ng").forEach((b) => b.classList.toggle("active", b.dataset.g === g));
+  const scope = $("#navgScope");
+  if (scope) {
+    scope.textContent = S.cur.project
+      ? `当前：${S.cur.project}${S.cur.episode ? " / " + S.cur.episode : ""}`
+      : "未选项目";
+  }
+}
+function showGlobal(g) {
+  setGlobalNav(g);
+  if (g === "projects") { $("#crumb").textContent = "全部项目"; showView("v-projects"); loadProjects(); return; }
+  if (g === "jobs") { showView("v-jobs"); return loadJobs(); }
+  if (g === "comfy") { showView("v-comfy"); return loadComfy(); }
+  if (g === "trash") { showView("v-trash"); return loadTrash(); }
+}
+$("#navg").addEventListener("click", (e) => {
+  const b = e.target.closest(".ng"); if (!b) return;
+  showGlobal(b.dataset.g);
+});
+$("#jobsScope").onchange = loadJobs;
+$("#btnTrashReload").onclick = loadTrash;
+$("#btnEpProjJobs").onclick = () => { $("#jobsScope").value = "project"; showGlobal("jobs"); };
+$("#btnEpProjWf").onclick = () => showGlobal("comfy");
+$("#btnWorkJobs").onclick = () => { $("#jobsScope").value = "episode"; showGlobal("jobs"); };
+$("#btnWorkWf").onclick = () => showGlobal("comfy");
+$("#btnDeleteProject").onclick = () => { if (S.cur.project) deleteProject(S.cur.project); };
+$("#btnDeleteEpisode").onclick = () => {
+  if (S.cur.project && S.cur.episode) deleteEpisode(S.cur.project, S.cur.episode);
+};
+
 const PAGE_STAGE = {
   script: "大纲", storyboard: "拆镜头", assets: "资产", segments: "拆镜头",
   voice: "配音", characters: "角色", art: "资产", validation: "拆镜头",
-  jobs: null, acceptance: "验收", delivery: "交付", comfy: null,
+  acceptance: "验收", delivery: "交付",
 };
 function renderHint(p) {
   const box = $("#pageHint"); if (!box) return;
@@ -550,6 +796,7 @@ function renderHint(p) {
     ${next ? `<span class="hint-next">下一步 → ${esc(next.stage)}</span>` : `<span class="hint-next">全部阶段已有产物，进入验收放行</span>`}`;
 }
 async function loadPage(p) {
+  if (!PAGE_STAGE.hasOwnProperty(p) && p !== "ledger") p = "script";
   S.page = p;
   $$(".n1").forEach((b) => b.classList.toggle("active", b.dataset.p === p));
   $$(".page").forEach((s) => s.classList.toggle("active", s.id === "p-" + p));
@@ -562,9 +809,7 @@ async function loadPage(p) {
   if (p === "voice") return loadVoice();
   if (p === "characters") return loadCharacters();
   if (p === "art") return loadArt();
-  if (p === "comfy") return loadComfy();
   if (p === "validation") return loadValidation();
-  if (p === "jobs") return loadJobs();
   if (p === "acceptance") return loadAcceptance();
   if (p === "delivery") return loadDelivery();
   if (p === "ledger") return loadLedger(S.ledgerTab);
@@ -1138,16 +1383,27 @@ async function loadValidation() {
       ], d.issues || [], "没有发现一致性问题");
 }
 
-/* ================= 任务中心 ================= */
+/* ================= 全局视图：任务中心 ================= */
 async function loadJobs() {
-  const d = await api("/api/jobs?limit=100");
+  // 任务页是全局的；范围可收窄到当前项目 / 当前剧集。
+  const scope = ($("#jobsScope") && $("#jobsScope").value) || "all";
+  const d = await api("/api/jobs?limit=100&scope=" + encodeURIComponent(scope));
   const jobs = d.jobs || [];
   const running = jobs.filter((j) => j.status === "running" || j.status === "queued").length;
-  $("#jobsStat").textContent = `${jobs.length} 条记录 · ${running} 个进行中`;
+  const scTxt = scope === "episode" ? `当前剧集 ${S.cur.project || "?"}/${S.cur.episode || "?"}`
+    : scope === "project" ? `当前项目 ${S.cur.project || "未选"}`
+    : "全部项目";
+  $("#jobsStat").textContent = `${scTxt} · ${jobs.length} 条记录 · ${running} 个进行中`;
+  if (scope !== "all" && !S.cur.project) {
+    $("#jobsBody").innerHTML = `<div class="empty">还没选项目。先在左侧项目树里选一部剧，或把范围切回「全部项目」。</div>`;
+    return;
+  }
   $("#jobsBody").innerHTML = d.error
     ? `<div class="empty">${esc(d.error)}</div>`
     : tbl([
       { h: "ID", k: "id" },
+      { h: "项目", f: (r) => esc(r.project_title || r.project_name || "—") },
+      { h: "剧集", f: (r) => esc(r.episode_code || "—") },
       { h: "阶段", k: "kind" },
       { h: "状态", f: (r) => `<span class="badge ${r.status === "succeeded" ? "ok" : (r.status === "failed" ? "bad" : "")}">${esc(r.status || "—")}</span>` },
       { h: "开始", f: (r) => esc(r.started_at || "—") },
@@ -1696,10 +1952,12 @@ async function wizardBack() {
 /* ================= 事件绑定 ================= */
 $("#btnHome").onclick = () => {
   $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-home");
+  setGlobalNav("projects");
 };
 $("#btnHomeNew").onclick = () => openModal("project");
 $("#btnHomeList").onclick = () => {
   $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
+  setGlobalNav("projects");
 };
 $("#sideNewProj").onclick = () => openModal("project");
 $("#treeSearch").oninput = renderTree;
@@ -1718,6 +1976,7 @@ $("#btnSideToggle").onclick = () => {
 try { setSidebar(localStorage.getItem("wb.sideCollapsed") === "1"); } catch (e) {}
 $("#btnBackProj").onclick = () => {
   $("#crumb").textContent = "全部项目"; loadProjects(); showView("v-projects");
+  setGlobalNav("projects");
 };
 $("#btnBackEps").onclick = () => {
   $("#crumb").innerHTML = `<b>${esc(S.cur.project || "")}</b>`;
@@ -1848,3 +2107,4 @@ setInterval(async () => {
 
 loadProjects();
 loadOverview();
+decorateAI(document);

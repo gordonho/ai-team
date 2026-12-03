@@ -31,16 +31,25 @@ button,select,input{font-family:inherit}
 .eng.off i{background:var(--bad)}
 .clock{font-size:11.5px;color:var(--dim2);font-variant-numeric:tabular-nums}
 
+/* 全局导航：任务 / 工作流 / 回收站是全局的，不归属某一集 */
+.navg{display:flex;align-items:center;gap:4px;padding:6px 20px;background:var(--bg2);
+  border-bottom:1px solid var(--line);position:sticky;top:53px;z-index:29}
+.ng{background:none;border:1px solid transparent;color:var(--dim);padding:5px 14px;
+  border-radius:14px;font-size:12.5px;cursor:pointer;font-family:inherit}
+.ng:hover{color:var(--fg);background:var(--panel)}
+.ng.active{background:var(--gold);color:#1a1206;border-color:var(--gold);font-weight:600}
+.navg-scope{margin-left:auto;font-size:11.5px;color:var(--dim2)}
+
 /* 一级导航 */
 .nav1{display:flex;gap:2px;padding:0 20px;background:var(--bg2);
-  border-bottom:1px solid var(--line);position:sticky;top:53px;z-index:29}
+  border-bottom:1px solid var(--line);position:sticky;top:93px;z-index:28}
 .n1{background:none;border:none;color:var(--dim);padding:9px 15px;cursor:pointer;
   font-size:13.5px;border-bottom:2px solid transparent}
 .n1:hover{color:var(--fg)}
 .n1.active{color:var(--gold);border-bottom-color:var(--gold);font-weight:600}
 /* 二级导航 */
 .nav2{display:flex;gap:2px;padding:7px 20px;background:var(--bg);
-  border-bottom:1px solid var(--line);position:sticky;top:93px;z-index:28}
+  border-bottom:1px solid var(--line);position:sticky;top:133px;z-index:27}
 .n2{background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--dim);
   padding:3px 13px;cursor:pointer;font-size:12.5px}
 .n2:hover{color:var(--fg)}
@@ -214,10 +223,10 @@ tbody tr:hover td{background:rgba(74,158,255,.05)}
   object-fit:cover;display:block;background:#0e1626}
 
 /* ================= 左右布局：左侧树 + 右侧内容 ================= */
-.app-shell{display:flex;align-items:flex-start;min-height:calc(100vh - 54px)}
+.app-shell{display:flex;align-items:flex-start;min-height:calc(100vh - 93px)}
 .sidebar{width:252px;flex:0 0 252px;align-self:stretch;background:var(--bg2);
-  border-right:1px solid var(--line);position:sticky;top:53px;
-  height:calc(100vh - 53px);display:flex;flex-direction:column;overflow:hidden}
+  border-right:1px solid var(--line);position:sticky;top:93px;
+  height:calc(100vh - 93px);display:flex;flex-direction:column;overflow:hidden}
 .app-shell.side-collapsed .sidebar{display:none}
 .side-toggle{font-size:14px;line-height:1;padding:5px 9px}
 .side-head{display:flex;align-items:center;gap:8px;padding:12px 14px;
@@ -327,9 +336,13 @@ tbody tr:hover td{background:rgba(74,158,255,.05)}
 .fld-hint{display:block;font-size:11px;color:var(--dim2);margin-top:3px;line-height:1.5}
 
 /* 顶部任务胶囊：长任务进行中，随时能点开看进度 */
-.job-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(232,178,58,.13);
+.job-pill{display:none;align-items:center;gap:6px;background:rgba(232,178,58,.13);
   border:1px solid rgba(232,178,58,.45);color:var(--gold);border-radius:20px;
   padding:4px 11px;font-size:12px;cursor:pointer;font-family:inherit}
+/* 有任务时才显示。用 class 而不是 hidden 属性：
+   display:inline-flex 会盖掉浏览器对 [hidden] 的 display:none，
+   之前就是这条让胶囊一直亮着、说「执行中」但根本没任务在跑。 */
+.job-pill.on{display:inline-flex}
 .job-pill:hover{background:rgba(232,178,58,.2)}
 .jp-spin{width:11px;height:11px;border:2px solid rgba(232,178,58,.3);
   border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
@@ -354,6 +367,16 @@ tbody tr:hover td{background:rgba(74,158,255,.05)}
   border-radius:6px;padding:6px 11px;font-size:12.5px;min-width:200px}
 .search:focus{outline:1px solid var(--gold);outline-offset:1px}
 
+/* 输入框旁的「AI」按钮：点一下让大模型生成内容并直接填入 */
+.ai-btn{background:rgba(232,178,58,.12);border:1px solid rgba(232,178,58,.45);
+  color:var(--gold);border-radius:12px;padding:2px 8px;font-size:11px;line-height:1.5;
+  cursor:pointer;white-space:nowrap;flex:0 0 auto;font-family:inherit}
+.ai-btn:hover{background:rgba(232,178,58,.24)}
+.ai-btn.btn-busy{opacity:.6;cursor:wait}
+.fld .ai-btn{align-self:center}
+.fld.wide .ai-btn{align-self:flex-end}
+textarea + .ai-btn{margin-top:4px}
+
 /* 项目卡片 */
 .proj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));
   gap:14px;padding:18px 20px;max-width:1560px;margin:0 auto}
@@ -361,7 +384,12 @@ tbody tr:hover td{background:rgba(74,158,255,.05)}
   padding:15px 16px;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
 .pcard:hover{transform:translateY(-2px);border-color:var(--gold);
   box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.pcard-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.pcard-top{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.pcard-top .badge{margin-left:auto}
+.card-x{background:none;border:1px solid var(--line2);color:var(--dim2);
+  width:22px;height:22px;border-radius:5px;cursor:pointer;font-size:12px;
+  line-height:1;padding:0;flex:0 0 auto}
+.card-x:hover{border-color:var(--bad);color:var(--bad);background:rgba(244,104,95,.1)}
 .pcode{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--gold);
   background:rgba(232,178,58,.1);border:1px solid rgba(232,178,58,.32);
   border-radius:4px;padding:2px 8px}
@@ -378,7 +406,8 @@ tbody tr:hover td{background:rgba(74,158,255,.05)}
 .ecard{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px 15px;
   cursor:pointer;transition:transform .12s,border-color .12s}
 .ecard:hover{transform:translateY(-2px);border-color:var(--accent)}
-.ecard-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ecard-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ecard-top .badge{margin-left:auto}
 .ecode{font-family:ui-monospace,monospace;font-size:12px;color:var(--accent)}
 .etitle{font-size:14px;font-weight:600;margin-bottom:4px}
 .emeta{font-size:11.5px;color:var(--dim)}
@@ -605,7 +634,7 @@ a{color:var(--accent);text-decoration:none}
   .top{padding:8px 12px;flex-wrap:wrap;gap:8px}
   .top-l{gap:9px}
   .clock{display:none}
-  .sidebar{position:fixed;left:0;top:53px;bottom:0;z-index:40;width:min(280px,84vw);
+  .sidebar{position:fixed;left:0;top:93px;bottom:0;z-index:40;width:min(280px,84vw);
     flex-basis:auto;box-shadow:6px 0 26px rgba(0,0,0,.55)}
   .app-shell.side-collapsed .sidebar{display:none}
   main{padding:12px 12px 60px}
@@ -613,8 +642,13 @@ a{color:var(--accent);text-decoration:none}
     scrollbar-width:none}
   .nav1::-webkit-scrollbar{display:none}
   .n1{flex:0 0 auto;padding:9px 12px;font-size:13px}
-  .nav2{overflow-x:auto;padding:7px 12px;top:93px}
+  .nav2{overflow-x:auto;padding:7px 12px;top:133px}
   .n2{flex:0 0 auto}
+  .navg{overflow-x:auto;padding:6px 12px;-webkit-overflow-scrolling:touch;
+    scrollbar-width:none}
+  .navg::-webkit-scrollbar{display:none}
+  .navg-scope{display:none}
+  .ng{flex:0 0 auto}
   .vhead{flex-wrap:wrap;gap:8px;height:auto}
   .vhead h1{font-size:16px}
   .two{grid-template-columns:1fr}
