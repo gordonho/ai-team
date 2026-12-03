@@ -44,6 +44,12 @@ def _open_browser(port: int, delay: float = 1.2) -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
+def _cli_argv(argv):
+    """打包后 `exe --files a.pdf` 里的参数：首个参数是 exe 路径，要保留成 prog。"""
+    out = [argv[0]] + list(argv[1:])
+    return out
+
+
 def main() -> None:
     # PyInstaller 单文件 + 多进程保护（uvicorn/worker 里会用到）
     multiprocessing.freeze_support()
@@ -62,7 +68,7 @@ def main() -> None:
     if len(sys.argv) > 1:
         from cli import main as cli_main
 
-        sys.argv[0] = "cli.py"
+        sys.argv = _cli_argv(sys.argv)
         cli_main()
         return
 

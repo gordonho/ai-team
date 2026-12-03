@@ -52,8 +52,38 @@ jobs:
               if ($r.StatusCode -eq 200) { Write-Host $r.Content; $ok = $true; break }
             } catch { Start-Sleep -Seconds 3 }
           }
+          if (-not $ok) {
+            Get-Process | Where-Object { $_.ProcessName -like "*评级*" } | Stop-Process -Force
+            Write-Error "health check failed"; exit 1
+          }
+
+      - name: Smoke test demo audit (the real path users click)
+        shell: pwsh
+        run: |
+          $body = @{ use_ocr = "true"; level = "4"; use_ai = "false"; scope = "auto"; standard = "2025" }
+          try {
+            $r = Invoke-RestMethod -Uri "http://127.0.0.1:18765/api/audit/demo" `
+                 -Method Post -Body $body -TimeoutSec 300
+          } catch {
+            Write-Error "POST /api/audit/demo failed: $_"
+            exit 1
+          }
+          Write-Host "job_id=$($r.job_id)"
+          $done = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 3
+            $j = Invoke-RestMethod -Uri "http://127.0.0.1:18765/api/job/$($r.job_id)" -TimeoutSec 30
+            Write-Host "status=$($j.status)"
+            if ($j.status -eq "done") { $done = $true; break }
+            if ($j.status -eq "error") { Write-Error "job error: $($j.error)"; exit 1 }
+          }
+          if (-not $done) { Write-Error "audit job did not finish"; exit 1 }
+          $rep = Invoke-WebRequest -Uri "http://127.0.0.1:18765/api/report/$($r.job_id)" -TimeoutSec 60
+          if ($rep.StatusCode -ne 200 -or $rep.Content.Length -lt 5000) {
+            Write-Error "report too small: status=$($rep.StatusCode) len=$($rep.Content.Length)"; exit 1
+          }
+          Write-Host "report bytes=$($rep.Content.Length)"
           Get-Process | Where-Object { $_.ProcessName -like "*评级*" } | Stop-Process -Force
-          if (-not $ok) { Write-Error "health check failed"; exit 1 }
 
       - name: Upload exe
         uses: actions/upload-artifact@v4

@@ -179,17 +179,27 @@ async def audit(files: list[UploadFile] = File(...),
 def audit_demo(use_ocr: bool = Form(True), level: int = Form(4),
                use_ai: bool = Form(True), scope: str = Form("auto"),
                standard: str = Form("2025")):
-    """一键试跑：生成带典型缺陷的示例材料并立即审核。"""
-    import subprocess
-    import sys
-    script = os.path.join(BASE, "samples", "make_sample.py")
-    if not os.path.exists(script):
-        raise HTTPException(404, "缺少示例生成脚本")
-    subprocess.run([sys.executable, script], cwd=BASE, check=True,
-                   capture_output=True, timeout=180)
-    pdfs = [os.path.join(BASE, "samples", f) for f in
+    """一键试跑：生成带典型缺陷的示例材料并立即审核。
+
+    打包成单文件 exe 后不能再 fork 子进程跑 .py（sys.executable 是 exe 本身，
+    解包目录还是只读的），改为进程内直接调用生成函数。
+    """
+    sample_dir = _paths.writable("samples")
+    try:
+        import samples.make_sample as _ms
+
+        _ms.BASE = sample_dir
+        _ms.TMP = os.path.join(sample_dir, ".tmp")
+        os.makedirs(_ms.TMP, exist_ok=True)
+        for _build in (_ms.build_basic, _ms.build_option, _ms.build_quality):
+            _build()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"示例材料生成失败：{type(e).__name__}: {e}")
+    pdfs = [os.path.join(sample_dir, f) for f in
             ("示例_基本项.pdf", "示例_选择项.pdf", "示例_数据质量.pdf")
-            if os.path.exists(os.path.join(BASE, "samples", f))]
+            if os.path.exists(os.path.join(sample_dir, f))]
     if not pdfs:
         raise HTTPException(500, "示例材料生成失败")
     jid = engine.new_job(pdfs, level=level, use_ai=use_ai, scope=scope, standard=standard)

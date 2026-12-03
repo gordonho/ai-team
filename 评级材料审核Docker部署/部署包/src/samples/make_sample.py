@@ -12,7 +12,21 @@ import os
 import pymupdf
 from PIL import Image, ImageDraw, ImageFont
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+def _out_base() -> str:
+    """输出目录：默认脚本同级；打包成 exe 后写只读解包目录会失败，改写到 data/samples。"""
+    import sys
+
+    env = (os.environ.get("ZSAUDIT_SAMPLE_DIR") or "").strip()
+    if env:
+        return env
+    if getattr(sys, "frozen", False):
+        from core import paths as _paths
+
+        return _paths.writable("samples")
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+BASE = _out_base()
 TMP = os.path.join(BASE, ".tmp")
 os.makedirs(TMP, exist_ok=True)
 
@@ -226,6 +240,16 @@ def build_quality() -> str:
 
 
 if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="", help="输出目录（默认脚本同级或 data/samples）")
+    a = ap.parse_args()
+    if a.out:
+        BASE = os.path.abspath(a.out)
+        os.makedirs(BASE, exist_ok=True)
+        TMP = os.path.join(BASE, ".tmp")
+        os.makedirs(TMP, exist_ok=True)
     paths = [build_basic(), build_option(), build_quality()]
     for p in paths:
         print("生成:", p)
