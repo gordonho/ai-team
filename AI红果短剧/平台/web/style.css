@@ -437,6 +437,12 @@ textarea + .ai-btn{margin-top:4px}
 .fld textarea{resize:vertical;line-height:1.5;font-family:inherit}
 .fld input:focus,.fld select:focus,.fld textarea:focus{outline:1px solid var(--gold);outline-offset:1px}
 .fld input[readonly]{color:var(--dim);background:transparent}
+
+/* 表格里的可编辑单元格（角色 / 场景 / 分集大纲） */
+.cell-in{width:100%;min-width:120px;background:var(--panel2);border:1px solid var(--line2);
+  color:var(--fg);border-radius:4px;padding:4px 6px;font-size:12px;font-family:inherit}
+.cell-in:focus{outline:1px solid var(--gold);outline-offset:1px}
+.kv .dim{color:var(--dim);font-weight:400}
 .note{font-size:11.5px;color:var(--dim);line-height:1.55;margin-top:8px}
 
 /* 二级视图 */

@@ -465,9 +465,10 @@ def stage_shots(code, actor="agent:hermes", target_seconds=None):
     if mine is None:
         mine = eps[0] if len(eps) == 1 else (eps[min(ep_no - 1, len(eps) - 1)] or {})
 
-    # 本集自己的梗概优先（用户在剧本页可以改），其次大纲里本集的梗概。
-    own = ((ep.get("outline") or {}).get("synopsis")
-           or (ep.get("episode") or {}).get("synopsis") or "")
+    # 本集自己的梗概优先：episode.synopsis 是「这一集」的剧情；
+    # outline.synopsis 是整部剧梗概（老数据里也可能存着本集剧情，做兜底）。
+    own = ((ep.get("episode") or {}).get("synopsis")
+           or (ep.get("outline") or {}).get("synopsis") or "")
     story = own or mine.get("synopsis") or outline.get("logline") or ""
     if not story:
         raise RuntimeError("没有可用于拆镜头的剧情文本")

@@ -98,11 +98,32 @@
     <div class="spacer"></div>
     <button class="btn ghost" id="btnEpProjJobs" title="查看属于本项目的任务">本项目任务</button>
     <button class="btn ghost" id="btnEpProjWf" title="配置 / 调用本项目的工作流">工作流</button>
+    <button class="btn primary" id="btnProjGen" title="用 AI 一次性生成整部剧的分集与剧本">✦ AI 生成整部剧</button>
     <button class="btn primary" id="btnNewEpisode">+ 新建剧集</button>
     <button class="btn ghost" id="btnDeleteProject" style="color:var(--bad);border-color:rgba(244,104,95,.45)">删除项目</button>
   </div>
   <main>
     <div class="proj-stats" id="projStats"></div>
+
+    <div class="panel"><h3>AI 生成整部剧
+        <span class="note">（一次性写好所有剧集的标题与剧情，之后每一集都能手动改）</span></h3>
+      <div class="pf-row">
+        <label class="fld"><span>做几集</span>
+          <input id="pgEps" type="number" min="1" max="60" value=""></label>
+        <label class="fld"><span>同时拆成分镜</span>
+          <select id="pgShots" data-ai="off">
+            <option value="1">是（推荐，最慢但可直接改镜头）</option>
+            <option value="0">否，只写剧本大纲</option>
+          </select></label>
+        <label class="fld"><span>已有镜头</span>
+          <select id="pgOverwrite" data-ai="off">
+            <option value="0">跳过，保留我改过的内容（推荐）</option>
+            <option value="1">全部重新生成（会覆盖已有镜头）</option>
+          </select></label>
+        <button class="btn primary" id="btnProjGen2">开始生成</button>
+        <span class="stat" id="pgStat">已有剧集只补齐空内容，不会覆盖你写的字</span>
+      </div>
+    </div>
 
     <div class="panel"><h3>项目设定<span class="note">（保存后写入本剧所有剧集）</span></h3>
       <div id="projForm"></div>
@@ -147,54 +168,48 @@
     </div>
   </div>
 
+  <!-- 按短剧制作的时间线排列：剧本 → 分镜 → 角色美术 → 出图 → 配音 → 成片 → 验收 → 发布 -->
   <nav class="nav1" id="nav1">
     <button class="n1 active" data-p="script">剧本</button>
     <button class="n1" data-p="storyboard">分镜</button>
+    <button class="n1" data-p="cast">角色美术</button>
     <button class="n1" data-p="assets">出图</button>
-    <button class="n1" data-p="segments">段落</button>
     <button class="n1" data-p="voice">配音</button>
-    <button class="n1" data-p="characters">角色</button>
-    <button class="n1" data-p="art">美术</button>
-    <button class="n1" data-p="validation">校验</button>
+    <button class="n1" data-p="film">成片</button>
     <button class="n1" data-p="acceptance">验收</button>
-    <button class="n1" data-p="ledger">账本</button>
     <button class="n1" data-p="delivery">发布</button>
-  </nav>
-
-  <!-- 二级导航：只在剧本页出现 -->
-  <nav class="nav2" id="nav2">
-    <button class="n2 active" data-s="outline">大纲</button>
-    <button class="n2" data-s="roles">角色</button>
-    <button class="n2" data-s="art">美术</button>
-    <button class="n2" data-s="episodes">分集</button>
   </nav>
 
   <main>
     <!-- ========== 剧本 ========== -->
     <section class="page active" id="p-script">
       <div class="pform" id="form-script"></div>
-      <div class="sub active" id="sub-outline">
-        <div class="panel"><h3>本集大纲</h3><div id="outlineBox"></div></div>
-        <div class="panel"><h3>梗概与钩子（可直接改，改完点保存）</h3><div id="outlineEdit"></div></div>
-      </div>
-      <div class="sub" id="sub-roles">
-        <div class="panel"><h3>角色（剧本视角）</h3><div id="scriptRoles"></div></div>
-      </div>
-      <div class="sub" id="sub-art">
-        <div class="panel"><h3>美术设定</h3><div id="scriptArt"></div></div>
-      </div>
-      <div class="sub" id="sub-episodes">
-        <div class="panel"><h3>本项目的剧集</h3><div id="scriptEps"></div></div>
-      </div>
+      <div class="panel"><h3>本集大纲</h3><div id="outlineBox"></div></div>
+      <div class="panel"><h3>梗概与钩子（可直接改，改完点保存）</h3><div id="outlineEdit"></div></div>
+      <div class="panel"><h3>本集在整部剧里的位置</h3><div id="epNeighbors"></div></div>
       <div id="scriptBody"></div>
     </section>
 
     <!-- ========== 分镜 ========== -->
     <section class="page" id="p-storyboard">
       <div class="pform" id="form-storyboard"></div>
-      <div class="est-strip" id="sbEstimate"></div>
       <div class="progress-strip" id="sbProg"></div>
       <div class="grid" id="sbGrid"></div>
+      <h2 class="sec">执行段（进阶） <span class="stat" id="segStat"></span></h2>
+      <div class="panel">
+        <div class="note" id="segEditNote">执行段是「分镜」落到帧的结果。每行可直接改帧数、上移/下移、在某帧切开、删除；改动即时写入 episode.json 并重新派生镜头表。</div>
+        <div class="timeline" id="tl"></div>
+        <div class="legend" id="tlLegend"></div>
+        <div id="segBody"></div>
+      </div>
+    </section>
+
+    <!-- ========== 角色美术 ========== -->
+    <section class="page" id="p-cast">
+      <div class="pform" id="form-characters"></div>
+      <div id="charBox"></div>
+      <div class="pform" id="form-art"></div>
+      <div id="artBox"></div>
     </section>
 
     <!-- ========== 出图 ========== -->
@@ -215,16 +230,6 @@
       <div id="wavTable"></div>
     </section>
 
-    <!-- ========== 段落 ========== -->
-    <section class="page" id="p-segments">
-      <div class="toolbar"><h2 class="tb-title">执行段落（帧级）</h2>
-        <div class="spacer"></div><span class="stat" id="segStat"></span></div>
-      <div class="note" id="segEditNote">每行右侧可直接改帧数、上移/下移、在某帧切开、删除；改动即时写入 episode.json 并重新派生镜头表（帧连续自动校正）。</div>
-      <div class="timeline" id="tl"></div>
-      <div class="legend" id="tlLegend"></div>
-      <div id="segBody"></div>
-    </section>
-
     <!-- ========== 配音 ========== -->
     <section class="page" id="p-voice">
       <div class="pform" id="form-voice"></div>
@@ -233,51 +238,45 @@
       <div id="voiceBox"></div>
     </section>
 
-    <!-- ========== 角色 ========== -->
-    <section class="page" id="p-characters">
-      <div class="pform" id="form-characters"></div>
-      <div id="charBox"></div>
+    <!-- ========== 成片（渲染 + 拼接） ========== -->
+    <section class="page" id="p-film">
+      <div class="pform" id="form-film"></div>
+      <div class="est-strip" id="sbEstimate"></div>
+      <div class="panel"><h3>成片输出</h3><div id="filmBox"></div></div>
+      <div class="panel"><h3>渲染明细</h3><div id="filmJobs"></div></div>
     </section>
 
-    <!-- ========== 美术 ========== -->
-    <section class="page" id="p-art">
-      <div class="pform" id="form-art"></div>
-      <div id="artBox"></div>
-    </section>
-
-    <!-- ========== 数据校验 ========== -->
-    <section class="page" id="p-validation">
-      <div class="toolbar"><h2 class="tb-title">剧集一致性校验</h2>
-        <div class="spacer"></div><span class="stat" id="validationStat"></span>
-        <button class="btn primary" id="btnValidationReload">重新校验</button></div>
-      <div class="panel"><h3>检查结果</h3><div id="validationBody"></div></div>
-    </section>
-
-    <!-- ========== 验收 ========== -->
+    <!-- ========== 验收（含数据校验） ========== -->
     <section class="page" id="p-acceptance">
       <div class="pform" id="form-acceptance"></div>
+      <div class="panel"><h3>数据校验
+          <button class="btn ghost sm" id="btnValidationReload">重新校验</button>
+          <button class="btn ghost sm" id="btnOpenLedger">测量账本</button>
+          <span class="stat" id="validationStat"></span></h3>
+        <div id="validationBody"></div></div>
       <div class="panel"><h3>人工审核 / 放行</h3><div id="reviewBox"></div></div>
       <div class="panel"><h3>逐镜审核</h3><div id="shotReview"></div></div>
       <div class="panel"><h3>验收项</h3><div id="accChecks"></div></div>
       <div class="panel"><h3>成片版本</h3><div id="accFilms"></div></div>
     </section>
 
-  <!-- ========== 账本（DB 四表） ========== -->
-  <section class="page" id="p-ledger">
-    <div class="toolbar">
-      <h2 class="tb-title">账本 · MySQL 四表</h2>
-      <div class="subnav">
-        <button class="sn active" data-l="assets">资产 assets</button>
-        <button class="sn" data-l="render">渲染 render_jobs</button>
-        <button class="sn" data-l="delivery">交付 deliveries</button>
-        <button class="sn" data-l="acceptance">验收 acceptance_results</button>
+    <!-- ========== 测量账本（从验收页进入，不在时间线页签里） ========== -->
+    <section class="page" id="p-ledger">
+      <div class="toolbar">
+        <button class="btn ghost" id="btnLedgerBack">← 验收</button>
+        <h2 class="tb-title">测量账本 · MySQL 四表</h2>
+        <div class="subnav">
+          <button class="sn active" data-l="assets">资产 assets</button>
+          <button class="sn" data-l="render">渲染 render_jobs</button>
+          <button class="sn" data-l="delivery">交付 deliveries</button>
+          <button class="sn" data-l="acceptance">验收 acceptance_results</button>
+        </div>
+        <div class="spacer"></div>
+        <span class="stat" id="ledgerStat"></span>
       </div>
-      <div class="spacer"></div>
-      <span class="stat" id="ledgerStat"></span>
-    </div>
-    <div class="empty" id="ledgerNote" style="margin:8px 0"></div>
-    <div id="ledgerBody"></div>
-  </section>
+      <div class="empty" id="ledgerNote" style="margin:8px 0"></div>
+      <div id="ledgerBody"></div>
+    </section>
 
     <!-- ========== 发布 ========== -->
     <section class="page" id="p-delivery">

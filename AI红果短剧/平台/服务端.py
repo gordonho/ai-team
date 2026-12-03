@@ -22,6 +22,7 @@
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -107,6 +108,11 @@ def _ep_row(code, ep, layout):
     return {"code": code, "title": _ep_title(ep),
             "series_title": ee.get("series_title") or "",
             "ep_no": ee.get("ep_no"), "layout": layout,
+            "hook_3s": ee.get("hook_3s") or "",
+            "cliffhanger": ee.get("cliffhanger") or "",
+            "insert_after": ee.get("insert_after") or "",
+            "synopsis": ee.get("synopsis")
+                        or ((ep or {}).get("outline") or {}).get("synopsis") or "",
             "shots": len(shots), "seconds": round(frames / 24.0, 2),
             "rendered": rendered,
             "stage": ((ep or {}).get("pipeline") or {}).get("stages_done") or []}
@@ -320,12 +326,28 @@ def project_page(proj=None):
     shots = sum(int(e.get("shots") or 0) for e in eps)
     rendered = sum(int(e.get("rendered") or 0) for e in eps)
     for e, ep in zip(eps, files):
-        e["synopsis"] = (ol(ep).get("synopsis") or ee(ep).get("synopsis")
-                         or (ol(ep).get("logline")) or "")
+        ee_ = ee(ep)
+        # 本集梗概的优先级：本集自己的 synopsis → 大纲里对应本集的那条。
+        # 不能拿 outline.synopsis 兜底：那是「整部剧梗概」，会让 30 集
+        # 每集的简介都变成同一段（2026-12-03 实测）。
+        beat = ""
+        for it in ((ep.get("outline") or {}).get("episodes") or []):
+            try:
+                if int(it.get("no") or 0) == int(e.get("ep_no") or 0):
+                    beat = it.get("synopsis") or ""
+                    break
+            except Exception:
+                continue
+        e["synopsis"] = (ee_.get("synopsis") or beat
+                         or ((ep.get("outline") or {}).get("synopsis") if len(eps) == 1 else "")
+                         or "")
     return {
         "project": proj,
         "title": pick(lambda ep: ee(ep).get("series_title")) or proj,
-        "story": pick(lambda ep: ol(ep).get("synopsis")) or "",
+        # 整部剧梗概：优先 project_edit 写入的 series_synopsis，
+        # 老数据没有这个字段时才回退 outline.synopsis。
+        "story": (pick(lambda ep: ol(ep).get("series_synopsis"))
+                  or pick(lambda ep: ol(ep).get("synopsis")) or ""),
         "logline": pick(lambda ep: ol(ep).get("logline")) or "",
         "genre": pick(lambda ep: (ep.get("style") or {}).get("genre")) or "",
         "platform": pick(lambda ep: ee(ep).get("platform")) or "红果短剧",
@@ -348,7 +370,9 @@ PROJ_FIELD_PATHS = {
     "target_seconds": ("spec", "duration_sec"),
     "genre": ("style", "genre"),
     "logline": ("outline", "logline"),
-    "story": ("outline", "synopsis"),
+    # 整部剧梗概单独放 series_synopsis：outline.synopsis 在部分老数据里
+    # 存的是「本集剧情」，混用会让改项目设定时把每集剧情一起覆盖掉。
+    "story": ("outline", "series_synopsis"),
 }
 
 
@@ -1005,9 +1029,29 @@ def script_page():
             if m:
                 models.append({"id": m, "provider": name})
 
+    # 本集在整部剧里的位置：写剧本时要能看到前后集在讲什么，
+    # 否则容易写出跟上一集重复、或把下一集的剧情提前用掉的内容。
+    prev_ep = next_ep = None
+    try:
+        rows = sorted(list_episodes(CURRENT["project"]),
+                      key=lambda e: _ep_sort_key(e["code"]))
+        codes = [r["code"] for r in rows]
+        my = (ep.get("episode") or {}).get("code") or CURRENT["episode"] or ""
+        if my in codes:
+            i = codes.index(my)
+            b = lambda r: {"code": r["code"], "title": r.get("title") or "",
+                           "synopsis": r.get("synopsis") or ""}
+            if i > 0:
+                prev_ep = b(rows[i - 1])
+            if i + 1 < len(rows):
+                next_ep = b(rows[i + 1])
+    except Exception:
+        pass
+
     return {
         "episode": ep.get("episode", {}),
         "spec": ep.get("spec", {}),
+        "neighbors": {"prev": prev_ep, "next": next_ep},
         "elements_card": {"version": "v0.72",
                           "note": "规格卡：画幅/帧率/时长/音频基准",
                           "spec": ep.get("spec", {})},
@@ -2723,7 +2767,7 @@ def run_stage(project, ep_code, stage, params=None):
 
 
 def new_project(name, title, story, episodes=30, project=None, genre=None,
-                target_seconds=None):
+                target_seconds=None, mode="append", after=None, use_ai=False):
     """新建项目（或往已有项目里加一集）。
 
     新建项目时，第一集一律叫 **EP01**，项目代号才是目录名。
@@ -2732,11 +2776,12 @@ def new_project(name, title, story, episodes=30, project=None, genre=None,
     """
     pl = pipeline()
     code = (name or "").strip()
-    if not code:
-        raise ValueError("项目名不能为空")
     if project and project != code:
         # 在已有项目下新建一集：复用 spec，只写本集的 episode.json
-        return _new_episode(pl, project, code, title, story)
+        return _new_episode(pl, project, code, title, story,
+                            mode=mode, after=after, use_ai=use_ai)
+    if not code:
+        raise ValueError("项目名不能为空")
     # 新建项目 → 建它的 EP01
     r = pl.stage_create("EP01", title or code, story or "",
                         actor="human:local",
@@ -2754,32 +2799,161 @@ def new_project(name, title, story, episodes=30, project=None, genre=None,
     return r
 
 
-def _new_episode(pl, project, code, title, story):
-    """在已有项目下加一集：继承项目的 spec，写自己的 episode.json。"""
-    import json as _json
-    src = list_episodes(project)
-    if not src:
-        raise ValueError(f"项目 {project} 没有可参照的剧集")
-    base = pl.read_json(ep_json_path(src[0]["code"], project)) or {}
-    d = _json.loads(_json.dumps(base, ensure_ascii=False))
-    d.setdefault("episode", {})
-    d["episode"].update({"id": code, "title": title or code,
-                         "synopsis": story or ""})
+# ---------------- 新增剧集：追加 / 插入 ----------------
+# 序号只决定「这一集在剧里的位置」，目录名一旦定了就不再改 ——
+# 重命名已有目录会让 episode.json、镜头表、素材路径全部失效。
+# 插入用 EP02A / EP02B 这样的后缀，排序天然落在 EP02 与 EP03 之间。
+
+def _next_ep_no(proj, eps=None):
+    nos = []
+    for e in (eps if eps is not None else list_episodes(proj)):
+        try:
+            nos.append(int(e.get("ep_no") or 0))
+        except Exception:
+            pass
+    return max(nos + [0]) + 1
+
+
+def _new_ep_code(proj, mode="append", after=None):
+    """算下一个可用集号：追加取最大数字 +1，插入用「锚点集 + 字母后缀」。"""
+    eps = list_episodes(proj)
+    codes = {e["code"] for e in eps}
+    if mode == "insert" and after:
+        if after not in codes:
+            raise ValueError(f"插入位置 {after} 不存在")
+        i = 0
+        while True:
+            cand = f"{after}{chr(65 + i)}" if i < 26 else f"{after}-{i}"
+            if cand not in codes:
+                return cand
+            i += 1
+    nums = []
+    for c in codes:
+        m = re.search(r"(\d+)", c)
+        if m:
+            nums.append(int(m.group(1)))
+    n = (max(nums) if nums else 0) + 1
+    while f"EP{n:02d}" in codes:
+        n += 1
+    return f"EP{n:02d}"
+
+
+def _ep_brief(proj, code):
+    """给 AI 看的单集摘要：代号 / 标题 / 本集剧情。"""
+    if not code:
+        return ""
+    ep = load_json(ep_json_path(code, proj), {}) or {}
+    ee = ep.get("episode") or {}
+    ol = ep.get("outline") or {}
+    syn = ee.get("synopsis") or ol.get("synopsis") or ""
+    if not syn:
+        for it in (ol.get("episodes") or []):
+            try:
+                if int(it.get("no") or 0) == int(ee.get("ep_no") or 0):
+                    syn = it.get("synopsis") or ""
+                    break
+            except Exception:
+                continue
+    return f"{code}《{ee.get('title') or ''}》：{syn[:160]}"
+
+
+def ai_preview_episode(proj, mode="append", after=None):
+    """按前后剧情生成一集新剧情的标题/梗概/钩子（只返回文本，不建集）。
+
+    插入时必须同时看「前一集」和「后一集」：只顺着前文写，新集会把
+    原定的下一集挤掉，两集都在讲同一件事（2026-12-03 用户反馈）。
+    """
+    pl = pipeline()
+    page = project_page(proj)
+    eps = sorted(list_episodes(proj), key=lambda e: _ep_sort_key(e["code"]))
+    codes = [e["code"] for e in eps]
+    if mode == "insert":
+        if not after or after not in codes:
+            raise ValueError("插入新剧集需要指定插在哪一集之后")
+        i = codes.index(after)
+        prev_code = after
+        next_code = codes[i + 1] if i + 1 < len(codes) else None
+    else:
+        prev_code = codes[-1] if codes else None
+        next_code = None
+
+    prev_txt = _ep_brief(proj, prev_code) or "（无，本集是开头）"
+    next_txt = _ep_brief(proj, next_code) or "（无，本集是结尾）"
+    position = ("插在上一集与下一集之间" if mode == "insert" else "接在最后一集之后")
+    story = page.get("story") or "（未填写整部剧梗概，请从已有剧集推断）"
+    prompt = f"""剧名：{page.get('title') or proj}
+题材：{page.get('genre') or '都市悬疑'}
+整部剧梗概：{story}
+
+上一集：{prev_txt}
+下一集：{next_txt}
+
+请写一集新的短剧，位置：{position}。
+要求：
+- 必须和上一集结尾、下一集开头都对得上，不能与已有剧情矛盾或重复
+- 有本集自己的小冲突和一个小反转，结尾留钩子
+- 梗概 80–150 字，讲故事口吻，不要分镜术语
+
+只输出 JSON：
+{{"title": "本集标题（8–14 个汉字）",
+  "synopsis": "本集梗概",
+  "hook_3s": "开头 3 秒钩子（25 字内）",
+  "cliffhanger": "结尾悬念（30 字内）"}}"""
+    r = pl.LLM.chat_json(prompt, system=pl.LLM.SYS_SCRIPT,
+                         temperature=0.85, max_tokens=1200)
+    if not r.get("ok"):
+        raise RuntimeError("AI 生成新剧集失败：" + str(r.get("error")))
+    p = r.get("parsed") or {}
+    if not (p.get("synopsis") or "").strip():
+        raise RuntimeError("AI 没有返回本集梗概，请重试")
+    return {"title": (p.get("title") or "").strip(),
+            "synopsis": (p.get("synopsis") or "").strip(),
+            "hook_3s": (p.get("hook_3s") or "").strip(),
+            "cliffhanger": (p.get("cliffhanger") or "").strip(),
+            "prev": prev_code, "next": next_code}
+
+
+def _create_episode_files(pl, project, code, title, story, base_code, ep_no,
+                          insert_after=None, extra=None, plan=None, total=None):
+    """落一集新目录 + episode.json（继承模板的规格，重置内容字段）。"""
+    base = pl.read_json(ep_json_path(base_code, project)) or {}
+    d = json.loads(json.dumps(base, ensure_ascii=False))
+    ee = d.setdefault("episode", {})
+    extra = extra or {}
+    ee.update({"id": code, "code": code, "project": project,
+               "title": title or code, "synopsis": story or "",
+               "ep_no": int(ep_no),
+               "hook_3s": extra.get("hook_3s") or "",
+               "cliffhanger": extra.get("cliffhanger") or ""})
+    if total:
+        ee["total_episodes"] = int(total)
+    if insert_after:
+        ee["insert_after"] = insert_after
+    else:
+        ee.pop("insert_after", None)
+    if extra.get("series_title"):
+        ee["series_title"] = extra["series_title"]
+    ol = d.setdefault("outline", {})
+    # 整部剧梗概归 outline.synopsis；本集剧情归 episode.synopsis。
+    # 模板里那份是上一集的剧情，必须清空，否则新集会沿用旧剧情。
+    ol["synopsis"] = ""
+    if plan is not None:
+        ol["episodes"] = plan
+    if extra.get("logline"):
+        ol["logline"] = extra["logline"]
+    if extra.get("characters"):
+        ol["characters"] = extra["characters"]
     d["shots"] = []
+    d.setdefault("assets", {})["scenes"] = []
+    d["audio_master"] = {}
     d["pipeline"] = {"stages_done": ["create"],
                      "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
-    d["audio_master"] = {}
-    d["assets"] = d.get("assets") or {}
-    # 新布局：项目/<项目>/<集号>/01-剧本/<集号>.episode.json
     ep_dir = project_dir(project) / code
     out = ep_dir / "01-剧本" / f"{code}.episode.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     for sub in ("03-分镜/stills/out", f"04-音频/{code}", "05-成片"):
         (ep_dir / sub).mkdir(parents=True, exist_ok=True)
-    d["episode"].update({"project": project, "code": code,
-                         "ep_no": len(src) + 1})
-    out.write_text(_json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-    # 回读校验：写完必须能读回来，且项目/集号对得上
+    out.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
     back = load_json(out, {}) or {}
     be = back.get("episode") or {}
     if not back or be.get("project") != project or be.get("code") != code:
@@ -2787,6 +2961,223 @@ def _new_episode(pl, project, code, title, story):
                            f"code={be.get('code')}）")
     return {"ok": True, "project": project, "episode": code,
             "file": str(out.relative_to(ROOT))}
+
+
+def _sync_total_episodes(proj, total):
+    for e in list_episodes(proj):
+        p = ep_json_path(e["code"], proj)
+        ep = load_json(p, {}) or {}
+        ep.setdefault("episode", {})["total_episodes"] = int(total)
+        write_json_atomic(p, ep)
+
+
+def _new_episode(pl, project, code, title, story, mode="append", after=None,
+                 use_ai=False):
+    """在已有项目下加一集：继承项目的 spec，写自己的 episode.json。
+
+    mode=insert 时按「after 集 + 字母后缀」生成代号（EP02A），
+    目录名不重命名，已有剧集与素材路径全部不受影响。
+    """
+    src = sorted(list_episodes(project), key=lambda e: _ep_sort_key(e["code"]))
+    if not src:
+        raise ValueError(f"项目 {project} 没有可参照的剧集")
+    if mode not in ("append", "insert"):
+        mode = "append"
+    if mode == "insert":
+        if not after:
+            raise ValueError("插入新剧集需要指定插在哪一集之后")
+        if after not in [e["code"] for e in src]:
+            raise ValueError(f"插入位置 {after} 不存在")
+    gen = None
+    if use_ai:
+        gen = ai_preview_episode(project, mode=mode, after=after)
+        title = title or gen.get("title") or ""
+        story = story or gen.get("synopsis") or ""
+    code = (code or "").strip() or _new_ep_code(project, mode, after)
+    if any(e["code"] == code for e in src):
+        raise ValueError(f"剧集代号 {code} 已存在")
+    base_code = after if mode == "insert" else src[-1]["code"]
+    ep_no = _next_ep_no(project, src)
+    extra = {"hook_3s": (gen or {}).get("hook_3s"),
+             "cliffhanger": (gen or {}).get("cliffhanger")}
+    r = _create_episode_files(pl, project, code, title or code, story or "",
+                              base_code, ep_no,
+                              insert_after=(after if mode == "insert" else None),
+                              extra=extra, total=len(src) + 1)
+    _sync_total_episodes(project, len(src) + 1)
+    r.update({"mode": mode, "after": after, "ep_no": ep_no,
+              "title": title or code, "synopsis": story or "",
+              "hook_3s": extra["hook_3s"] or "",
+              "cliffhanger": extra["cliffhanger"] or "",
+              "ai": gen})
+    return r
+
+
+def ai_generate_project(proj, params=None, log=None):
+    """选中项目后一次性生成整部剧：分集规划 → 缺失集建目录 → 逐集拆镜头 → 角色卡。
+
+    保护用户已改内容：
+      · 已有集只补空字段，不覆盖标题/梗概；
+      · 已有镜头的集默认跳过拆镜头（overwrite=True 才重写）。
+    """
+    params = params or {}
+    log = log or (lambda m, level="info": None)
+    pl = pipeline()
+    pl.set_project(proj)
+    page = project_page(proj)
+    eps = sorted(list_episodes(proj), key=lambda e: _ep_sort_key(e["code"]))
+    story = str(params.get("story") or page.get("story") or "").strip()
+    if not story:
+        first = load_json(ep_json_path(eps[0]["code"], proj), {}) or {}
+        story = ((first.get("outline") or {}).get("synopsis")
+                 or (first.get("episode") or {}).get("synopsis") or "").strip()
+    if not story:
+        raise ValueError("项目还没有故事梗概：请先在项目设定里填写「故事梗概」")
+    genre = str(params.get("genre") or page.get("genre") or "都市悬疑")
+    total = int(params.get("episodes") or page.get("total_episodes") or len(eps) or 10)
+    total = max(1, min(total, 60))
+    with_shots = bool(params.get("with_shots", True))
+    with_characters = bool(params.get("with_characters", True))
+    overwrite = bool(params.get("overwrite", False))
+    log(f"启动：{total} 集 · 题材 {genre}")
+    log("① 生成整部剧分集规划（AI，可能需要 1–3 分钟）…")
+    r = pl.LLM.gen_outline(story, style=genre, total_episodes=total,
+                           paywall=max(1, total // 2))
+    if not r.get("ok"):
+        raise RuntimeError("生成分集规划失败：" + str(r.get("error")))
+    p = r.get("parsed") or {}
+    plan = [x for x in (p.get("episodes") or []) if isinstance(x, dict)][:total]
+    if not plan:
+        raise RuntimeError("AI 没有返回分集规划，请重试")
+    series_title = p.get("title") or page.get("title") or proj
+    logline = p.get("logline") or page.get("logline") or ""
+    chars = [str(x).strip() for x in (p.get("characters") or []) if str(x).strip()]
+    # 新集沿用项目现有剧名，不拿 AI 新起的名字覆盖用户已定的剧名
+    project_title = page.get("title") or series_title
+    extra = {"series_title": project_title, "logline": logline,
+             "characters": chars}
+    base_code = eps[0]["code"]
+    ep_no = _next_ep_no(proj, eps)
+    created, filled = [], []
+    log(f"② 分集规划完成：{len(plan)} 集，开始建缺失的集…")
+    for i, item in enumerate(plan):
+        if i < len(eps):
+            code = eps[i]["code"]
+            f = ep_json_path(code, proj)
+            ep = load_json(f, {}) or {}
+            ee = ep.setdefault("episode", {})
+            ol = ep.setdefault("outline", {})
+            changed = False
+            if not (ee.get("synopsis") or ol.get("synopsis")):
+                ee["synopsis"] = item.get("synopsis") or ""
+                changed = True
+            if not ee.get("title"):
+                ee["title"] = item.get("title") or code
+                changed = True
+            if not ee.get("hook_3s") and item.get("hook_3s"):
+                ee["hook_3s"] = item.get("hook_3s")
+                changed = True
+            if not ee.get("cliffhanger") and item.get("cliffhanger"):
+                ee["cliffhanger"] = item.get("cliffhanger")
+                changed = True
+            if extra["series_title"]:
+                ee["series_title"] = extra["series_title"]
+                changed = True
+            if extra["logline"]:
+                ol["logline"] = extra["logline"]
+                changed = True
+            if chars and not ol.get("characters"):
+                ol["characters"] = chars
+                changed = True
+            if i == 0:
+                ol["episodes"] = plan
+                ol["series_synopsis"] = story
+                changed = True
+            if changed:
+                write_json_atomic(f, ep)
+                filled.append(code)
+            continue
+        code = _new_ep_code(proj, "append")
+        log(f"   新建 {code}《{item.get('title') or ''}》")
+        _create_episode_files(
+            pl, proj, code, item.get("title") or code,
+            item.get("synopsis") or "", base_code, ep_no,
+            extra=dict(extra, hook_3s=item.get("hook_3s") or "",
+                       cliffhanger=item.get("cliffhanger") or ""),
+            plan=plan, total=total)
+        created.append(code)
+        ep_no += 1
+    _sync_total_episodes(proj, total)
+
+    shot_done, failed = [], []
+    if with_shots:
+        targets = sorted(list_episodes(proj),
+                         key=lambda e: _ep_sort_key(e["code"]))[:total]
+        for idx, e in enumerate(targets, 1):
+            code = e["code"]
+            if not overwrite and int(e.get("shots") or 0) > 0:
+                log(f"③ [{idx}/{len(targets)}] {code} 已有 {e['shots']} 个镜头，"
+                    f"跳过（保护你改过的内容）")
+                continue
+            log(f"③ [{idx}/{len(targets)}] {code} 拆镜头…")
+            try:
+                pl.stage_shots(code)
+                shot_done.append(code)
+            except Exception as ex:
+                failed.append(code)
+                log(f"   {code} 拆镜头失败：{type(ex).__name__}: {ex}", "error")
+
+    if with_characters:
+        cand = next((e["code"] for e in sorted(
+            list_episodes(proj), key=lambda x: _ep_sort_key(x["code"]))
+            if int(e.get("shots") or 0) > 0), None)
+        if cand:
+            log(f"④ {cand} 生成角色卡…")
+            try:
+                pl.stage_characters(cand)
+            except Exception as ex:
+                log(f"   角色卡失败：{type(ex).__name__}: {ex}", "error")
+
+    log(f"完成：新建 {len(created)} 集，补齐 {len(filled)} 集，"
+        f"拆镜头 {len(shot_done)} 集，失败 {len(failed)} 集")
+    return {"project": proj, "total": total, "title": series_title,
+            "created": created, "filled": filled,
+            "shots": shot_done, "failed": failed}
+
+
+def start_project_generate(proj, params=None):
+    """后台跑「整部剧生成」：实时日志走动作抽屉，不阻塞页面。"""
+    with ACTION_LOCK:
+        if ACTION_STATE["running"]:
+            return False, f"已有动作在跑：{ACTION_STATE['action']}"
+        ACTION_STATE.update({"running": True,
+                             "action": f"{proj} · 生成整部剧",
+                             "started": time.strftime("%H:%M:%S"),
+                             "log": [], "rc": None, "job_id": None})
+
+    def worker():
+        rc = 0
+        try:
+            r = ai_generate_project(proj, params or {}, log=_action_log)
+            _action_log("✓ 整部剧生成完成：" +
+                        json.dumps(r, ensure_ascii=False)[:1500])
+        except Exception as e:
+            rc = 1
+            import traceback
+            tb = traceback.extract_tb(e.__traceback__)
+            where = ""
+            for fr in reversed(tb):
+                if fr.filename.endswith("服务端.py") or "/v2/" in fr.filename:
+                    where = f"（{os.path.basename(fr.filename)}:{fr.lineno} {fr.name}）"
+                    break
+            _action_log(f"✗ {type(e).__name__}: {e}{where}", "error")
+        finally:
+            with ACTION_LOCK:
+                ACTION_STATE["running"] = False
+                ACTION_STATE["rc"] = rc
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True, "已启动整部剧生成"
 
 
 # ================= 大模型：输入框旁边的「AI」按钮 =================
@@ -3532,6 +3923,17 @@ class Handler(BaseHTTPRequestHandler):
             for k in ("title", "synopsis", "hook_3s", "cliffhanger", "platform"):
                 if k in payload and payload[k] is not None:
                     ep.setdefault("episode", {})[k] = payload[k]
+            # 梗概改了，大纲里本集那条也要跟着改：拆镜头读的是
+            # outline.episodes，只改 episode.synopsis 会出现「改了没生效」。
+            if payload.get("synopsis") is not None:
+                ee = ep.setdefault("episode", {})
+                for it in ((ep.get("outline") or {}).get("episodes") or []):
+                    try:
+                        if int(it.get("no") or 0) == int(ee.get("ep_no") or 0):
+                            it["synopsis"] = payload["synopsis"]
+                            break
+                    except Exception:
+                        continue
             if payload.get("target_seconds") is not None:
                 ep.setdefault("spec", {})["duration_sec"] = float(payload["target_seconds"])
             if payload.get("total_episodes") is not None:
@@ -3752,6 +4154,79 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"ok": False, "error": str(e)})
             return self._send(200, {"ok": True, **r, "data": project_page(proj)})
 
+        if path == "/api/project/generate":
+            proj = payload.get("project") or CURRENT["project"]
+            if not proj:
+                return self._send(400, {"ok": False, "error": "没选项目"})
+            ok, msg = start_project_generate(proj, {
+                "episodes": payload.get("episodes"),
+                "with_shots": payload.get("with_shots", True),
+                "with_characters": payload.get("with_characters", True),
+                "overwrite": bool(payload.get("overwrite")),
+                "story": payload.get("story"),
+                "genre": payload.get("genre"),
+            })
+            return self._send(200 if ok else 409,
+                              {"ok": ok, "msg": msg, "state": snapshot()})
+
+        if path == "/api/episode/plan/edit":
+            proj = payload.get("project") or CURRENT["project"]
+            code = payload.get("code") or payload.get("episode")
+            if not proj or not code:
+                return self._send(400, {"ok": False, "error": "缺项目或集号"})
+            p = ep_json_path(code, proj)
+            ep = load_json(p, {}) or {}
+            if not ep:
+                return self._send(404, {"ok": False, "error": f"没有剧集 {code}"})
+            ee = ep.setdefault("episode", {})
+            ol = ep.setdefault("outline", {})
+            for k in ("title", "hook_3s", "cliffhanger"):
+                if payload.get(k) is not None:
+                    ee[k] = payload[k]
+            if payload.get("synopsis") is not None:
+                ee["synopsis"] = payload["synopsis"]
+            # 同步大纲里对应的那条，项目页与逐集页才不会显示两个版本
+            for it in (ol.get("episodes") or []):
+                try:
+                    if int(it.get("no") or 0) == int(ee.get("ep_no") or 0):
+                        if payload.get("title") is not None:
+                            it["title"] = payload["title"]
+                        if payload.get("synopsis") is not None:
+                            it["synopsis"] = payload["synopsis"]
+                        break
+                except Exception:
+                    continue
+            write_json_atomic(p, ep)
+            return self._send(200, {"ok": True, "code": code,
+                                    "data": project_page(proj)})
+
+        if path == "/api/assets/edit":
+            kind = str(payload.get("kind") or "")
+            if kind not in ("character", "scene"):
+                return self._send(400, {"ok": False, "error": "kind 只能是 character / scene"})
+            key = str(payload.get("id") or payload.get("name") or "")
+            ep = episode()
+            arr = ((ep.get("assets") or {})
+                   .get("characters" if kind == "character" else "scenes") or [])
+            hit = None
+            for row in arr:
+                if not isinstance(row, dict):
+                    continue
+                if key and str(row.get("id") or row.get("name") or
+                               row.get("title") or "") == key:
+                    hit = row
+                    break
+            if hit is None:
+                return self._send(404, {"ok": False, "error": f"没有 {kind} {key}"})
+            allowed = (("name", "appearance", "personality", "voice_hint", "voice_id")
+                       if kind == "character" else ("title", "name", "prompt"))
+            fields = payload.get("fields") or {}
+            for k in allowed:
+                if k in fields and fields[k] is not None:
+                    hit[k] = fields[k]
+            write_json_atomic(ep_json_path(), ep)
+            return self._send(200, {"ok": True, "kind": kind, "id": key})
+
         if path == "/api/project/new":
             try:
                 # post() 会给所有请求补当前 project（全局有意设计，别动它）。
@@ -3765,7 +4240,10 @@ class Handler(BaseHTTPRequestHandler):
                                 payload.get("episodes") or 30,
                                 proj,
                                 genre=payload.get("genre") or None,
-                                target_seconds=payload.get("target_seconds"))
+                                target_seconds=payload.get("target_seconds"),
+                                mode=str(payload.get("mode") or "append"),
+                                after=payload.get("after") or None,
+                                use_ai=bool(payload.get("ai")))
             except Exception as e:
                 return self._send(400, {"ok": False,
                                         "error": f"{type(e).__name__}: {e}"})
